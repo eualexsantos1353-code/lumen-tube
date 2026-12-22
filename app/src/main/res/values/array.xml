@@ -35,6 +35,7 @@
     </string-array>
 
     <string-array name="accents">
+        <item>Lumen Tubio</item>
         <item>@string/material_you</item>
         <item>@string/color_red</item>
         <item>@string/color_blue</item>
@@ -46,6 +47,7 @@
     </string-array>
 
     <string-array name="accentsValue">
+        <item>tubio</item>
         <item>my</item>
         <item>red</item>
         <item>blue</item>

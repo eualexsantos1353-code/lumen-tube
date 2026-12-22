@@ -24,7 +24,7 @@ object ThemeHelper {
     fun updateTheme(activity: AppCompatActivity) {
         var accentColor = PreferenceHelper.getString(PreferenceKeys.ACCENT_COLOR, "")
         if (accentColor.isEmpty()) {
-            accentColor = if (DynamicColors.isDynamicColorAvailable()) "my" else "blue"
+            accentColor = "tubio" // LUMEN: Tubio look by default
             PreferenceHelper.putString(PreferenceKeys.ACCENT_COLOR, accentColor)
         }
 
@@ -52,6 +52,7 @@ object ThemeHelper {
             "purple" -> R.style.Theme_Purple
             "monochrome" -> R.style.Theme_Monochrome
             "violet" -> R.style.Theme_Violet
+            "tubio" -> R.style.Theme_Tubio
             else -> throw IllegalArgumentException()
         }
     }

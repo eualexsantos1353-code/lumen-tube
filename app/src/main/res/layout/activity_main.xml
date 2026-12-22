@@ -35,7 +35,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:menu="@menu/bottom_menu"
-        app:labelVisibilityMode="selected" />
+        app:labelVisibilityMode="labeled" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment"

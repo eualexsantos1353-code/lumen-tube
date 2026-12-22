@@ -1,10 +1,7 @@
 name: Build and release app
 
 on:
-  workflow_dispatch:
-  push:
-    tags:
-      - 'v*.*'
+  workflow_dispatch: # LUMEN: releases come from build-lumen-tube.yml
 
 jobs:
   build:

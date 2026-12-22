@@ -4,7 +4,7 @@
     <style name="RoundedImageView">
 
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">8%</item>
+        <item name="cornerSize">12dp</item>
 
     </style>
 

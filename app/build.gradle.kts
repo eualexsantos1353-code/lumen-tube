@@ -31,13 +31,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.github.libretube"
+        applicationId = "app.lumen.tube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 72
-        versionName = "32.1"
+        versionCode = 100
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resValue("string", "app_name", "LibreTube")
+        resValue("string", "app_name", "Lumen Tubio")
     }
 
     ksp {
@@ -50,7 +50,16 @@ android {
     }
 
     signingConfigs {
-        if (keystoreFileExists) {
+        // LUMEN TUBIO: CI signs with the key from the LUMEN_KEYSTORE_B64 secret (decoded by the workflow)
+        System.getenv("LUMEN_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = "lumentubio"
+                keyAlias = "lumentubio"
+                keyPassword = "lumentubio"
+            }
+        }
+        if (keystoreFileExists && findByName("release") == null) {
             create("release") {
                 storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }
                 storePassword = keystoreProperties["storePassword"] as String
@@ -74,7 +83,7 @@ android {
         getByName("debug") {
             isDebuggable = true
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "LibreTube Debug")
+            resValue("string", "app_name", "Lumen Tubio Debug")
         }
     }
 

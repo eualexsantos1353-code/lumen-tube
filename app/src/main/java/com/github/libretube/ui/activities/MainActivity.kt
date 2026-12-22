@@ -56,6 +56,7 @@ import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.ui.dialogs.ErrorDialog
 import com.github.libretube.ui.dialogs.ImportTempPlaylistDialog
+import com.github.libretube.ui.extensions.applyTubioPill
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.fragments.DownloadsFragment
 import com.github.libretube.ui.models.DownloadsViewModel
@@ -147,14 +148,7 @@ class MainActivity : AbstractPlayerHostActivity() {
                             paddingBottom
                         )
                     }
-                    with(binding.bottomNav) {
-                        setPadding(
-                            paddingLeft,
-                            paddingTop,
-                            paddingRight,
-                            systemBarInsets.bottom
-                        )
-                    }
+                    binding.bottomNav.applyTubioPill(systemBarInsets.bottom) // LUMEN TUBIO
                     binding.root.viewTreeObserver.removeOnGlobalLayoutListener(this)
                 }
             })
@@ -193,6 +187,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         val navHostFragment = binding.fragment.getFragment<NavHostFragment>()
         navController = navHostFragment.navController
         binding.bottomNav.setupWithNavController(navController)
+        binding.bottomNav.applyTubioPill() // LUMEN TUBIO (insets applied below)
 
         // save start tab fragment id and apply navbar style
         startFragmentId = try {
