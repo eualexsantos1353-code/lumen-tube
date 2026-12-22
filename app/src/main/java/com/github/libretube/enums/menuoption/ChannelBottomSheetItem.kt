@@ -32,4 +32,15 @@ sealed class ChannelBottomSheetItem(
         titleStringRes = R.string.add_to_group,
         drawableRes = R.drawable.ic_add_to_bookmark,
     )
+
+    // LUMEN TUBIO
+    data object AutoDownloadOn : ChannelBottomSheetItem(
+        titleStringRes = R.string.tubio_auto_dl_on,
+        drawableRes = R.drawable.ic_download,
+    )
+
+    data object AutoDownloadOff : ChannelBottomSheetItem(
+        titleStringRes = R.string.tubio_auto_dl_off,
+        drawableRes = R.drawable.ic_download,
+    )
 }

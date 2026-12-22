@@ -625,4 +625,7 @@
     <string name="tubio_feedback_sent">Got it, we won\'t show this again</string>
     <string name="tubio_hide_shorts">Hide Shorts</string>
     <string name="tubio_hide_shorts_summary">Removes Shorts from Home, Subscriptions and recommendations</string>
+    <string name="tubio_auto_dl_on">Download new videos automatically</string>
+    <string name="tubio_auto_dl_off">Stop downloading new videos automatically</string>
+    <string name="tubio_auto_dl_enabled">Done! New videos from this channel will download by themselves, on Wi-Fi only</string>
 </resources>

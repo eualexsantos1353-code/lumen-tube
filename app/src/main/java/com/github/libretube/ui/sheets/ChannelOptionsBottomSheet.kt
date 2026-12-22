@@ -46,6 +46,11 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
             ChannelBottomSheetItem.PlayOnBackground
         )
         if (subscribed) optionsList.add(ChannelBottomSheetItem.AddToGroup)
+        // LUMEN TUBIO: download this channel's new videos by itself (Wi-Fi)
+        optionsList.add(
+            if (com.github.libretube.workers.TubioAutoDownloadWorker.isFavorite(channelId)) ChannelBottomSheetItem.AutoDownloadOff
+            else ChannelBottomSheetItem.AutoDownloadOn
+        )
 
         setItems(optionsList) { which ->
             when (optionsList[which]) {
@@ -58,6 +63,15 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
                             previewImageUrl = channelAvatar
                         )
                     )
+                }
+
+                ChannelBottomSheetItem.AutoDownloadOn -> {
+                    com.github.libretube.workers.TubioAutoDownloadWorker.setFavorite(requireContext(), channelId, true)
+                    android.widget.Toast.makeText(requireContext(), R.string.tubio_auto_dl_enabled, android.widget.Toast.LENGTH_LONG).show()
+                }
+
+                ChannelBottomSheetItem.AutoDownloadOff -> {
+                    com.github.libretube.workers.TubioAutoDownloadWorker.setFavorite(requireContext(), channelId, false)
                 }
 
                 ChannelBottomSheetItem.AddToGroup -> {

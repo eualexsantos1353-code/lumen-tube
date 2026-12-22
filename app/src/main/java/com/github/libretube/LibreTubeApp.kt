@@ -39,6 +39,8 @@ class LibreTubeApp : Application() {
             context = this,
             existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
         )
+        // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
+        com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
 
         /**
          * Handler for uncaught exceptions

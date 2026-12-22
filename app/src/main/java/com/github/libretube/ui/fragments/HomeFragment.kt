@@ -309,6 +309,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             makeVisible(b.featuredRV, b.featuredTV)
             feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(recs).take(12))
             if (PreferenceHelper.getString("tubio_home_tab", "").isEmpty()) showAccountRecommendedRow()
+            accountContinue = runCatching { com.github.libretube.helpers.TubioAccount.continueWatching() }.getOrDefault(emptyList())
+            _binding?.let { bb ->
+                if (accountContinue.isNotEmpty()) {
+                    makeVisible(bb.watchingRV, bb.watchingTV)
+                    watchingAdapter.submitList(mergeContinue())
+                }
+            }
             heroAdapter.submit(emptyList())
             showHero(recs)
         }
@@ -344,7 +351,16 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (unwatchedVideos == null) return
 
         makeVisible(binding.watchingRV, binding.watchingTV)
-        watchingAdapter.submitList(unwatchedVideos)
+        localContinue = unwatchedVideos
+        watchingAdapter.submitList(mergeContinue())
+    }
+
+    // LUMEN TUBIO: "Continue assistindo" also shows what you started on other devices (account history)
+    private var localContinue: List<StreamItem> = emptyList()
+    private var accountContinue: List<StreamItem> = emptyList()
+    private fun mergeContinue(): List<StreamItem> {
+        val ids = localContinue.mapNotNull { it.url }.toSet()
+        return localContinue + accountContinue.filter { it.url !in ids }
     }
 
     private fun updateLoading(isLoading: Boolean) {

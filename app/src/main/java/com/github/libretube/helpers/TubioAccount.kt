@@ -386,6 +386,8 @@ object TubioAccount {
         var live = false
         header?.optJSONArray("thumbnailOverlays")?.let { ov ->
             for (i in 0 until ov.length()) {
+                ov.optJSONObject(i)?.optJSONObject("thumbnailOverlayResumePlaybackRenderer")?.optInt("percentDurationWatched", -1)
+                    ?.takeIf { it >= 0 }?.let { progress[videoId] = it }
                 val ts = ov.optJSONObject(i)?.optJSONObject("thumbnailOverlayTimeStatusRenderer") ?: continue
                 if (ts.optString("style") == "LIVE") live = true
                 parseDuration(text(ts.optJSONObject("text")))?.let { duration = it }
@@ -470,6 +472,9 @@ object TubioAccount {
         tv?.optJSONArray("overlays")?.let { ov ->
             for (i in 0 until ov.length()) {
                 val o = ov.optJSONObject(i) ?: continue
+                o.optJSONObject("thumbnailBottomOverlayViewModel")?.optJSONObject("progressBar")
+                    ?.optJSONObject("thumbnailOverlayProgressBarViewModel")?.optInt("startPercent", -1)
+                    ?.takeIf { it >= 0 }?.let { progress[videoId] = it }
                 val badges = o.optJSONObject("thumbnailOverlayBadgeViewModel")?.optJSONArray("thumbnailBadges")
                     ?: o.optJSONObject("thumbnailBottomOverlayViewModel")?.optJSONArray("badges") ?: continue
                 for (j in 0 until badges.length()) {
@@ -664,5 +669,27 @@ object TubioAccount {
             runCatching { fill(pl.title, playlistVideos(pl.browseId)) }
         }
         added
+    }
+
+    // ---------------- continue on this phone what you started elsewhere ----------------
+    /** videoId -> % watched, from the progress bar YouTube draws on each card */
+    val progress = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Account history items started but not finished (on the TV, the PC, the official app…) */
+    suspend fun continueWatching(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        browseVideos("FEhistory", accessToken(), maxPages = 1)
+            .filter { val p = progress[it.url!!.substringAfter("v=")] ?: 0; p in 3..94 }
+            .take(15)
+            .also { items ->
+                // resume where you stopped: seed the local position when this phone has none yet
+                val dao = com.github.libretube.db.DatabaseHolder.Database.watchPositionDao()
+                items.forEach { item ->
+                    val id = item.url!!.substringAfter("v=")
+                    val len = item.duration ?: 0
+                    if (len > 1 && runCatching { dao.findById(id) }.getOrNull() == null) {
+                        runCatching { dao.insert(com.github.libretube.db.obj.WatchPosition(id, len * 1000 * (progress[id] ?: 0) / 100)) }
+                    }
+                }
+            }
     }
 }

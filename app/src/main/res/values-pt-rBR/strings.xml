@@ -613,4 +613,7 @@
     <string name="tubio_feedback_sent">Ok, não vamos mais mostrar isso</string>
     <string name="tubio_hide_shorts">Esconder Shorts</string>
     <string name="tubio_hide_shorts_summary">Tira os Shorts da Início, das Inscrições e das recomendações</string>
+    <string name="tubio_auto_dl_on">Baixar vídeos novos automaticamente</string>
+    <string name="tubio_auto_dl_off">Parar de baixar vídeos novos automaticamente</string>
+    <string name="tubio_auto_dl_enabled">Pronto! Os vídeos novos desse canal vão ser baixados sozinhos, só no Wi-Fi</string>
 </resources>
