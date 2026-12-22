@@ -303,7 +303,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             .setTitle(com.github.libretube.helpers.TubioAccount.name)
             .setItems(arrayOf(getString(R.string.tubio_sync_subs), getString(R.string.tubio_logout))) { _, which ->
                 if (which == 0) {
-                    viewLifecycleOwner.lifecycleScope.launch { syncAccount(showResult = true) }
+                    syncAccount(showResult = true)
                 } else {
                     com.github.libretube.helpers.TubioAccount.logout()
                     updateAccountRow()
@@ -313,35 +313,42 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
     }
 
     /** Reads name/photo and adds the account's channels to the app's subscriptions (keeps the ones already there) */
-    private suspend fun syncAccount(showResult: Boolean) {
-        val ctx = context ?: return
+    private fun syncAccount(showResult: Boolean) {
+        val appCtx = context?.applicationContext ?: return
         _binding?.tubioAccountSub?.setText(R.string.tubio_syncing)
-        try {
-            runCatching { com.github.libretube.helpers.TubioAccount.refreshProfile() }
-            updateAccountRow()
-            val channels = com.github.libretube.helpers.TubioAccount.subscribedChannels()
-            if (channels.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    com.github.libretube.api.SubscriptionHelper.importSubscriptions(channels.map { it.id })
+        if (showResult) Toast.makeText(appCtx, R.string.tubio_syncing, Toast.LENGTH_SHORT).show()
+        com.github.libretube.helpers.TubioAccount.scope.launch {
+            val acc = com.github.libretube.helpers.TubioAccount
+            try {
+                runCatching { acc.refreshProfile() }
+                updateAccountRow()
+                val channels = acc.subscribedChannels()
+                val added = acc.saveChannels(channels)
+                if (showResult) {
+                    val msg = when {
+                        channels.isEmpty() -> appCtx.getString(R.string.tubio_subs_none)
+                        added == 0 -> appCtx.getString(R.string.tubio_subs_uptodate, channels.size)
+                        else -> appCtx.getString(R.string.tubio_subs_imported, added)
+                    }
+                    Toast.makeText(appCtx, msg, Toast.LENGTH_LONG).show()
                 }
-                tubioSubsViewModel.fetchSubscriptions(ctx)
-                tubioSubsViewModel.fetchFeed(ctx, com.github.libretube.repo.FeedRefresh.All)
+                if (channels.isNotEmpty()) {
+                    tubioSubsViewModel.fetchSubscriptions(appCtx)
+                    tubioSubsViewModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.All)
+                }
+                _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
+                    runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)
+                }.toString()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG(), "sync failed: ${e.javaClass.simpleName}")
+                if (showResult) {
+                    Toast.makeText(appCtx, appCtx.getString(R.string.tubio_login_fail) + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + ")", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                updateAccountRow()
             }
-            if (showResult) {
-                val name = com.github.libretube.helpers.TubioAccount.name
-                if (name.isNotEmpty()) Toast.makeText(ctx, getString(R.string.tubio_login_ok, name), Toast.LENGTH_SHORT).show()
-                Toast.makeText(ctx, if (channels.isEmpty()) getString(R.string.tubio_subs_none) else getString(R.string.tubio_subs_imported, channels.size), Toast.LENGTH_LONG).show()
-            }
-            _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
-                runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)
-            }.toString()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG(), "sync failed: ${e.javaClass.simpleName}")
-            if (showResult) Toast.makeText(ctx, R.string.tubio_login_fail, Toast.LENGTH_LONG).show()
-        } finally {
-            updateAccountRow()
         }
     }
 }

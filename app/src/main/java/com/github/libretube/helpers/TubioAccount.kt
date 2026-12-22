@@ -18,6 +18,29 @@ import java.util.concurrent.TimeUnit
  * Only the refresh token is kept, in the app's private preferences, and it is never shown or logged.
  */
 object TubioAccount {
+    /** sync keeps running when the user leaves the screen */
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
+    /**
+     * Saves the account's channels right away (name/photo when the answer has them). Channels saved without a name
+     * get their details later, in the background, by the app's own subscriptions loader. Returns how many are new.
+     */
+    suspend fun saveChannels(channels: List<Channel>): Int = withContext(Dispatchers.IO) {
+        val dao = com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao()
+        val existing = dao.getAll().map { it.channelId }.toSet()
+        val fresh = channels.filter { it.id !in existing }
+        if (fresh.isNotEmpty()) {
+            dao.insertAll(fresh.map {
+                com.github.libretube.db.obj.LocalSubscription(
+                    channelId = it.id,
+                    name = it.name.ifEmpty { null },
+                    avatar = if (it.name.isEmpty()) null else it.avatar
+                )
+            })
+        }
+        fresh.size
+    }
+
     private const val KEY_REFRESH = "tubio_refresh_token"
     private const val KEY_CLIENT_ID = "tubio_client_id"
     private const val KEY_CLIENT_SECRET = "tubio_client_secret"
@@ -237,6 +260,19 @@ object TubioAccount {
     private fun collectChannels(node: Any?, out: MutableMap<String, Channel>) {
         when (node) {
             is JSONObject -> {
+                // a renderer that has both a channel link and a title/thumbnail (tabRenderer, tileRenderer, …)
+                val endpoint = node.optJSONObject("endpoint") ?: node.optJSONObject("navigationEndpoint")
+                    ?: node.optJSONObject("onSelectCommand")
+                val ownId = endpoint?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+                if (ownId.startsWith("UC") && ownId.length == 24) {
+                    val title = node.opt("title").let { if (it is JSONObject) text(it) else (it as? String).orEmpty() }
+                        .ifEmpty { text(node.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")?.optJSONObject("title")) }
+                    val thumb = lastThumb(node.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+                        ?: lastThumb(node.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
+                            ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+                    val old = out[ownId]
+                    if (old == null || (old.name.isEmpty() && title.isNotEmpty())) out[ownId] = Channel(ownId, title, thumb ?: old?.avatar)
+                }
                 val id = node.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
                 if (id.startsWith("UC") && id.length == 24 && id !in out) {
                     out[id] = Channel(id, "", null)
