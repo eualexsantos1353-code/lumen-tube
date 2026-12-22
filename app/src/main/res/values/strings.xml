@@ -645,4 +645,5 @@
     <string name="tubio_tv_pair_help">On the TV, open Lumen Tubio › Settings › Remote control › Link with TV code and type the code shown here.</string>
     <string name="tubio_tv_pair_ok">Connect</string>
     <string name="tubio_tv_pair_failed">Code not accepted. Check the digits (the code changes from time to time).</string>
+    <string name="tubio_minutes_left">%1$d min left</string>
 </resources>

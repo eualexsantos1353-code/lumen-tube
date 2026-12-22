@@ -41,42 +41,48 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="2dp">
+                    android:paddingHorizontal="14dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_download"
                         style="@style/PlayerActionsButton.Primary"
-                        android:text="@string/download"
+                        android:contentDescription="@string/download"
+                        android:tooltipText="@string/download"
                         app:icon="@drawable/ic_download" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_share"
                         style="@style/PlayerActionsButton"
-                        android:text="@string/share"
+                        android:contentDescription="@string/share"
+                        android:tooltipText="@string/share"
                         app:icon="@drawable/ic_share" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_save"
                         style="@style/PlayerActionsButton"
-                        android:text="@string/save"
+                        android:contentDescription="@string/save"
+                        android:tooltipText="@string/save"
                         app:icon="@drawable/ic_save" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_background"
                         style="@style/PlayerActionsButton"
-                        android:text="@string/audio"
+                        android:contentDescription="@string/audio"
+                        android:tooltipText="@string/audio"
                         app:icon="@drawable/ic_headphones" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_pip"
                         style="@style/PlayerActionsButton"
-                        android:text="@string/pip"
+                        android:contentDescription="@string/pip"
+                        android:tooltipText="@string/pip"
                         app:icon="@drawable/ic_open" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relPlayer_screenshot"
                         style="@style/PlayerActionsButton"
-                        android:text="@string/screenshot"
+                        android:contentDescription="@string/screenshot"
+                        android:tooltipText="@string/screenshot"
                         app:icon="@drawable/ic_copy" />
                 </LinearLayout>
 

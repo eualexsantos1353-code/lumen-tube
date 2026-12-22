@@ -633,4 +633,5 @@
     <string name="tubio_tv_pair_help">Na TV, abra o Lumen Tubio › Ajustes › Controle remoto › Conectar com código de TV e digite aqui o código que aparecer.</string>
     <string name="tubio_tv_pair_ok">Conectar</string>
     <string name="tubio_tv_pair_failed">Código não aceito. Confira os números (o código muda de tempos em tempos).</string>
+    <string name="tubio_minutes_left">faltam %1$d min</string>
 </resources>

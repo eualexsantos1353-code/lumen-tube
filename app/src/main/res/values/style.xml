@@ -64,28 +64,32 @@
     </style>
 
     <!-- LUMEN TUBIO: glass pills under the video -->
-    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button.TextButton">
+    <!-- LUMEN TUBIO: botões redondos (só ícone) na tela do vídeo; 6 cabem na largura do celular -->
+    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button.OutlinedButton">
 
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">2dp</item>
-        <item name="android:layout_marginEnd">2dp</item>
-        <item name="android:minWidth">68dp</item>
-        <item name="iconGravity">top</item>
-        <item name="iconSize">24dp</item>
-        <item name="iconPadding">6dp</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">#E6E6EA</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginEnd">9dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="cornerRadius">24dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">22dp</item>
         <item name="iconTint">#FFFFFF</item>
-        <item name="backgroundTint">@android:color/transparent</item>
-        <item name="android:paddingTop">8dp</item>
-        <item name="android:paddingBottom">6dp</item>
+        <item name="strokeColor">#33FFFFFF</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="backgroundTint">#141416</item>
 
     </style>
 
     <style name="PlayerActionsButton.Primary">
 
-        <item name="iconTint">#FF1F1F</item>
+        <item name="iconTint">#FF2B2B</item>
+        <item name="strokeColor">#99FF2B2B</item>
 
     </style>
 

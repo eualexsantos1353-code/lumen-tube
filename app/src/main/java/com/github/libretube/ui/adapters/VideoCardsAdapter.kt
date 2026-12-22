@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.api.SponsorBlockLabelHelper
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
+import com.github.libretube.R
 import com.github.libretube.databinding.AllCaughtUpRowBinding
 import com.github.libretube.databinding.TrendingRowBinding
 import com.github.libretube.extensions.dpToPx
@@ -97,6 +98,22 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
                 )
             }
             ImageHelper.loadImage(video.thumbnail, thumbnail)
+
+            // LUMEN TUBIO: started videos show only "faltam X min" (not the full length next to it)
+            thumbnailDuration.tag = videoId
+            val total = video.duration ?: 0L
+            if (total > 0 && !video.isLive) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    val posSec = (com.github.libretube.db.DatabaseHelper.getWatchPosition(videoId) ?: 0L) / 1000
+                    if (posSec <= 5 || posSec >= total * 0.95) return@launch
+                    val left = ((total - posSec + 59) / 60).coerceAtLeast(1)
+                    withContext(Dispatchers.Main) {
+                        if (thumbnailDuration.tag == videoId) {
+                            thumbnailDuration.text = context.getString(R.string.tubio_minutes_left, left)
+                        }
+                    }
+                }
+            }
 
             if (video.uploaderAvatar != null) {
                 channelImageContainer.isVisible = true

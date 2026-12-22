@@ -49,9 +49,13 @@
                 android:layout_gravity="center"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:maxLines="2"
+                android:fontFamily="@font/inter"
+                android:letterSpacing="-0.02"
+                android:maxLines="3"
+                android:textAllCaps="false"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="18sp"
+                android:textFontWeight="800"
+                android:textSize="21sp"
                 android:textStyle="bold"
                 tools:text="Video Title" />
 
