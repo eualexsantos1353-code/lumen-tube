@@ -596,4 +596,7 @@
     <string name="tubio_syncing">Sincronizando…</string>
     <string name="tubio_subs_none">Não achei inscrições nessa conta. Me manda um print desta mensagem.</string>
     <string name="tubio_subs_uptodate">Suas %1$d inscrições já estavam no app</string>
+    <string name="tubio_account_cat">Conta do YouTube</string>
+    <string name="tubio_history_title">Contar no histórico da conta</string>
+    <string name="tubio_history_summary">Depois de uns 30 segundos assistidos, o vídeo entra no histórico da sua conta e melhora o Pra você</string>
 </resources>

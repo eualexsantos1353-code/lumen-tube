@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LUMEN TUBIO: Android 12+ cloud backup and device transfer: keep the account file on the phone only -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <exclude domain="sharedpref" path="tubio_account.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="database" path="." />
+        <exclude domain="sharedpref" path="tubio_account.xml" />
+    </device-transfer>
+</data-extraction-rules>

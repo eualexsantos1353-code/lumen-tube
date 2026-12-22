@@ -2,6 +2,7 @@ package com.github.libretube.helpers
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -64,13 +65,38 @@ object TubioAccount {
     class DeviceCode(val deviceCode: String, val userCode: String, val url: String, val intervalSec: Int, val expiresInSec: Int)
     class Channel(val id: String, val name: String, val avatar: String?)
 
-    val isLoggedIn: Boolean get() = PreferenceHelper.getString(KEY_REFRESH, "").isNotEmpty()
-    val name: String get() = PreferenceHelper.getString(KEY_NAME, "")
-    val avatar: String get() = PreferenceHelper.getString(KEY_AVATAR, "")
-    val handle: String get() = PreferenceHelper.getString(KEY_HANDLE, "")
+    /**
+     * Account data lives in its own private file, kept out of the app's "Backup e restauração" export and out of
+     * Android's automatic backup (res/xml/tubio_backup_rules.xml + tubio_data_extraction_rules.xml).
+     */
+    private const val PREFS_FILE = "tubio_account"
+    private val store: android.content.SharedPreferences by lazy {
+        val app = com.github.libretube.LibreTubeApp.instance
+        val p = app.getSharedPreferences(PREFS_FILE, android.content.Context.MODE_PRIVATE)
+        // move anything an older version left in the main settings (which the backup exports)
+        val old = PreferenceHelper.settings
+        val keys = old.all.keys.filter { it.startsWith("tubio_") && it != "tubio_home_tab" && it != KEY_HISTORY }
+        if (keys.isNotEmpty()) {
+            val e = p.edit()
+            keys.forEach { k -> (old.all[k] as? String)?.let { e.putString(k, it) } }
+            e.apply()
+            old.edit().apply { keys.forEach { remove(it) } }.apply()
+        }
+        p
+    }
+    private fun read(key: String) = store.getString(key, "").orEmpty()
+    private fun write(key: String, value: String) = store.edit().putString(key, value).apply()
+
+    /** "Contar no histórico da conta" (Ajustes) */
+    const val KEY_HISTORY = "tubio_send_history"
+
+    val isLoggedIn: Boolean get() = read(KEY_REFRESH).isNotEmpty()
+    val name: String get() = read(KEY_NAME)
+    val avatar: String get() = read(KEY_AVATAR)
+    val handle: String get() = read(KEY_HANDLE)
 
     fun logout() {
-        listOf(KEY_REFRESH, KEY_NAME, KEY_AVATAR, KEY_HANDLE).forEach { PreferenceHelper.putString(it, "") }
+        store.edit().remove(KEY_REFRESH).remove(KEY_NAME).remove(KEY_AVATAR).remove(KEY_HANDLE).apply()
     }
 
     private fun get(url: String): String {
@@ -93,8 +119,8 @@ object TubioAccount {
 
     /** client id/secret live in the TV app's base script, same as SmartTube reads them */
     private fun clientKeys(): Pair<String, String> {
-        val cachedId = PreferenceHelper.getString(KEY_CLIENT_ID, "")
-        val cachedSecret = PreferenceHelper.getString(KEY_CLIENT_SECRET, "")
+        val cachedId = read(KEY_CLIENT_ID)
+        val cachedSecret = read(KEY_CLIENT_SECRET)
         if (cachedId.isNotEmpty() && cachedSecret.isNotEmpty()) return cachedId to cachedSecret
 
         val page = get("https://www.youtube.com/tv")
@@ -106,15 +132,15 @@ object TubioAccount {
         val m = Regex("clientId:\"([-\\w]+\\.apps\\.googleusercontent\\.com)\",\\n?[\$\\w]+:\"(\\w+)\"").find(js)
             ?: error("client keys not found")
         val (id, secret) = m.destructured
-        PreferenceHelper.putString(KEY_CLIENT_ID, id)
-        PreferenceHelper.putString(KEY_CLIENT_SECRET, secret)
+        write(KEY_CLIENT_ID, id)
+        write(KEY_CLIENT_SECRET, secret)
         return id to secret
     }
 
     private fun deviceId(): String {
-        val saved = PreferenceHelper.getString(KEY_DEVICE_ID, "")
+        val saved = read(KEY_DEVICE_ID)
         if (saved.isNotEmpty()) return saved
-        return UUID.randomUUID().toString().also { PreferenceHelper.putString(KEY_DEVICE_ID, it) }
+        return UUID.randomUUID().toString().also { write(KEY_DEVICE_ID, it) }
     }
 
     suspend fun requestCode(): DeviceCode = withContext(Dispatchers.IO) {
@@ -125,7 +151,7 @@ object TubioAccount {
         )
         if (!res.has("user_code")) {
             // keys may have rotated: drop the cache so the next try reads them again
-            PreferenceHelper.putString(KEY_CLIENT_ID, ""); PreferenceHelper.putString(KEY_CLIENT_SECRET, "")
+            write(KEY_CLIENT_ID, ""); write(KEY_CLIENT_SECRET, "")
             error(res.optString("error", "no code"))
         }
         DeviceCode(
@@ -150,7 +176,7 @@ object TubioAccount {
             )
             val refresh = res.optString("refresh_token")
             if (refresh.isNotEmpty()) {
-                PreferenceHelper.putString(KEY_REFRESH, refresh)
+                write(KEY_REFRESH, refresh)
                 return@withContext true
             }
             when (res.optString("error")) {
@@ -165,7 +191,7 @@ object TubioAccount {
         val (id, secret) = clientKeys()
         val res = post(
             "https://www.youtube.com/o/oauth2/token",
-            JSONObject().put("refresh_token", PreferenceHelper.getString(KEY_REFRESH, "")).put("client_id", id)
+            JSONObject().put("refresh_token", read(KEY_REFRESH)).put("client_id", id)
                 .put("client_secret", secret).put("grant_type", "refresh_token")
         )
         return res.optString("access_token").ifEmpty { error(res.optString("error", "no token")) }
@@ -213,9 +239,9 @@ object TubioAccount {
             if (chosen == null || acc.optBoolean("isSelected")) chosen = acc
         }
         chosen ?: return@withContext
-        PreferenceHelper.putString(KEY_NAME, text(chosen.optJSONObject("accountName")))
-        PreferenceHelper.putString(KEY_HANDLE, text(chosen.optJSONObject("channelHandle")))
-        lastThumb(chosen.optJSONObject("accountPhoto")?.optJSONArray("thumbnails"))?.let { PreferenceHelper.putString(KEY_AVATAR, it) }
+        write(KEY_NAME, text(chosen.optJSONObject("accountName")))
+        write(KEY_HANDLE, text(chosen.optJSONObject("channelHandle")))
+        lastThumb(chosen.optJSONObject("accountPhoto")?.optJSONArray("thumbnails"))?.let { write(KEY_AVATAR, it) }
     }
 
     /**
@@ -293,5 +319,123 @@ object TubioAccount {
             is JSONArray -> for (i in 0 until node.length()) findContinuation(node.opt(i))?.let { return it }
         }
         return null
+    }
+
+    // ---------------- recommendations ("Pra você") ----------------
+
+    /** The account's own YouTube home (what the TV app shows), already ranked by YouTube for this account */
+    suspend fun homeRecommendations(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        var res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "default")), token)
+        collectVideos(res, out)
+        // one more page if the first one is short
+        var pages = 0
+        while (out.size < 40 && pages < 2) {
+            val c = findContinuation(res) ?: break
+            res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("continuation", c)), token)
+            val before = out.size
+            collectVideos(res, out)
+            if (out.size == before) break
+            pages++
+        }
+        out.values.toList()
+    }
+
+    private fun parseDuration(text: String): Long? {
+        val parts = text.trim().split(":").mapNotNull { it.toLongOrNull() }
+        if (parts.isEmpty() || parts.size > 3) return null
+        return parts.fold(0L) { acc, p -> acc * 60 + p }
+    }
+
+    private fun collectVideos(node: Any?, out: MutableMap<String, com.github.libretube.api.obj.StreamItem>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) out[it.url!!] = it } }
+                node.keys().forEach { if (it != "tileRenderer") collectVideos(node.opt(it), out) }
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectVideos(node.opt(i), out)
+        }
+    }
+
+    private fun tileToItem(tile: JSONObject): com.github.libretube.api.obj.StreamItem? {
+        val videoId = tile.optJSONObject("onSelectCommand")?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty()
+        if (videoId.length != 11) return null // channels, playlists, Shorts shelves without a video
+        val meta = tile.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")
+        val title = text(meta?.optJSONObject("title"))
+        // each "line" holds pieces like channel, views, date
+        val lines = mutableListOf<String>()
+        meta?.optJSONArray("lines")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val items = arr.optJSONObject(i)?.optJSONObject("lineRenderer")?.optJSONArray("items") ?: continue
+                val pieces = (0 until items.length()).mapNotNull { j ->
+                    text(items.optJSONObject(j)?.optJSONObject("lineItemRenderer")?.optJSONObject("text")).trim()
+                        .takeIf { it.isNotEmpty() && it != "•" }
+                }
+                if (pieces.isNotEmpty()) lines += pieces.joinToString(" · ")
+            }
+        }
+        val header = tile.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
+        val thumb = lastThumb(header?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+            ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+        var duration: Long? = null
+        var live = false
+        header?.optJSONArray("thumbnailOverlays")?.let { ov ->
+            for (i in 0 until ov.length()) {
+                val ts = ov.optJSONObject(i)?.optJSONObject("thumbnailOverlayTimeStatusRenderer") ?: continue
+                if (ts.optString("style") == "LIVE") live = true
+                parseDuration(text(ts.optJSONObject("text")))?.let { duration = it }
+            }
+        }
+        if (duration == null && !live) duration = 1L // unknown length: keep it out of the "live" bucket
+        val isShort = tile.optString("contentType").contains("SHORT", ignoreCase = true) ||
+            tile.optString("style").contains("SHORTS", ignoreCase = true)
+        return com.github.libretube.api.obj.StreamItem(
+            url = "/watch?v=$videoId",
+            type = "stream",
+            title = title,
+            thumbnail = thumb,
+            uploaderName = lines.joinToString(" · ").ifEmpty { null },
+            duration = if (live) -1L else duration,
+            isShort = isShort
+        )
+    }
+
+    // ---------------- history ----------------
+    private val reported = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    val historyEnabled: Boolean get() = PreferenceHelper.getBoolean(KEY_HISTORY, true)
+
+    /**
+     * Same reports the TV app sends while you watch, so the video lands in the account's history and the
+     * recommendations learn from it. Called once per video, only after ~30s watched. Failures are silent.
+     */
+    fun reportWatched(videoId: String, positionSec: Long, lengthSec: Long) {
+        if (!isLoggedIn || !historyEnabled || !reported.add(videoId)) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val token = accessToken()
+                val player = post("https://www.youtube.com/youtubei/v1/player", tvBody(JSONObject().put("videoId", videoId)), token)
+                val tracking = player.optJSONObject("playbackTracking") ?: error("no tracking")
+                val playback = tracking.optJSONObject("videostatsPlaybackUrl")?.optString("baseUrl").orEmpty()
+                val watchtime = tracking.optJSONObject("videostatsWatchtimeUrl")?.optString("baseUrl").orEmpty()
+                if (playback.isEmpty()) error("no playback url")
+                val cpnChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+                val cpn = (1..16).map { cpnChars.random() }.joinToString("")
+                val len = lengthSec.coerceAtLeast(1)
+                ping("$playback&ver=2&cpn=$cpn&cmt=0&len=$len", token)
+                if (watchtime.isNotEmpty()) {
+                    ping("$watchtime&ver=2&cpn=$cpn&st=0&et=$positionSec&cmt=$positionSec&len=$len&state=playing&final=1", token)
+                }
+            }.onFailure {
+                reported.remove(videoId)
+                android.util.Log.e("TubioHistory", "report failed: ${it.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun ping(url: String, token: String) {
+        val req = Request.Builder().url(url).header("User-Agent", TV_UA).header("Authorization", "Bearer $token").build()
+        http.newCall(req).execute().close()
     }
 }

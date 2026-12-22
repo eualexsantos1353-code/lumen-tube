@@ -2,6 +2,8 @@ package com.github.libretube.ui.fragments
 
 import android.content.Intent
 import android.os.Bundle
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import android.view.View
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -55,6 +57,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         metaOf = { item -> TextUtils.formatViewsString(requireContext(), item.views ?: -1, item.uploaded, item.uploaderName) }
     )
     private val heroHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var accountRecsShown = false
     private val heroAutoScroll = object : Runnable {
         override fun run() {
             val pager = _binding?.tubioHeroPager ?: return
@@ -109,6 +112,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             subscriptionsViewModel.fetchSubscriptions(requireContext())
         }
         setupTubioTabs()
+        loadAccountRecommendations()
 
         with(homeViewModel) {
             trending.observe(viewLifecycleOwner, ::showTrending)
@@ -255,8 +259,27 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         makeVisible(binding.featuredRV, binding.featuredTV)
         val feedVideos = streamItems.take(20)
 
+        if (accountRecsShown) return // "Pra você" already shows the account's own recommendations
         feedAdapter.submitList(feedVideos)
         showHero(streamItems)
+    }
+
+    /** LUMEN TUBIO: when signed in, "Pra você" and the banner come from the account's YouTube home */
+    private fun loadAccountRecommendations() {
+        if (!com.github.libretube.helpers.TubioAccount.isLoggedIn) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val recs = runCatching { com.github.libretube.helpers.TubioAccount.homeRecommendations() }
+                .onFailure { android.util.Log.e("TubioRecs", "failed: ${it.javaClass.simpleName}") }
+                .getOrNull().orEmpty()
+                .filter { !it.isShort }
+            val b = _binding ?: return@launch
+            if (recs.isEmpty()) return@launch
+            accountRecsShown = true
+            makeVisible(b.featuredRV, b.featuredTV)
+            feedAdapter.submitList(recs.take(30))
+            heroAdapter.submit(emptyList())
+            showHero(recs)
+        }
     }
 
     private fun showBookmarks(bookmarks: List<PlaylistBookmark>?) {

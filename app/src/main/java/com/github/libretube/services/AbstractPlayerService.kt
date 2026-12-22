@@ -65,6 +65,20 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     val handler = Handler(Looper.getMainLooper())
 
+    // LUMEN TUBIO: sends the video to the account's YouTube history once ~30s were watched (option in Ajustes)
+    private val tubioHistoryTick: Runnable = object : Runnable {
+        override fun run() {
+            val player = exoPlayer ?: return
+            if (!::videoId.isInitialized) return
+            val pos = player.currentPosition
+            if (pos >= 30_000 && player.duration > 0) {
+                com.github.libretube.helpers.TubioAccount.reportWatched(videoId, pos / 1000, player.duration / 1000)
+                return
+            }
+            if (player.isPlaying) handler.postDelayed(this, 5_000)
+        }
+    }
+
     // SponsorBlock Segment data
     private var sponsorBlockAutoSkip = true
     protected val sponsorBlockConfig = PlayerHelper.getSponsorBlockCategories()
@@ -85,6 +99,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             if (!isPlaying) {
                 saveWatchPosition()
             }
+            // LUMEN TUBIO: count in the account's history after ~30s watched
+            handler.removeCallbacks(tubioHistoryTick)
+            if (isPlaying) handler.postDelayed(tubioHistoryTick, 5_000)
         }
 
         override fun onPlayerError(error: PlaybackException) {

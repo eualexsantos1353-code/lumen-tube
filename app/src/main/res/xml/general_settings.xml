@@ -13,6 +13,18 @@
 
     </PreferenceCategory>
 
+    <!-- LUMEN TUBIO -->
+    <PreferenceCategory app:title="@string/tubio_account_cat">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_time_outlined"
+            android:summary="@string/tubio_history_summary"
+            android:title="@string/tubio_history_title"
+            app:key="tubio_send_history" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/customization">
 
         <SwitchPreferenceCompat

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LUMEN TUBIO: Android auto backup (Android 11 and older): keep the account file on the phone only -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="database" path="." />
+    <exclude domain="sharedpref" path="tubio_account.xml" />
+</full-backup-content>

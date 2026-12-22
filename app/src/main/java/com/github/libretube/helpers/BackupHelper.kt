@@ -85,7 +85,8 @@ object BackupHelper {
             clear()
 
             // decide for each preference which type it is and save it to the preferences
-            preferences.forEach { (key, jsonValue) ->
+            // LUMEN TUBIO: never restore account data from a file
+            preferences.filter { it.key?.startsWith("tubio_") != true || it.key == "tubio_home_tab" }.forEach { (key, jsonValue) ->
                 val value = if (jsonValue.isString) {
                     jsonValue.content
                 } else {

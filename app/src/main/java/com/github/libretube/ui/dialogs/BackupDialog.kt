@@ -67,7 +67,8 @@ class BackupDialog : DialogFragment() {
         })
 
         data object Preferences : BackupOption(R.string.preferences, onSelected = { file ->
-            file.preferences = PreferenceHelper.settings.all.map { (key, value) ->
+            // LUMEN TUBIO: account data never goes into a backup file
+            file.preferences = PreferenceHelper.settings.all.filterKeys { !it.startsWith("tubio_") || it == "tubio_home_tab" }.map { (key, value) ->
                 val jsonValue = when (value) {
                     is Number -> JsonPrimitive(value)
                     is Boolean -> JsonPrimitive(value)
