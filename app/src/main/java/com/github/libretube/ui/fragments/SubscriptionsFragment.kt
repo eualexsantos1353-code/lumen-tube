@@ -375,7 +375,7 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
 
         binding.subRefresh.isRefreshing = false
 
-        feedAdapter.submitList(sortedFeed) {
+        feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(sortedFeed)) {
             if (restoreScrollState) {
                 // manually restore the previous feed state
                 binding.subFeed.layoutManager?.onRestoreInstanceState(viewModel.subFeedRecyclerViewState)

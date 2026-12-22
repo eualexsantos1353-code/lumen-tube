@@ -30,6 +30,13 @@
             android:title="@string/tubio_auth_playback_title"
             app:key="tubio_auth_playback" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:icon="@drawable/ic_block"
+            android:summary="@string/tubio_hide_shorts_summary"
+            android:title="@string/tubio_hide_shorts"
+            app:key="tubio_hide_shorts" />
+
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/customization">

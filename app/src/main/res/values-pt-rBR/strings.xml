@@ -611,4 +611,6 @@
     <string name="tubio_queued_next">Vai tocar em seguida</string>
     <string name="tubio_queued_last">Adicionado ao fim da fila</string>
     <string name="tubio_feedback_sent">Ok, não vamos mais mostrar isso</string>
+    <string name="tubio_hide_shorts">Esconder Shorts</string>
+    <string name="tubio_hide_shorts_summary">Tira os Shorts da Início, das Inscrições e das recomendações</string>
 </resources>

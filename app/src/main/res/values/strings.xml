@@ -623,4 +623,6 @@
     <string name="tubio_queued_next">Plays next</string>
     <string name="tubio_queued_last">Added to the end of the queue</string>
     <string name="tubio_feedback_sent">Got it, we won\'t show this again</string>
+    <string name="tubio_hide_shorts">Hide Shorts</string>
+    <string name="tubio_hide_shorts_summary">Removes Shorts from Home, Subscriptions and recommendations</string>
 </resources>

@@ -30,7 +30,7 @@
         app:title="@string/sponsorblock_user_id" />
 
     <SwitchPreferenceCompat
-        app:defaultValue="false"
+        app:defaultValue="true"
         app:key="dearrow"
         app:summary="@string/dearrow_summary"
         app:title="@string/dearrow" />

@@ -589,4 +589,80 @@ object TubioAccount {
             }.onFailure { android.util.Log.e("TubioFeedback", "failed: ${it.javaClass.simpleName}") }
         }
     }
+
+    // ---------------- account playlists + "Assistir mais tarde" (read only) ----------------
+    class AccountPlaylist(val browseId: String, val title: String)
+
+    private suspend fun browseVideos(browseId: String, token: String, maxPages: Int = 6): List<com.github.libretube.api.obj.StreamItem> {
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        var res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", browseId)), token)
+        collectVideos(res, out)
+        var pages = 0
+        while (pages < maxPages) {
+            val c = findContinuation(res) ?: break
+            res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("continuation", c)), token)
+            val before = out.size
+            collectVideos(res, out)
+            if (out.size == before) break
+            pages++
+        }
+        return out.values.toList()
+    }
+
+    suspend fun watchLater(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        browseVideos("VLWL", accessToken())
+    }
+
+    suspend fun accountPlaylists(): List<AccountPlaylist> = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEplaylist_aggregation")), token)
+        val found = LinkedHashMap<String, AccountPlaylist>()
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    val endpoint = node.optJSONObject("onSelectCommand") ?: node.optJSONObject("navigationEndpoint")
+                        ?: node.optJSONObject("rendererContext")?.optJSONObject("commandContext")?.optJSONObject("onTap")?.optJSONObject("innertubeCommand")
+                    val id = endpoint?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+                    if (id.startsWith("VL") && id != "VLWL" && id != "VLLL" && id !in found) {
+                        val title = text(node.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")?.optJSONObject("title"))
+                            .ifEmpty { text(node.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")?.optJSONObject("title")) }
+                        if (title.isNotEmpty()) found[id] = AccountPlaylist(id, title)
+                    }
+                    node.keys().forEach { walk(node.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
+            }
+        }
+        walk(res)
+        found.values.toList()
+    }
+
+    suspend fun playlistVideos(browseId: String) = withContext(Dispatchers.IO) { browseVideos(browseId, accessToken()) }
+
+    /** Copies "Assistir mais tarde" and the account playlists into the app's playlists (adds only what is missing) */
+    suspend fun syncPlaylists(context: android.content.Context): Int = withContext(Dispatchers.IO) {
+        var added = 0
+        suspend fun fill(name: String, items: List<com.github.libretube.api.obj.StreamItem>) {
+            if (items.isEmpty()) return
+            var id = com.github.libretube.api.PlaylistsHelper.getPlaylists().firstOrNull { it.name == name }?.id
+            if (id == null) {
+                com.github.libretube.api.PlaylistsHelper.createPlaylist(name)
+                id = com.github.libretube.api.PlaylistsHelper.getPlaylists().firstOrNull { it.name == name }?.id ?: return
+            }
+            val existing = runCatching {
+                com.github.libretube.api.PlaylistsHelper.getPlaylist(id, com.github.libretube.enums.PlaylistType.PRIVATE)
+                    .relatedStreams.mapNotNull { it.url?.substringAfter("v=") }.toSet()
+            }.getOrDefault(emptySet())
+            val missing = items.filter { it.url?.substringAfter("v=") !in existing }
+            if (missing.isNotEmpty()) {
+                com.github.libretube.api.PlaylistsHelper.addToPlaylist(id, *missing.toTypedArray())
+                added += missing.size
+            }
+        }
+        runCatching { fill(context.getString(com.github.libretube.R.string.tubio_watch_later), watchLater()) }
+        runCatching { accountPlaylists() }.getOrDefault(emptyList()).take(20).forEach { pl ->
+            runCatching { fill(pl.title, playlistVideos(pl.browseId)) }
+        }
+        added
+    }
 }

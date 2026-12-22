@@ -332,6 +332,8 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                     }
                     Toast.makeText(appCtx, msg, Toast.LENGTH_LONG).show()
                 }
+                // "Assistir mais tarde" + account playlists into the app's playlists
+                runCatching { acc.syncPlaylists(appCtx) }
                 if (channels.isNotEmpty()) {
                     tubioSubsViewModel.fetchSubscriptions(appCtx)
                     // normal refresh only: forcing every channel at once made YouTube suspicious of the connection

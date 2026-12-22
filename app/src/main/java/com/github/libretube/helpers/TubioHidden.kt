@@ -31,7 +31,12 @@ object TubioHidden {
 
     private fun channelName(item: StreamItem) = item.uploaderName?.substringBefore(" · ")?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** "Esconder Shorts" (Ajustes) */
+    const val KEY_HIDE_SHORTS = "tubio_hide_shorts"
+    val hideShorts get() = PreferenceHelper.getBoolean(KEY_HIDE_SHORTS, false)
+
     fun isHidden(item: StreamItem): Boolean {
+        if (item.isShort && hideShorts) return true
         val id = item.url?.toID()
         if (id != null && id in set(KEY_VIDEOS)) return true
         val channels = set(KEY_CHANNELS)
