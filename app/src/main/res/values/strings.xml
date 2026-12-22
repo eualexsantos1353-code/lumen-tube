@@ -619,7 +619,7 @@
     <string name="tubio_watch_later_save">Save to Watch later</string>
     <string name="tubio_watch_later_saved">Saved to Watch later</string>
     <string name="tubio_not_interested">Not interested</string>
-    <string name="tubio_dont_recommend_channel">Don't recommend channel</string>
+    <string name="tubio_dont_recommend_channel">Don\'t recommend channel</string>
     <string name="tubio_queued_next">Plays next</string>
     <string name="tubio_queued_last">Added to the end of the queue</string>
     <string name="tubio_feedback_sent">Got it, we won\'t show this again</string>
