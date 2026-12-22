@@ -106,7 +106,9 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             }
             _binding?.tubioStatHistory?.text = watched.toString()
             _binding?.tubioStatSubs?.text = subs.toString()
-            _binding?.tubioStatDownloads?.text = downloads.toString()
+            // protótipo 2: terceiro número = horas assistidas neste celular
+            val hours = com.github.libretube.helpers.TubioStats.days().values.sum() / 3600
+            _binding?.tubioStatDownloads?.text = getString(R.string.tubio_hours_short, hours)
         }
 
         // LUMEN TUBIO: "Seu ano" (tempo assistido neste celular) + 52 semanas

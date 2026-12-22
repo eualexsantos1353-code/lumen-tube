@@ -26,6 +26,28 @@
                 android:orientation="vertical"
                 android:paddingBottom="10dp">
 
+                <!-- LUMEN TUBIO (protótipo 2): categorias em pílula no topo; banner desligado -->
+                <com.google.android.material.tabs.TabLayout
+                    android:id="@+id/tubioTabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@android:color/transparent"
+                    android:clipToPadding="false"
+                    android:paddingStart="10dp"
+                    app:tabBackground="@drawable/tubio_chip_tab"
+                    app:tabGravity="start"
+                    app:tabIndicatorHeight="0dp"
+                    app:tabMinWidth="0dp"
+                    app:tabMode="scrollable"
+                    app:tabPaddingEnd="16dp"
+                    app:tabPaddingStart="16dp"
+                    app:tabRippleColor="@android:color/transparent"
+                    app:tabSelectedTextColor="#0B0B0D"
+                    app:tabTextAppearance="@style/TubioTabText"
+                    app:tabTextColor="#F5F5F7" />
+
                 <!-- LUMEN TUBIO: "Destaque de hoje" carousel + category tabs -->
                 <androidx.viewpager2.widget.ViewPager2
                     android:id="@+id/tubioHeroPager"
@@ -42,68 +64,6 @@
                     android:orientation="horizontal"
                     android:paddingVertical="12dp"
                     android:visibility="gone" />
-
-                <!-- LUMEN TUBIO: atalhos numa linha normal, embaixo do banner (nada flutuando por cima do conteúdo) -->
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:paddingHorizontal="14dp"
-                    android:scrollbars="none">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:chipSpacingHorizontal="8dp"
-                        app:singleLine="true">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/tubioQuickSubs"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/subscriptions"
-                            app:chipIcon="@drawable/ic_subscriptions" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/tubioQuickWatchLater"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tubio_watch_later"
-                            app:chipIcon="@drawable/ic_time" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/tubioQuickHistory"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/watch_history"
-                            app:chipIcon="@drawable/ic_history" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/tubioQuickTv"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tubio_send_to_tv"
-                            app:chipIcon="@drawable/ic_cast" />
-
-                    </com.google.android.material.chip.ChipGroup>
-                </HorizontalScrollView>
-
-                <com.google.android.material.tabs.TabLayout
-                    android:id="@+id/tubioTabs"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@android:color/transparent"
-                    app:tabGravity="start"
-                    app:tabIndicator="@drawable/tubio_tab_indicator"
-                    app:tabIndicatorColor="#FF1F1F"
-                    app:tabIndicatorFullWidth="false"
-                    app:tabMode="scrollable"
-                    app:tabPaddingEnd="14dp"
-                    app:tabPaddingStart="14dp"
-                    app:tabRippleColor="@android:color/transparent"
-                    app:tabSelectedTextColor="#FFFFFF"
-                    app:tabTextAppearance="@style/TubioTabText"
-                    app:tabTextColor="#A7A7AE" />
 
                 <LinearLayout
                     android:id="@+id/watchingTV"
@@ -151,8 +111,8 @@
                     android:layout_height="wrap_content"
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="8dp"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
                     android:visibility="gone"
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                     tools:visibility="visible" />

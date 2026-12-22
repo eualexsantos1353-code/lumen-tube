@@ -585,7 +585,7 @@
     <string name="tubio_featured_today">● FEATURED TODAY</string>
     <string name="tubio_for_you">For you</string>
     <string name="tubio_from_channels">From your channels</string>
-    <string name="tubio_recommended">Recommended</string>
+    <string name="tubio_recommended">More for you</string>
     <string name="tubio_all">All</string>
     <string name="tubio_continue">Continue watching</string>
     <string name="tubio_stat_watched">Watched</string>
@@ -646,4 +646,7 @@
     <string name="tubio_tv_pair_ok">Connect</string>
     <string name="tubio_tv_pair_failed">Code not accepted. Check the digits (the code changes from time to time).</string>
     <string name="tubio_minutes_left">%1$d min left</string>
+    <string name="tubio_stat_hours">Watched</string>
+    <string name="tubio_hours_short">%1$d h</string>
+    <string name="tubio_search_lumen">Search Lumen…</string>
 </resources>

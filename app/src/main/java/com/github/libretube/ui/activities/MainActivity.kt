@@ -189,13 +189,17 @@ class MainActivity : AbstractPlayerHostActivity() {
         navController = navHostFragment.navController
         binding.bottomNav.setupWithNavController(navController)
         binding.bottomNav.applyTubioPill() // LUMEN TUBIO (insets applied below)
-        binding.bottomNav.attachTubioCircles(binding.tubioNavAvatar, binding.tubioNavCast)
+        binding.bottomNav.attachTubioCircles(binding.tubioNavAvatar)
+        // "Eu" = Biblioteca/perfil (hidden from the pill); red ring while it is open
         binding.tubioNavAvatar.setOnClickListener {
-            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+            if (navController.currentDestination?.id != R.id.libraryFragment) binding.bottomNav.selectedItemId = R.id.libraryFragment
         }
-        binding.tubioNavCast.setOnClickListener { com.github.libretube.helpers.TubioCast.openMenu(this) }
+        navController.addOnDestinationChangedListener { _, dest, _ ->
+            binding.tubioNavAvatar.isActivated = dest.id == R.id.libraryFragment
+        }
         com.github.libretube.helpers.TubioAccount.avatar.takeIf { it.isNotEmpty() }?.let {
-            binding.tubioNavAvatar.setPadding(0, 0, 0, 0)
+            val ring = (3 * resources.displayMetrics.density).toInt()
+            binding.tubioNavAvatar.setPadding(ring, ring, ring, ring)
             com.github.libretube.helpers.ImageHelper.loadImage(it, binding.tubioNavAvatar)
         }
 

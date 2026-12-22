@@ -9,7 +9,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 
 /**
  * LUMEN TUBIO: same bar as the Lumen app — a floating rounded pill in the middle (Início · Biblioteca ·
- * Downloads · Explorar) with two round buttons beside it (avatar = Ajustes, cast = Mandar pra TV).
+ * Downloads · Explorar) with two round buttons beside it (the "Eu" circle on the right (profile + Biblioteca); Mandar pra TV moved to the top bar).
  * The pill background is inset so the bar stays above the system navigation bar.
  */
 private const val CIRCLE_DP = 50
@@ -18,16 +18,17 @@ private const val GAP_DP = 8
 
 fun BottomNavigationView.applyTubioPill(navBarInset: Int = 0) {
     val density = resources.displayMetrics.density
-    val side = ((EDGE_DP + CIRCLE_DP + GAP_DP) * density).toInt()
+    val side = ((EDGE_DP + CIRCLE_DP + GAP_DP) * density).toInt() // right: room for the "Eu" circle
+    val left = (EDGE_DP * 2 * density).toInt()
     val gap = (GAP_DP * density).toInt()
     val pill = ContextCompat.getDrawable(context, R.drawable.tubio_glass_pill) ?: return
     setTag(R.id.tubioNavAvatar, navBarInset)
     elevation = 0f
     setBackgroundColor(android.graphics.Color.TRANSPARENT)
-    background = android.graphics.drawable.InsetDrawable(pill, side, gap / 2, side, navBarInset + gap)
+    background = android.graphics.drawable.InsetDrawable(pill, left, gap / 2, side, navBarInset + gap)
     itemIconTintList = ContextCompat.getColorStateList(context, R.color.tubio_nav_icon)
     itemTextColor = ContextCompat.getColorStateList(context, R.color.tubio_nav_text)
-    updatePadding(left = side + gap, top = gap / 2, right = side + gap, bottom = navBarInset + gap)
+    updatePadding(left = left + gap, top = gap / 2, right = side + gap, bottom = navBarInset + gap)
 }
 
 /** keeps the two circles vertically centred on the pill and following it when the bar hides */

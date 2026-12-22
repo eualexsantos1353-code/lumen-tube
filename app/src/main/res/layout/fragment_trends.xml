@@ -6,6 +6,24 @@
     android:background="?android:colorBackground"
     android:orientation="vertical">
 
+    <!-- LUMEN TUBIO (protótipo 2): caixa de busca no topo do Explorar -->
+    <TextView
+        android:id="@+id/tubioSearchBox"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/tubio_search_box"
+        android:drawablePadding="12dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:text="@string/tubio_search_lumen"
+        android:textColor="#8E8E95"
+        android:textSize="15sp"
+        app:drawableStartCompat="@drawable/ic_search"
+        app:drawableTint="#A7A7AE" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -18,7 +36,17 @@
             android:layout_height="wrap_content"
             android:layout_weight="1.0"
             android:requiresFadingEdge="horizontal"
-            app:tabMode="scrollable" />
+            android:paddingStart="10dp"
+            app:tabBackground="@drawable/tubio_chip_tab"
+            app:tabIndicatorHeight="0dp"
+            app:tabMinWidth="0dp"
+            app:tabMode="scrollable"
+            app:tabPaddingEnd="16dp"
+            app:tabPaddingStart="16dp"
+            app:tabRippleColor="@android:color/transparent"
+            app:tabSelectedTextColor="#0B0B0D"
+            app:tabTextAppearance="@style/TubioTabText"
+            app:tabTextColor="#F5F5F7" />
 
         <com.google.android.material.button.MaterialButton
             style="@style/Widget.Material3Expressive.Button.IconButton.Tonal"

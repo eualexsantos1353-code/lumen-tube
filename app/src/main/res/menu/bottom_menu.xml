@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- LUMEN TUBIO: same tabs as the Lumen app: Início · Biblioteca · Downloads · Explorar
-     (Inscrições moved to the chips on Início). Avatar and cast circles sit beside the pill. -->
+<!-- LUMEN TUBIO (protótipo 2): pílula com Início · Inscrições · Downloads · Explorar; "Eu" é a bolinha da direita -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
@@ -9,9 +8,9 @@
         android:title="@string/startpage" />
 
     <item
-        android:id="@+id/libraryFragment"
-        android:icon="@drawable/tubio_ic_library"
-        android:title="@string/library" />
+        android:id="@+id/subscriptionsFragment"
+        android:icon="@drawable/tubio_ic_subs"
+        android:title="@string/subscriptions" />
 
     <item
         android:id="@+id/downloadsFragment"
@@ -20,13 +19,13 @@
 
     <item
         android:id="@+id/trendsFragment"
-        android:icon="@drawable/tubio_ic_search"
+        android:icon="@drawable/tubio_ic_explore"
         android:title="@string/tubio_explore" />
 
     <item
-        android:id="@+id/subscriptionsFragment"
-        android:icon="@drawable/ic_subscriptions"
-        android:title="@string/subscriptions"
+        android:id="@+id/libraryFragment"
+        android:icon="@drawable/tubio_ic_user"
+        android:title="@string/tubio_me"
         android:visible="false" />
 
 </menu>

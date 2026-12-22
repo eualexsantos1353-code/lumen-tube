@@ -43,6 +43,11 @@ class TrendsFragment : Fragment(R.layout.fragment_trends) {
 
         val adapter = TrendsAdapter(this, categories)
         binding.pager.adapter = adapter
+        // LUMEN TUBIO: tocar na caixa abre a busca do app (mesma da lupa)
+        binding.tubioSearchBox.setOnClickListener {
+            requireActivity().findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+                ?.menu?.findItem(R.id.action_search)?.expandActionView()
+        }
 
         if (categories.size <= 1) binding.tabLayout.isGone = true
         TabLayoutMediator(binding.tabLayout, binding.pager) { tab, position ->

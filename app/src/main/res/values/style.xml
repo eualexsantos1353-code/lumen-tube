@@ -273,7 +273,7 @@
     </style>
 
     <style name="TubioTabText" parent="TextAppearance.Material3.TitleMedium">
-        <item name="android:textSize">15.5sp</item>
+        <item name="android:textSize">13.5sp</item>
         <item name="android:textStyle">bold</item>
         <item name="textAllCaps">false</item>
         <item name="android:textAllCaps">false</item>

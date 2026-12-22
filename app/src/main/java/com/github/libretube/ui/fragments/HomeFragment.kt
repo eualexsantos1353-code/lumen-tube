@@ -52,7 +52,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val trendsViewModel: TrendsViewModel by activityViewModels()
 
     private val trendingAdapter = VideoCardsAdapter()
-    private val feedAdapter = VideoCardsAdapter(columnWidthDp = 290f) // LUMEN TUBIO: "Pra você" row
+    private val feedAdapter = VideoCardsAdapter() // LUMEN TUBIO: "Pra você" row
     private val heroAdapter = com.github.libretube.ui.adapters.TubioHeroAdapter(
         onPlay = { id -> NavigationHelper.navigateVideo(requireContext(), PlayerData(id)) },
         onDownload = { id -> DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, id) },
@@ -295,7 +295,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         updateChannelBubbles()
 
         makeVisible(binding.featuredRV, binding.featuredTV)
-        val feedVideos = streamItems.take(20)
+        val feedVideos = streamItems.take(FOR_YOU_COUNT)
 
         if (accountRecsShown) return // "Pra você" already shows the account's own recommendations
         feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(feedVideos))
@@ -305,7 +305,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     /** "Recomendados" = the rest of the account's recommendations (after the 12 in "Pra você") */
     private fun showAccountRecommendedRow() {
         val b = _binding ?: return
-        val rest = accountRecs.drop(12).ifEmpty { accountRecs }
+        val rest = accountRecs.drop(FOR_YOU_COUNT).ifEmpty { accountRecs }
         if (rest.isEmpty()) return
         makeVisible(b.trendingRV, b.trendingTV)
         b.tubioTrendingTitle.setText(R.string.tubio_recommended)
@@ -331,7 +331,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             accountRecsShown = true
             accountRecs = recs
             makeVisible(b.featuredRV, b.featuredTV)
-            feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(recs).take(12))
+            feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(recs).take(FOR_YOU_COUNT))
             if (PreferenceHelper.getString("tubio_home_tab", "").isEmpty()) showAccountRecommendedRow()
             accountContinue = runCatching { com.github.libretube.helpers.TubioAccount.continueWatching() }.getOrDefault(emptyList())
             _binding?.let { bb ->
@@ -489,6 +489,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showHero(items: List<StreamItem>) {
+        if (!HERO_ENABLED) return // protótipo 2: sem banner, o Início começa nas categorias
         val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         val picks = items.filter { !it.isShort && !it.isLive && !it.isUpcoming && it.url != null }.take(5)
         if (picks.isEmpty()) return
@@ -524,5 +525,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
     companion object {
         private const val HERO_INTERVAL_MS = 6000L
+        private const val HERO_ENABLED = false
+        private const val FOR_YOU_COUNT = 6
     }
 }

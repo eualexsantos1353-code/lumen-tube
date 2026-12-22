@@ -2,6 +2,13 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- LUMEN TUBIO: Mandar pra TV no topo de toda tela, como no protótipo -->
+    <item
+        android:id="@+id/action_tv"
+        android:icon="@drawable/tubio_ic_cast"
+        android:title="@string/tubio_send_to_tv"
+        app:showAsAction="always" />
+
     <item
         android:id="@+id/action_search"
         android:focusableInTouchMode="true"

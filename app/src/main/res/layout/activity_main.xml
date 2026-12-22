@@ -49,31 +49,18 @@
         android:id="@+id/tubioNavAvatar"
         android:layout_width="50dp"
         android:layout_height="50dp"
-        android:background="@drawable/tubio_nav_circle"
-        android:contentDescription="@string/settings"
+        android:background="@drawable/tubio_me_circle"
+        android:contentDescription="@string/tubio_me"
         android:elevation="8dp"
         android:padding="13dp"
         android:scaleType="centerCrop"
         android:src="@drawable/tubio_ic_user"
-        android:layout_marginStart="10dp"
-        app:layout_constraintStart_toStartOf="parent"
+        android:layout_marginEnd="10dp"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/bottomNav"
         app:shapeAppearanceOverlay="@style/TubioCircle"
         app:tint="@null" />
 
-    <ImageView
-        android:id="@+id/tubioNavCast"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        android:background="@drawable/tubio_nav_circle"
-        android:contentDescription="@string/tubio_send_to_tv"
-        android:elevation="8dp"
-        android:padding="14dp"
-        android:src="@drawable/tubio_ic_cast"
-        android:layout_marginEnd="10dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/bottomNav"
-        app:tint="#FFFFFF" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment"
