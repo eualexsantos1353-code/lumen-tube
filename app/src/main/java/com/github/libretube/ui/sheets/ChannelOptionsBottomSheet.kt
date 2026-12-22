@@ -67,7 +67,7 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
 
                 ChannelBottomSheetItem.AutoDownloadOn -> {
                     com.github.libretube.workers.TubioAutoDownloadWorker.setFavorite(requireContext(), channelId, true)
-                    android.widget.Toast.makeText(requireContext(), R.string.tubio_auto_dl_enabled, android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(requireContext(), com.github.libretube.R.string.tubio_auto_dl_enabled, android.widget.Toast.LENGTH_LONG).show()
                 }
 
                 ChannelBottomSheetItem.AutoDownloadOff -> {
