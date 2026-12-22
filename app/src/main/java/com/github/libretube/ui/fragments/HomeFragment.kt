@@ -20,6 +20,7 @@ import com.github.libretube.databinding.FragmentHomeBinding
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.extensions.toID
 import com.github.libretube.ui.activities.SettingsActivity
 import com.github.libretube.ui.adapters.CarouselPlaylist
 import com.github.libretube.ui.adapters.CarouselPlaylistAdapter
@@ -43,7 +44,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val trendsViewModel: TrendsViewModel by activityViewModels()
 
     private val trendingAdapter = VideoCardsAdapter()
-    private val feedAdapter = VideoCardsAdapter(columnWidthDp = 250f)
+    private val feedAdapter = VideoCardsAdapter() // LUMEN TUBIO: full width cards
+    private val channelsAdapter = com.github.libretube.ui.adapters.TubioChannelBubbleAdapter()
     private val watchingAdapter = VideoCardsAdapter(columnWidthDp = 250f)
     private val bookmarkAdapter = CarouselPlaylistAdapter(PlaylistType.PUBLIC)
     private val playlistAdapter = CarouselPlaylistAdapter(PlaylistType.PRIVATE)
@@ -76,6 +78,14 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             }
         })
         binding.watchingRV.adapter = watchingAdapter
+
+        // LUMEN TUBIO: channel bubbles (red ring when live) and category chips
+        binding.tubioChannelsRV.adapter = channelsAdapter
+        subscriptionsViewModel.subscriptions.observe(viewLifecycleOwner) { updateChannelBubbles() }
+        if (subscriptionsViewModel.subscriptions.value == null) {
+            subscriptionsViewModel.fetchSubscriptions(requireContext())
+        }
+        setupTubioChips()
 
         with(homeViewModel) {
             trending.observe(viewLifecycleOwner, ::showTrending)
@@ -118,7 +128,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
 
         val trendingCategories = MediaServiceRepository.instance.getTrendingCategories()
-        binding.trendingCategory.isVisible = trendingCategories.size > 1
+        binding.trendingCategory.isVisible = false // LUMEN TUBIO: chips instead
         binding.trendingCategory.setOnClickListener {
             val currentTrendingCategoryPref = PreferenceHelper.getString(
                 PreferenceKeys.TRENDING_CATEGORY,
@@ -208,6 +218,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private fun showFeed(streamItems: List<StreamItem>?) {
         if (streamItems == null) return
+        updateChannelBubbles()
 
         makeVisible(binding.featuredRV, binding.featuredTV)
         val feedVideos = streamItems.take(20)
@@ -302,6 +313,36 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             putExtra(SettingsActivity.REDIRECT_KEY, SettingsActivity.REDIRECT_TO_INTENT_SETTINGS)
         }
         startActivity(settingsIntent)
+    }
+
+    private fun updateChannelBubbles() {
+        val subs = subscriptionsViewModel.subscriptions.value.orEmpty()
+        val live = homeViewModel.feed.value.orEmpty()
+            .filter { it.isLive && !it.isUpcoming }
+            .mapNotNull { it.uploaderUrl?.toID() }
+            .toSet()
+        _binding?.tubioChannelsRV?.isVisible = subs.isNotEmpty()
+        channelsAdapter.submit(subs, live)
+    }
+
+    private fun setupTubioChips() {
+        val categories = MediaServiceRepository.instance.getTrendingCategories()
+        val current = PreferenceHelper.getString(PreferenceKeys.TRENDING_CATEGORY, TrendingCategory.GAMING.name)
+        binding.tubioChips.removeAllViews()
+        categories.forEach { category ->
+            val chip = com.google.android.material.chip.Chip(requireContext()).apply {
+                text = getString(category.titleRes)
+                isCheckable = true
+                isCheckedIconVisible = false
+                isChecked = category.name == current
+                setOnClickListener {
+                    PreferenceHelper.putString(PreferenceKeys.TRENDING_CATEGORY, category.name)
+                    fetchHomeFeed()
+                }
+            }
+            binding.tubioChips.addView(chip)
+        }
+        binding.trendingCategory.isVisible = false // chips replace the category button
     }
 
     private fun makeVisible(vararg views: View) {

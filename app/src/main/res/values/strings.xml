@@ -399,7 +399,7 @@
     <string name="creation_date_reversed">Creation date (reversed)</string>
     <string name="alphabetic">Alphabetic</string>
     <string name="alphabetic_reversed">Alphabetic (reversed)</string>
-    <string name="welcome">Welcome to LibreTube! To get started, please select a synchronization mode below to decide whether to synchronize your user data across devices.</string>
+    <string name="welcome">Welcome to Lumen Tubio! To get started, please select a synchronization mode below to decide whether to synchronize your user data across devices.</string>
     <string name="choose_instance">Please choose an instance first!</string>
     <string name="choose_instance_long">Please choose a Piped instance to use from below. The Piped instance will act as the middleman between you and YouTube. These instances are located at different physical locations - indicated by their country flag(s). Instances physically closer to you are likely faster than instances that are not. You can change the instance you use in the settings at any time.</string>
     <string name="mark_as_unwatched">Mark as unwatched</string>
@@ -578,4 +578,8 @@
     <string name="import_temp_playlist_summary">Do you want to create a new playlist named \'%1$s\'? The playlist will contain %2$d videos.</string>
     <string name="comment_verified">Verified</string>
     <string name="comment_pinned">Pinned</string>
+    <string name="tubio_watch">Watch</string>
+    <string name="tubio_live">LIVE</string>
+    <string name="tubio_me">Me</string>
+    <string name="tubio_explore">Explore</string>
 </resources>

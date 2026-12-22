@@ -87,6 +87,11 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             }
         }
 
+        // LUMEN TUBIO: "Ajustes" row (replaces the prototype's Premium)
+        binding.tubioSettings.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), com.github.libretube.ui.activities.SettingsActivity::class.java))
+        }
+
         binding.downloads.setOnClickListener {
             findNavController().navigate(R.id.action_libraryFragment_to_downloadsFragment)
         }

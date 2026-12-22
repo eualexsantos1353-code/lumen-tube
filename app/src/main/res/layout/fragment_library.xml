@@ -22,48 +22,32 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
+                <!-- LUMEN TUBIO: "Eu" list rows -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginVertical="10dp"
-                    android:orientation="horizontal">
+                    android:layout_marginBottom="12dp"
+                    android:orientation="vertical">
 
-                    <com.google.android.material.button.MaterialButton
+                    <TextView
                         android:id="@+id/watch_history"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="10dp"
-                        android:ellipsize="marquee"
-                        android:maxLines="1"
+                        style="@style/TubioMeRow"
                         android:text="@string/watch_history"
-                        android:textAlignment="viewStart"
-                        android:textStyle="bold"
-                        app:icon="@drawable/ic_time_outlined"
-                        app:layout_constraintEnd_toStartOf="@id/downloads"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintWidth_max="wrap"
-                        app:layout_constraintWidth_percent="0.5"
-                        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium"
-                        tools:text="a longer translated text version" />
+                        app:drawableStartCompat="@drawable/ic_time_outlined" />
 
-                    <com.google.android.material.button.MaterialButton
+                    <TextView
                         android:id="@+id/downloads"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="marquee"
-                        android:maxLines="1"
+                        style="@style/TubioMeRow"
                         android:text="@string/downloads"
-                        android:textStyle="bold"
-                        app:icon="@drawable/ic_download"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@id/watch_history"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintWidth_max="wrap"
-                        app:layout_constraintWidth_percent="0.5"
-                        app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.Medium" />
+                        app:drawableStartCompat="@drawable/ic_download" />
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
+                    <TextView
+                        android:id="@+id/tubio_settings"
+                        style="@style/TubioMeRow"
+                        android:text="@string/settings"
+                        app:drawableStartCompat="@drawable/ic_settings" />
+
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"

@@ -63,15 +63,28 @@
 
     </style>
 
-    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button.ElevatedButton">
+    <!-- LUMEN TUBIO: glass pills under the video -->
+    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button">
 
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">4dp</item>
         <item name="android:layout_marginEnd">4dp</item>
         <item name="iconGravity">textStart</item>
-        <item name="android:textColor">?colorPrimary</item>
-        <item name="iconTint">?colorPrimary</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="iconTint">#FFFFFF</item>
+        <item name="backgroundTint">#1D1D20</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="android:elevation">0dp</item>
+
+    </style>
+
+    <style name="PlayerActionsButton.Primary">
+
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="iconTint">#FFFFFF</item>
+        <item name="backgroundTint">#1D1D20</item>
+        <item name="strokeWidth">0dp</item>
 
     </style>
 
@@ -175,10 +188,14 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">20sp</item>
-        <item name="android:textColor">?attr/colorControlNormal</item>
+        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textAlignment">viewStart</item>
-        <item name="android:padding">8dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">8dp</item>
 
     </style>
 
@@ -213,6 +230,37 @@
 
     <style name="PositiveButton" parent="Widget.Material3.Button">
         <item name="android:layout_marginStart">16dp</item>
+    </style>
+
+    <!-- LUMEN TUBIO: chips (white when selected, dark otherwise) -->
+    <style name="TubioChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/tubio_chip_bg</item>
+        <item name="android:textColor">@color/tubio_chip_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipCornerRadius">11dp</item>
+        <item name="chipMinHeight">38dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TubioMeRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:background">@drawable/tubio_me_row</item>
+        <item name="android:drawablePadding">18dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="drawableTint">#F5F5F7</item>
+    </style>
+
+    <style name="TubioToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">23sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
 </resources>
