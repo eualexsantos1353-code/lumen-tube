@@ -27,7 +27,7 @@ fun BottomNavigationView.applyTubioPill(navBarInset: Int = 0) {
     background = android.graphics.drawable.InsetDrawable(pill, side, gap / 2, side, navBarInset + gap)
     itemIconTintList = ContextCompat.getColorStateList(context, R.color.tubio_nav_icon)
     itemTextColor = ContextCompat.getColorStateList(context, R.color.tubio_nav_text)
-    updatePadding(left = side + gap / 2, top = gap + gap / 4, right = side + gap / 2, bottom = navBarInset + gap + gap / 2)
+    updatePadding(left = side + gap, top = gap / 2, right = side + gap, bottom = navBarInset + gap)
 }
 
 /** keeps the two circles vertically centred on the pill and following it when the bar hides */

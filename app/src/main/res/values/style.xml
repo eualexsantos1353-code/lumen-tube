@@ -278,8 +278,8 @@
     <!-- LUMEN TUBIO: red pill behind the active tab (icon + label) -->
     <style name="TubioNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">#FF1F1F</item>
-        <item name="android:width">50dp</item>
-        <item name="android:height">30dp</item>
+        <item name="android:width">40dp</item>
+        <item name="android:height">40dp</item>
         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
     </style>
 

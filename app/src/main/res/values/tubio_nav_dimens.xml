@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LUMEN TUBIO: barra baixa, da altura das bolinhas (50dp) -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <dimen name="design_bottom_navigation_height" tools:override="true">50dp</dimen>
+    <dimen name="m3_bottom_nav_min_height" tools:override="true">50dp</dimen>
+</resources>
