@@ -334,7 +334,7 @@ object TubioAccount {
         collectVideos(res, out)
         // one more page if the first one is short
         var pages = 0
-        while (out.size < 40 && pages < 2) {
+        while (out.size < 60 && pages < 4) {
             val c = findContinuation(res) ?: break
             res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("continuation", c)), token)
             val before = out.size

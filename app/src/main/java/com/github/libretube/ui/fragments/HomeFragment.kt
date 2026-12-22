@@ -58,6 +58,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     )
     private val heroHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var accountRecsShown = false
+    private var accountRecs: List<StreamItem> = emptyList()
     private val heroAutoScroll = object : Runnable {
         override fun run() {
             val pager = _binding?.tubioHeroPager ?: return
@@ -248,7 +249,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         )
 
         makeVisible(binding.trendingRV, binding.trendingTV)
-        trendingAdapter.submitList(trendingStreams.streams.take(10))
+        // LUMEN TUBIO: signed in + "Tudo" -> the account's recommendations stay here; a category tab shows its trending
+        val tab = PreferenceHelper.getString("tubio_home_tab", "")
+        if (accountRecsShown && tab.isEmpty()) {
+            showAccountRecommendedRow()
+            return
+        }
+        binding.tubioTrendingTitle.text = if (tab.isEmpty()) getString(R.string.tubio_recommended)
+            else getString(R.string.tubio_trending_in, getString(category.titleRes))
+        trendingAdapter.submitList(trendingStreams.streams.take(20))
         if (heroAdapter.itemCount == 0) showHero(trendingStreams.streams)
     }
 
@@ -262,6 +271,16 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (accountRecsShown) return // "Pra você" already shows the account's own recommendations
         feedAdapter.submitList(feedVideos)
         showHero(streamItems)
+    }
+
+    /** "Recomendados" = the rest of the account's recommendations (after the 12 in "Pra você") */
+    private fun showAccountRecommendedRow() {
+        val b = _binding ?: return
+        val rest = accountRecs.drop(12).ifEmpty { accountRecs }
+        if (rest.isEmpty()) return
+        makeVisible(b.trendingRV, b.trendingTV)
+        b.tubioTrendingTitle.setText(R.string.tubio_recommended)
+        trendingAdapter.submitList(rest)
     }
 
     /** LUMEN TUBIO: when signed in, "Pra você" and the banner come from the account's YouTube home */
@@ -281,8 +300,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 return@launch
             }
             accountRecsShown = true
+            accountRecs = recs
             makeVisible(b.featuredRV, b.featuredTV)
-            feedAdapter.submitList(recs.take(30))
+            feedAdapter.submitList(recs.take(12))
+            if (PreferenceHelper.getString("tubio_home_tab", "").isEmpty()) showAccountRecommendedRow()
             heroAdapter.submit(emptyList())
             showHero(recs)
         }

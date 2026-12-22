@@ -139,6 +139,7 @@
                     tools:visibility="visible">
 
                     <TextView
+                        android:id="@+id/tubioTrendingTitle"
                         style="@style/HomeCategoryTitle"
                         android:background="@null"
                         android:text="@string/tubio_recommended"

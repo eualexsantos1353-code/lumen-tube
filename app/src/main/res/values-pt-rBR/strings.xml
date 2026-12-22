@@ -600,4 +600,5 @@
     <string name="tubio_history_title">Contar no histórico da conta</string>
     <string name="tubio_history_summary">Depois de uns 30 segundos assistidos, o vídeo entra no histórico da sua conta e melhora o Pra você</string>
     <string name="tubio_recs_failed">Recomendações da conta não vieram (%1$s). Me manda um print.</string>
+    <string name="tubio_trending_in">Em alta · %1$s</string>
 </resources>
