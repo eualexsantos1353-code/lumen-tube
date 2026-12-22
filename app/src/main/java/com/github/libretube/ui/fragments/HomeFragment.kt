@@ -264,6 +264,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showTrending(trends: Pair<TrendingCategory, TrendsViewModel.TrendingStreams>?) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         if (trends == null) return
         val (category, trendingStreams) = trends
 
@@ -289,6 +290,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showFeed(streamItems: List<StreamItem>?) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         if (streamItems == null) return
         updateChannelBubbles()
 
@@ -344,6 +346,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showBookmarks(bookmarks: List<PlaylistBookmark>?) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         if (bookmarks == null) return
 
         makeVisible(binding.bookmarksTV, binding.bookmarksRV)
@@ -357,6 +360,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showPlaylists(playlists: List<Playlists>?) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         if (playlists == null) return
 
         makeVisible(binding.playlistsRV, binding.playlistsTV)
@@ -370,6 +374,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showContinueWatching(unwatchedVideos: List<StreamItem>?) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         if (unwatchedVideos == null) return
 
         makeVisible(binding.watchingRV, binding.watchingTV)
@@ -394,12 +399,14 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showLoading() {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         binding.progress.isVisible = !binding.refresh.isRefreshing
         binding.nothingHere.isVisible = false
         binding.scroll.alpha = 0.3f
     }
 
     private fun hideLoading() {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         binding.progress.isVisible = false
         binding.refresh.isRefreshing = false
 
@@ -413,11 +420,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showNothingHere() {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         binding.nothingHere.isVisible = true
         binding.scroll.isVisible = false
     }
 
     private fun showContent() {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         binding.nothingHere.isVisible = false
         binding.scroll.isVisible = true
     }
@@ -454,6 +463,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     /** LUMEN TUBIO: categories as underlined tabs (Tudo + trending categories) */
     private fun setupTubioTabs() {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         val tabs = binding.tubioTabs
         tabs.removeAllTabs()
         val categories = MediaServiceRepository.instance.getTrendingCategories()
@@ -479,16 +489,18 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showHero(items: List<StreamItem>) {
+        val binding = _binding ?: return // tela já fechada (saiu do Início antes de carregar)
         val picks = items.filter { !it.isShort && !it.isLive && !it.isUpcoming && it.url != null }.take(5)
         if (picks.isEmpty()) return
+        val ctx = context ?: return
         heroAdapter.submit(picks)
         binding.tubioHeroPager.isVisible = true
         binding.tubioHeroDots.isVisible = picks.size > 1
         binding.tubioHeroDots.removeAllViews()
         val density = resources.displayMetrics.density
         repeat(picks.size) {
-            binding.tubioHeroDots.addView(View(requireContext()).apply {
-                background = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.tubio_dot)
+            binding.tubioHeroDots.addView(View(ctx).apply {
+                background = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.tubio_dot)
                 layoutParams = android.widget.LinearLayout.LayoutParams((7 * density).toInt(), (7 * density).toInt()).apply {
                     marginStart = (4 * density).toInt(); marginEnd = (4 * density).toInt()
                 }
