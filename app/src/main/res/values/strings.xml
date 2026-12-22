@@ -606,4 +606,5 @@
     <string name="tubio_logout">Sign out</string>
     <string name="tubio_signed_in_sub">YouTube account · tap to sync</string>
     <string name="tubio_syncing">Syncing…</string>
+    <string name="tubio_subs_none">No subscriptions found in this account</string>
 </resources>

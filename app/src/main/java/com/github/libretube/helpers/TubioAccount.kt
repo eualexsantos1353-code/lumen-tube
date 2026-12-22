@@ -195,21 +195,67 @@ object TubioAccount {
         lastThumb(chosen.optJSONObject("accountPhoto")?.optJSONArray("thumbnails"))?.let { PreferenceHelper.putString(KEY_AVATAR, it) }
     }
 
-    /** Channels the account follows (TV "Subscriptions" left column) */
+    /**
+     * Channels the account follows. The TV answer changes shape between app versions, so instead of one fixed path
+     * the whole answer is scanned for channel links (browseId "UC…"), first with the TV client and then with the
+     * web "channels" page as a fallback.
+     */
     suspend fun subscribedChannels(): List<Channel> = withContext(Dispatchers.IO) {
         val token = accessToken()
-        val res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEsubscriptions")), token)
-        val tabs = res.optJSONObject("contents")?.optJSONObject("tvBrowseRenderer")?.optJSONObject("content")
-            ?.optJSONObject("tvSecondaryNavRenderer")?.optJSONArray("sections")?.optJSONObject(0)
-            ?.optJSONObject("tvSecondaryNavSectionRenderer")?.optJSONArray("tabs") ?: return@withContext emptyList()
-        val out = mutableListOf<Channel>()
-        for (i in 0 until tabs.length()) {
-            val tab = tabs.optJSONObject(i)?.optJSONObject("tabRenderer") ?: continue
-            val id = tab.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
-            if (!id.startsWith("UC")) continue // first tab is "All"
-            val title = tab.opt("title").let { if (it is JSONObject) text(it) else it?.toString().orEmpty() }
-            out += Channel(id, title, lastThumb(tab.optJSONObject("thumbnail")?.optJSONArray("thumbnails")))
+        val found = LinkedHashMap<String, Channel>()
+        val ownChannel = runCatching { ownChannelId(token) }.getOrNull()
+
+        val tv = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEsubscriptions")), token)
+        collectChannels(tv, found)
+        // TV "channels" page, then continuations if the list is long
+        val tvChannels = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEchannels")), token)
+        collectChannels(tvChannels, found)
+        var continuation = findContinuation(tvChannels)
+        var pages = 0
+        while (continuation != null && pages < 30) {
+            val next = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("continuation", continuation)), token)
+            val before = found.size
+            collectChannels(next, found)
+            continuation = findContinuation(next)?.takeIf { found.size > before }
+            pages++
         }
-        out
+        ownChannel?.let { found.remove(it) }
+        found.values.toList()
+    }
+
+    private fun ownChannelId(token: String): String? {
+        val res = post(
+            "https://www.youtube.com/youtubei/v1/account/accounts_list",
+            tvBody(JSONObject().put("accountReadMask", JSONObject().put("returnOwner", true))),
+            token
+        )
+        val ids = LinkedHashMap<String, Channel>()
+        collectChannels(res, ids)
+        return ids.keys.firstOrNull()
+    }
+
+    private fun collectChannels(node: Any?, out: MutableMap<String, Channel>) {
+        when (node) {
+            is JSONObject -> {
+                val id = node.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+                if (id.startsWith("UC") && id.length == 24 && id !in out) {
+                    out[id] = Channel(id, "", null)
+                }
+                node.keys().forEach { collectChannels(node.opt(it), out) }
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectChannels(node.opt(i), out)
+        }
+    }
+
+    private fun findContinuation(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("nextContinuationData")?.optString("continuation")?.takeIf { it.isNotEmpty() }?.let { return it }
+                node.optJSONObject("continuationCommand")?.optString("token")?.takeIf { it.isNotEmpty() }?.let { return it }
+                for (k in node.keys()) findContinuation(node.opt(k))?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) findContinuation(node.opt(i))?.let { return it }
+        }
+        return null
     }
 }

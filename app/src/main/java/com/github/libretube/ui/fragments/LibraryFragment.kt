@@ -325,11 +325,12 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                     com.github.libretube.api.SubscriptionHelper.importSubscriptions(channels.map { it.id })
                 }
                 tubioSubsViewModel.fetchSubscriptions(ctx)
+                tubioSubsViewModel.fetchFeed(ctx, com.github.libretube.repo.FeedRefresh.All)
             }
             if (showResult) {
                 val name = com.github.libretube.helpers.TubioAccount.name
                 if (name.isNotEmpty()) Toast.makeText(ctx, getString(R.string.tubio_login_ok, name), Toast.LENGTH_SHORT).show()
-                Toast.makeText(ctx, getString(R.string.tubio_subs_imported, channels.size), Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, if (channels.isEmpty()) getString(R.string.tubio_subs_none) else getString(R.string.tubio_subs_imported, channels.size), Toast.LENGTH_LONG).show()
             }
             _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
                 runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)

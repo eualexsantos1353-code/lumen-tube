@@ -594,4 +594,5 @@
     <string name="tubio_logout">Sair da conta</string>
     <string name="tubio_signed_in_sub">Conta do YouTube · toque para sincronizar</string>
     <string name="tubio_syncing">Sincronizando…</string>
+    <string name="tubio_subs_none">Não achei inscrições nessa conta. Me manda um print desta mensagem.</string>
 </resources>
