@@ -268,12 +268,18 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private fun loadAccountRecommendations() {
         if (!com.github.libretube.helpers.TubioAccount.isLoggedIn) return
         viewLifecycleOwner.lifecycleScope.launch {
+            var reason = ""
             val recs = runCatching { com.github.libretube.helpers.TubioAccount.homeRecommendations() }
-                .onFailure { android.util.Log.e("TubioRecs", "failed: ${it.javaClass.simpleName}") }
+                .onFailure { reason = it.javaClass.simpleName + ": " + (it.message ?: "").take(50) }
                 .getOrNull().orEmpty()
                 .filter { !it.isShort }
             val b = _binding ?: return@launch
-            if (recs.isEmpty()) return@launch
+            if (recs.isEmpty()) {
+                // tell the user why "Pra você" is still the generic list, so it can be fixed
+                android.widget.Toast.makeText(requireContext(),
+                    getString(R.string.tubio_recs_failed, reason.ifEmpty { "0" }), android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
             accountRecsShown = true
             makeVisible(b.featuredRV, b.featuredTV)
             feedAdapter.submitList(recs.take(30))

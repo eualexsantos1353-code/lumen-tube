@@ -199,7 +199,9 @@ object TubioAccount {
 
     private fun tvBody(extra: JSONObject): JSONObject {
         val client = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
-            .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA)
+            .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
+            .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
+            .put("webpSupport", false).put("animatedWebpSupport", true)
         val body = JSONObject().put("context", JSONObject().put("client", client))
         extra.keys().forEach { body.put(it, extra.get(it)) }
         return body
@@ -208,6 +210,7 @@ object TubioAccount {
     private fun text(o: JSONObject?): String {
         if (o == null) return ""
         o.optString("simpleText").takeIf { it.isNotEmpty() }?.let { return it }
+        o.optString("content").takeIf { it.isNotEmpty() }?.let { return it }
         val runs = o.optJSONArray("runs") ?: return ""
         return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
     }
@@ -352,7 +355,8 @@ object TubioAccount {
         when (node) {
             is JSONObject -> {
                 node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) out[it.url!!] = it } }
-                node.keys().forEach { if (it != "tileRenderer") collectVideos(node.opt(it), out) }
+                node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { if (it.url!! !in out) out[it.url!!] = it } }
+                node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel") collectVideos(node.opt(it), out) }
             }
             is JSONArray -> for (i in 0 until node.length()) collectVideos(node.opt(i), out)
         }
@@ -437,5 +441,53 @@ object TubioAccount {
     private fun ping(url: String, token: String) {
         val req = Request.Builder().url(url).header("User-Agent", TV_UA).header("Authorization", "Bearer $token").build()
         http.newCall(req).execute().close()
+    }
+
+    /** newer YouTube "lockup" cards (same fields as SmartTube's LockupItem) */
+    private fun lockupToItem(l: JSONObject): com.github.libretube.api.obj.StreamItem? {
+        val type = l.optString("contentType")
+        if (type.contains("PLAYLIST") || type.contains("CHANNEL")) return null
+        val videoId = l.optJSONObject("rendererContext")?.optJSONObject("commandContext")?.optJSONObject("onTap")
+            ?.optJSONObject("innertubeCommand")?.optJSONObject("watchEndpoint")?.optString("videoId")
+            ?.takeIf { it.length == 11 } ?: l.optString("contentId").takeIf { it.length == 11 } ?: return null
+        val meta = l.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+        val title = text(meta?.optJSONObject("title"))
+        val rows = meta?.optJSONObject("metadata")?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")
+        val lines = mutableListOf<String>()
+        if (rows != null) for (i in 0 until rows.length()) {
+            val parts = rows.optJSONObject(i)?.optJSONArray("metadataParts") ?: continue
+            val p = (0 until parts.length()).mapNotNull { j -> text(parts.optJSONObject(j)?.optJSONObject("text")).trim().takeIf { it.isNotEmpty() } }
+            if (p.isNotEmpty()) lines += p.joinToString(" · ")
+        }
+        val tv = l.optJSONObject("contentImage")?.let {
+            it.optJSONObject("thumbnailViewModel")
+                ?: it.optJSONObject("collectionThumbnailViewModel")?.optJSONObject("primaryThumbnail")?.optJSONObject("thumbnailViewModel")
+        }
+        val thumb = lastThumb(tv?.optJSONObject("image")?.optJSONArray("sources"))
+            ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+        var duration: Long? = null
+        var live = false
+        tv?.optJSONArray("overlays")?.let { ov ->
+            for (i in 0 until ov.length()) {
+                val o = ov.optJSONObject(i) ?: continue
+                val badges = o.optJSONObject("thumbnailOverlayBadgeViewModel")?.optJSONArray("thumbnailBadges")
+                    ?: o.optJSONObject("thumbnailBottomOverlayViewModel")?.optJSONArray("badges") ?: continue
+                for (j in 0 until badges.length()) {
+                    val bvm = badges.optJSONObject(j)?.optJSONObject("thumbnailBadgeViewModel") ?: continue
+                    if (bvm.optString("badgeStyle").contains("LIVE")) live = true
+                    parseDuration(bvm.optString("text"))?.let { duration = it }
+                }
+            }
+        }
+        if (duration == null && !live) duration = 1L
+        return com.github.libretube.api.obj.StreamItem(
+            url = "/watch?v=$videoId",
+            type = "stream",
+            title = title,
+            thumbnail = thumb,
+            uploaderName = lines.joinToString(" · ").ifEmpty { null },
+            duration = if (live) -1L else duration,
+            isShort = type.contains("SHORT")
+        )
     }
 }

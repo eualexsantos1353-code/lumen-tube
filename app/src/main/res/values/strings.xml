@@ -611,4 +611,5 @@
     <string name="tubio_account_cat">YouTube account</string>
     <string name="tubio_history_title">Count in the account history</string>
     <string name="tubio_history_summary">After about 30 seconds watched, the video goes into your account history and improves For you</string>
+    <string name="tubio_recs_failed">Account recommendations failed (%1$s)</string>
 </resources>
