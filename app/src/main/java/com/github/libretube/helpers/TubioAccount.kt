@@ -75,7 +75,9 @@ object TubioAccount {
         val p = app.getSharedPreferences(PREFS_FILE, android.content.Context.MODE_PRIVATE)
         // move anything an older version left in the main settings (which the backup exports)
         val old = PreferenceHelper.settings
-        val keys = old.all.keys.filter { it.startsWith("tubio_") && it != "tubio_home_tab" && it != KEY_HISTORY }
+        // only the account's own keys: everything else (hidden videos, favorites, stats, switches) stays where it is
+        val accountKeys = setOf(KEY_REFRESH, KEY_CLIENT_ID, KEY_CLIENT_SECRET, KEY_DEVICE_ID, KEY_NAME, KEY_AVATAR, KEY_HANDLE)
+        val keys = old.all.keys.filter { it in accountKeys }
         if (keys.isNotEmpty()) {
             val e = p.edit()
             keys.forEach { k -> (old.all[k] as? String)?.let { e.putString(k, it) } }
