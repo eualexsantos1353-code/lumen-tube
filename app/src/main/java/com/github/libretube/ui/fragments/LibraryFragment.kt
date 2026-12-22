@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) {
+    private val tubioSubsViewModel: com.github.libretube.ui.models.SubscriptionsViewModel by activityViewModels()
     private var _binding: FragmentLibraryBinding? = null
     private val binding get() = _binding!!
 
@@ -85,6 +86,12 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             binding.watchHistory.setOnClickListener {
                 findNavController().navigate(R.id.action_libraryFragment_to_watchHistoryFragment)
             }
+        }
+
+        // LUMEN TUBIO: account (sign in with code)
+        updateAccountRow()
+        binding.tubioAccountRow.setOnClickListener {
+            if (com.github.libretube.helpers.TubioAccount.isLoggedIn) showAccountOptions() else startLogin()
         }
 
         // LUMEN TUBIO: real counters
@@ -232,5 +239,108 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
         binding.nothingHere.isGone = true
         binding.sortTV.isVisible = true
         playlistsAdapter.submitList(playlists)
+    }
+
+    // ---------------- LUMEN TUBIO: account ----------------
+    private fun updateAccountRow() {
+        val b = _binding ?: return
+        val acc = com.github.libretube.helpers.TubioAccount
+        if (acc.isLoggedIn && acc.name.isNotEmpty()) {
+            b.tubioAccountName.text = acc.name
+            b.tubioAccountSub.text = acc.handle.ifEmpty { getString(R.string.tubio_signed_in_sub) }
+            if (acc.avatar.isNotEmpty()) {
+                b.tubioAccountAvatar.setPadding(0, 0, 0, 0)
+                com.github.libretube.helpers.ImageHelper.loadImage(acc.avatar, b.tubioAccountAvatar)
+            }
+        } else {
+            b.tubioAccountName.setText(R.string.tubio_sign_in)
+            b.tubioAccountSub.setText(R.string.tubio_sign_in_hint)
+            b.tubioAccountAvatar.setImageResource(R.drawable.ic_person)
+        }
+    }
+
+    private fun startLogin() {
+        val ctx = requireContext()
+        val view = com.github.libretube.databinding.TubioLoginDialogBinding.inflate(layoutInflater)
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.tubio_login_title)
+            .setView(view.root)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        val job = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val code = com.github.libretube.helpers.TubioAccount.requestCode()
+                view.loginStep.setText(R.string.tubio_login_step)
+                view.loginCode.text = code.userCode
+                val clip = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText("code", code.userCode))
+                view.loginOpen.isEnabled = true
+                view.loginOpen.setOnClickListener {
+                    runCatching {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(code.url)))
+                    }
+                }
+                val ok = com.github.libretube.helpers.TubioAccount.waitForLogin(code)
+                dialog.dismiss()
+                if (!ok) {
+                    Toast.makeText(ctx, R.string.tubio_login_expired, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                syncAccount(showResult = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG(), "login failed: ${e.javaClass.simpleName}")
+                dialog.dismiss()
+                Toast.makeText(ctx, R.string.tubio_login_fail, Toast.LENGTH_LONG).show()
+            }
+        }
+        dialog.setOnDismissListener { if (job.isActive) job.cancel() }
+    }
+
+    private fun showAccountOptions() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(com.github.libretube.helpers.TubioAccount.name)
+            .setItems(arrayOf(getString(R.string.tubio_sync_subs), getString(R.string.tubio_logout))) { _, which ->
+                if (which == 0) {
+                    viewLifecycleOwner.lifecycleScope.launch { syncAccount(showResult = true) }
+                } else {
+                    com.github.libretube.helpers.TubioAccount.logout()
+                    updateAccountRow()
+                }
+            }
+            .show()
+    }
+
+    /** Reads name/photo and adds the account's channels to the app's subscriptions (keeps the ones already there) */
+    private suspend fun syncAccount(showResult: Boolean) {
+        val ctx = context ?: return
+        _binding?.tubioAccountSub?.setText(R.string.tubio_syncing)
+        try {
+            runCatching { com.github.libretube.helpers.TubioAccount.refreshProfile() }
+            updateAccountRow()
+            val channels = com.github.libretube.helpers.TubioAccount.subscribedChannels()
+            if (channels.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    com.github.libretube.api.SubscriptionHelper.importSubscriptions(channels.map { it.id })
+                }
+                tubioSubsViewModel.fetchSubscriptions(ctx)
+            }
+            if (showResult) {
+                val name = com.github.libretube.helpers.TubioAccount.name
+                if (name.isNotEmpty()) Toast.makeText(ctx, getString(R.string.tubio_login_ok, name), Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, getString(R.string.tubio_subs_imported, channels.size), Toast.LENGTH_LONG).show()
+            }
+            _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
+                runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)
+            }.toString()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG(), "sync failed: ${e.javaClass.simpleName}")
+            if (showResult) Toast.makeText(ctx, R.string.tubio_login_fail, Toast.LENGTH_LONG).show()
+        } finally {
+            updateAccountRow()
+        }
     }
 }

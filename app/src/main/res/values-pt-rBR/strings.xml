@@ -579,4 +579,19 @@
     <string name="tubio_stat_watched">Assistidos</string>
     <string name="tubio_stat_subs">Inscrições</string>
     <string name="tubio_stat_downloads">Baixados</string>
+    <string name="tubio_sign_in">Entrar com sua conta</string>
+    <string name="tubio_sign_in_hint">Traz suas inscrições do YouTube, sem digitar senha aqui</string>
+    <string name="tubio_login_title">Entrar com código</string>
+    <string name="tubio_login_wait">Gerando seu código…</string>
+    <string name="tubio_login_step">Abra youtube.com/activate (no celular ou no PC), entre na sua conta e digite este código:</string>
+    <string name="tubio_login_open">Abrir youtube.com/activate</string>
+    <string name="tubio_login_note">O código fica copiado. Volte pro app depois de confirmar: ele percebe sozinho.</string>
+    <string name="tubio_login_ok">Pronto! Entrou como %1$s</string>
+    <string name="tubio_login_fail">Não deu pra entrar agora. Tenta de novo em instantes.</string>
+    <string name="tubio_login_expired">O código expirou. Toque em Entrar de novo.</string>
+    <string name="tubio_subs_imported">%1$d canais da sua conta adicionados às Inscrições</string>
+    <string name="tubio_sync_subs">Sincronizar inscrições</string>
+    <string name="tubio_logout">Sair da conta</string>
+    <string name="tubio_signed_in_sub">Conta do YouTube · toque para sincronizar</string>
+    <string name="tubio_syncing">Sincronizando…</string>
 </resources>

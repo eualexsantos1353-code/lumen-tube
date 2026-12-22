@@ -591,4 +591,19 @@
     <string name="tubio_stat_watched">Watched</string>
     <string name="tubio_stat_subs">Subscriptions</string>
     <string name="tubio_stat_downloads">Downloaded</string>
+    <string name="tubio_sign_in">Sign in</string>
+    <string name="tubio_sign_in_hint">Brings your YouTube subscriptions, no password typed here</string>
+    <string name="tubio_login_title">Sign in with a code</string>
+    <string name="tubio_login_wait">Getting your code…</string>
+    <string name="tubio_login_step">Open youtube.com/activate, sign in and type this code:</string>
+    <string name="tubio_login_open">Open youtube.com/activate</string>
+    <string name="tubio_login_note">The code is copied. Come back after confirming: the app notices by itself.</string>
+    <string name="tubio_login_ok">Done! Signed in as %1$s</string>
+    <string name="tubio_login_fail">Could not sign in now. Try again shortly.</string>
+    <string name="tubio_login_expired">The code expired. Tap Sign in again.</string>
+    <string name="tubio_subs_imported">%1$d channels from your account added to Subscriptions</string>
+    <string name="tubio_sync_subs">Sync subscriptions</string>
+    <string name="tubio_logout">Sign out</string>
+    <string name="tubio_signed_in_sub">YouTube account · tap to sync</string>
+    <string name="tubio_syncing">Syncing…</string>
 </resources>

@@ -23,15 +23,65 @@
                 android:orientation="vertical">
 
                 <!-- LUMEN TUBIO: header + counters (real numbers from this phone) -->
-                <TextView
+                <LinearLayout
+                    android:id="@+id/tubioAccountRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-black"
+                    android:background="?selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
                     android:paddingHorizontal="18dp"
-                    android:paddingTop="8dp"
-                    android:text="@string/tubio_me"
-                    android:textColor="#FFFFFF"
-                    android:textSize="30sp" />
+                    android:paddingVertical="10dp">
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/tubioAccountAvatar"
+                        android:layout_width="76dp"
+                        android:layout_height="76dp"
+                        android:padding="3dp"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_person"
+                        android:background="#1D1D20"
+                        app:shapeAppearanceOverlay="@style/CircleImageView"
+                        app:strokeColor="#FF1F1F"
+                        app:strokeWidth="2.5dp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tubioAccountName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-black"
+                            android:maxLines="1"
+                            android:text="@string/tubio_sign_in"
+                            android:textColor="#FFFFFF"
+                            android:textSize="24sp" />
+
+                        <TextView
+                            android:id="@+id/tubioAccountSub"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="@string/tubio_sign_in_hint"
+                            android:textColor="#A7A7AE"
+                            android:textSize="13.5sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_arrow_right"
+                        app:tint="#FFFFFF" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"

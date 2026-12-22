@@ -1,0 +1,215 @@
+package com.github.libretube.helpers
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/**
+ * LUMEN TUBIO: "Entrar com código" — the same device sign-in the YouTube TV app (and Tubio/SmartTube) uses.
+ * The user types a short code at youtube.com/activate; no password ever passes through the app.
+ * Only the refresh token is kept, in the app's private preferences, and it is never shown or logged.
+ */
+object TubioAccount {
+    private const val KEY_REFRESH = "tubio_refresh_token"
+    private const val KEY_CLIENT_ID = "tubio_client_id"
+    private const val KEY_CLIENT_SECRET = "tubio_client_secret"
+    private const val KEY_DEVICE_ID = "tubio_device_id"
+    const val KEY_NAME = "tubio_account_name"
+    const val KEY_AVATAR = "tubio_account_avatar"
+    const val KEY_HANDLE = "tubio_account_handle"
+
+    private const val TV_UA = "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold " +
+        "(unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) " +
+        "com.amazon.firetv.youtube/22.3.r2.v66.0"
+    private const val TV_CLIENT_VERSION = "7.20260901.15.00"
+    private const val SCOPE = "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content"
+    private const val GRANT_DEVICE = "http://oauth.net/grant_type/device/1.0"
+    private val JSON = "application/json".toMediaType()
+
+    private val http by lazy {
+        OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    }
+
+    class DeviceCode(val deviceCode: String, val userCode: String, val url: String, val intervalSec: Int, val expiresInSec: Int)
+    class Channel(val id: String, val name: String, val avatar: String?)
+
+    val isLoggedIn: Boolean get() = PreferenceHelper.getString(KEY_REFRESH, "").isNotEmpty()
+    val name: String get() = PreferenceHelper.getString(KEY_NAME, "")
+    val avatar: String get() = PreferenceHelper.getString(KEY_AVATAR, "")
+    val handle: String get() = PreferenceHelper.getString(KEY_HANDLE, "")
+
+    fun logout() {
+        listOf(KEY_REFRESH, KEY_NAME, KEY_AVATAR, KEY_HANDLE).forEach { PreferenceHelper.putString(it, "") }
+    }
+
+    private fun get(url: String): String {
+        val req = Request.Builder().url(url).header("User-Agent", TV_UA).build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) error("HTTP ${r.code}")
+            return r.body?.string().orEmpty()
+        }
+    }
+
+    private fun post(url: String, body: JSONObject, token: String? = null): JSONObject {
+        val b = Request.Builder().url(url).header("User-Agent", TV_UA)
+            .post(body.toString().toRequestBody(JSON))
+        token?.let { b.header("Authorization", "Bearer $it") }
+        http.newCall(b.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            return runCatching { JSONObject(text) }.getOrElse { JSONObject().put("error", "HTTP ${r.code}") }
+        }
+    }
+
+    /** client id/secret live in the TV app's base script, same as SmartTube reads them */
+    private fun clientKeys(): Pair<String, String> {
+        val cachedId = PreferenceHelper.getString(KEY_CLIENT_ID, "")
+        val cachedSecret = PreferenceHelper.getString(KEY_CLIENT_SECRET, "")
+        if (cachedId.isNotEmpty() && cachedSecret.isNotEmpty()) return cachedId to cachedSecret
+
+        val page = get("https://www.youtube.com/tv")
+        val src = Regex("id=\"base-js\" src=\"(.*?)\"").find(page)?.groupValues?.get(1)
+            ?: Regex("\\.src = '(.*?m=base)'").find(page)?.groupValues?.get(1)
+            ?: error("base script not found")
+        val scriptUrl = if (src.startsWith("http")) src else "https://www.youtube.com$src"
+        val js = get(scriptUrl)
+        val m = Regex("clientId:\"([-\\w]+\\.apps\\.googleusercontent\\.com)\",\\n?[\$\\w]+:\"(\\w+)\"").find(js)
+            ?: error("client keys not found")
+        val (id, secret) = m.destructured
+        PreferenceHelper.putString(KEY_CLIENT_ID, id)
+        PreferenceHelper.putString(KEY_CLIENT_SECRET, secret)
+        return id to secret
+    }
+
+    private fun deviceId(): String {
+        val saved = PreferenceHelper.getString(KEY_DEVICE_ID, "")
+        if (saved.isNotEmpty()) return saved
+        return UUID.randomUUID().toString().also { PreferenceHelper.putString(KEY_DEVICE_ID, it) }
+    }
+
+    suspend fun requestCode(): DeviceCode = withContext(Dispatchers.IO) {
+        val (id, _) = clientKeys()
+        val res = post(
+            "https://www.youtube.com/o/oauth2/device/code",
+            JSONObject().put("client_id", id).put("device_id", deviceId()).put("model_name", "ytlr::").put("scope", SCOPE)
+        )
+        if (!res.has("user_code")) {
+            // keys may have rotated: drop the cache so the next try reads them again
+            PreferenceHelper.putString(KEY_CLIENT_ID, ""); PreferenceHelper.putString(KEY_CLIENT_SECRET, "")
+            error(res.optString("error", "no code"))
+        }
+        DeviceCode(
+            deviceCode = res.getString("device_code"),
+            userCode = res.getString("user_code"),
+            url = res.optString("verification_url", "https://www.youtube.com/activate"),
+            intervalSec = res.optInt("interval", 5).coerceAtLeast(3),
+            expiresInSec = res.optInt("expires_in", 1800)
+        )
+    }
+
+    /** Polls until the user typed the code. Returns true when signed in, false when the code expired. */
+    suspend fun waitForLogin(code: DeviceCode): Boolean = withContext(Dispatchers.IO) {
+        val (id, secret) = clientKeys()
+        val deadline = System.currentTimeMillis() + code.expiresInSec * 1000L
+        while (System.currentTimeMillis() < deadline) {
+            delay(code.intervalSec * 1000L)
+            val res = post(
+                "https://www.youtube.com/o/oauth2/token",
+                JSONObject().put("code", code.deviceCode).put("client_id", id).put("client_secret", secret)
+                    .put("grant_type", GRANT_DEVICE)
+            )
+            val refresh = res.optString("refresh_token")
+            if (refresh.isNotEmpty()) {
+                PreferenceHelper.putString(KEY_REFRESH, refresh)
+                return@withContext true
+            }
+            when (res.optString("error")) {
+                "authorization_pending", "slow_down", "" -> continue
+                "expired_token", "access_denied" -> return@withContext false
+            }
+        }
+        false
+    }
+
+    private fun accessToken(): String {
+        val (id, secret) = clientKeys()
+        val res = post(
+            "https://www.youtube.com/o/oauth2/token",
+            JSONObject().put("refresh_token", PreferenceHelper.getString(KEY_REFRESH, "")).put("client_id", id)
+                .put("client_secret", secret).put("grant_type", "refresh_token")
+        )
+        return res.optString("access_token").ifEmpty { error(res.optString("error", "no token")) }
+    }
+
+    private fun tvBody(extra: JSONObject): JSONObject {
+        val client = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
+            .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA)
+        val body = JSONObject().put("context", JSONObject().put("client", client))
+        extra.keys().forEach { body.put(it, extra.get(it)) }
+        return body
+    }
+
+    private fun text(o: JSONObject?): String {
+        if (o == null) return ""
+        o.optString("simpleText").takeIf { it.isNotEmpty() }?.let { return it }
+        val runs = o.optJSONArray("runs") ?: return ""
+        return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
+    }
+
+    private fun lastThumb(arr: JSONArray?): String? {
+        if (arr == null || arr.length() == 0) return null
+        val url = arr.optJSONObject(arr.length() - 1)?.optString("url").orEmpty()
+        return when {
+            url.isEmpty() -> null
+            url.startsWith("//") -> "https:$url"
+            else -> url
+        }
+    }
+
+    /** Name and photo of the signed-in account (shown on the "Eu" screen) */
+    suspend fun refreshProfile() = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val res = post(
+            "https://www.youtube.com/youtubei/v1/account/accounts_list",
+            tvBody(JSONObject().put("accountReadMask", JSONObject().put("returnOwner", true).put("returnBrandAccounts", true))),
+            token
+        )
+        val items = res.optJSONArray("contents")?.optJSONObject(0)
+            ?.optJSONObject("accountSectionListRenderer")?.optJSONArray("contents")?.optJSONObject(0)
+            ?.optJSONObject("accountItemSectionRenderer")?.optJSONArray("contents") ?: return@withContext
+        var chosen: JSONObject? = null
+        for (i in 0 until items.length()) {
+            val acc = items.optJSONObject(i)?.optJSONObject("accountItem") ?: continue
+            if (chosen == null || acc.optBoolean("isSelected")) chosen = acc
+        }
+        chosen ?: return@withContext
+        PreferenceHelper.putString(KEY_NAME, text(chosen.optJSONObject("accountName")))
+        PreferenceHelper.putString(KEY_HANDLE, text(chosen.optJSONObject("channelHandle")))
+        lastThumb(chosen.optJSONObject("accountPhoto")?.optJSONArray("thumbnails"))?.let { PreferenceHelper.putString(KEY_AVATAR, it) }
+    }
+
+    /** Channels the account follows (TV "Subscriptions" left column) */
+    suspend fun subscribedChannels(): List<Channel> = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEsubscriptions")), token)
+        val tabs = res.optJSONObject("contents")?.optJSONObject("tvBrowseRenderer")?.optJSONObject("content")
+            ?.optJSONObject("tvSecondaryNavRenderer")?.optJSONArray("sections")?.optJSONObject(0)
+            ?.optJSONObject("tvSecondaryNavSectionRenderer")?.optJSONArray("tabs") ?: return@withContext emptyList()
+        val out = mutableListOf<Channel>()
+        for (i in 0 until tabs.length()) {
+            val tab = tabs.optJSONObject(i)?.optJSONObject("tabRenderer") ?: continue
+            val id = tab.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+            if (!id.startsWith("UC")) continue // first tab is "All"
+            val title = tab.opt("title").let { if (it is JSONObject) text(it) else it?.toString().orEmpty() }
+            out += Channel(id, title, lastThumb(tab.optJSONObject("thumbnail")?.optJSONArray("thumbnails")))
+        }
+        out
+    }
+}
