@@ -35,7 +35,10 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:menu="@menu/bottom_menu"
-        app:labelVisibilityMode="labeled" />
+        app:itemActiveIndicatorStyle="@style/TubioNavIndicator"
+        app:itemIconGravity="start"
+        app:itemGravity="center"
+        app:labelVisibilityMode="selected" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment"

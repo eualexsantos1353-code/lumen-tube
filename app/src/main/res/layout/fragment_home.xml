@@ -26,35 +26,39 @@
                 android:orientation="vertical"
                 android:paddingBottom="10dp">
 
-                <!-- LUMEN TUBIO: subscribed channels + category chips -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/tubioChannelsRV"
+                <!-- LUMEN TUBIO: "Destaque de hoje" carousel + category tabs -->
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/tubioHeroPager"
+                    android:layout_width="match_parent"
+                    android:layout_height="470dp"
+                    android:layout_marginTop="4dp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/tubioHeroDots"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:nestedScrollingEnabled="false"
+                    android:gravity="center"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="10dp"
-                    android:paddingTop="4dp"
-                    android:visibility="gone"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+                    android:paddingVertical="12dp"
+                    android:visibility="gone" />
 
-                <HorizontalScrollView
+                <com.google.android.material.tabs.TabLayout
+                    android:id="@+id/tubioTabs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:paddingHorizontal="12dp"
-                    android:scrollbars="none">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/tubioChips"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:selectionRequired="true"
-                        app:singleLine="true"
-                        app:singleSelection="true" />
-
-                </HorizontalScrollView>
+                    android:background="@android:color/transparent"
+                    app:tabGravity="start"
+                    app:tabIndicator="@drawable/tubio_tab_indicator"
+                    app:tabIndicatorColor="#FF1F1F"
+                    app:tabIndicatorFullWidth="false"
+                    app:tabMode="scrollable"
+                    app:tabPaddingEnd="14dp"
+                    app:tabPaddingStart="14dp"
+                    app:tabRippleColor="@android:color/transparent"
+                    app:tabSelectedTextColor="#FFFFFF"
+                    app:tabTextAppearance="@style/TubioTabText"
+                    app:tabTextColor="#A7A7AE" />
 
                 <LinearLayout
                     android:id="@+id/featuredTV"
@@ -66,7 +70,7 @@
 
                     <TextView
                         style="@style/HomeCategoryTitle"
-                        android:text="@string/featured"
+                        android:text="@string/tubio_for_you"
                         app:drawableEndCompat="@drawable/ic_arrow_right" />
 
                 </LinearLayout>
@@ -77,10 +81,28 @@
                     android:layout_height="wrap_content"
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
-                    android:orientation="vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp"
                     android:visibility="gone"
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                     tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tubioChannelsTitle"
+                    style="@style/HomeCategoryTitle"
+                    android:text="@string/tubio_from_channels"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/tubioChannelsRV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
                 <LinearLayout
                     android:id="@+id/watchingTV"
@@ -119,7 +141,7 @@
                     <TextView
                         style="@style/HomeCategoryTitle"
                         android:background="@null"
-                        android:text="@string/trending"
+                        android:text="@string/tubio_recommended"
                         app:drawableEndCompat="@drawable/ic_arrow_right" />
 
                     <View

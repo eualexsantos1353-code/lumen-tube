@@ -87,6 +87,21 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             }
         }
 
+        // LUMEN TUBIO: real counters
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (watched, subs, downloads) = withContext(Dispatchers.IO) {
+                val db = com.github.libretube.db.DatabaseHolder.Database
+                Triple(
+                    runCatching { db.watchHistoryDao().getSize() }.getOrDefault(0),
+                    runCatching { db.localSubscriptionDao().getAll().size }.getOrDefault(0),
+                    runCatching { db.downloadDao().getAll().size }.getOrDefault(0)
+                )
+            }
+            _binding?.tubioStatHistory?.text = watched.toString()
+            _binding?.tubioStatSubs?.text = subs.toString()
+            _binding?.tubioStatDownloads?.text = downloads.toString()
+        }
+
         // LUMEN TUBIO: "Ajustes" row (replaces the prototype's Premium)
         binding.tubioSettings.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), com.github.libretube.ui.activities.SettingsActivity::class.java))

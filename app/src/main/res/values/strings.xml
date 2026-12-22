@@ -582,4 +582,13 @@
     <string name="tubio_live">LIVE</string>
     <string name="tubio_me">Me</string>
     <string name="tubio_explore">Explore</string>
+    <string name="tubio_featured_today">● FEATURED TODAY</string>
+    <string name="tubio_for_you">For you</string>
+    <string name="tubio_from_channels">From your channels</string>
+    <string name="tubio_recommended">Recommended</string>
+    <string name="tubio_all">All</string>
+    <string name="tubio_continue">Continue watching</string>
+    <string name="tubio_stat_watched">Watched</string>
+    <string name="tubio_stat_subs">Subscriptions</string>
+    <string name="tubio_stat_downloads">Downloaded</string>
 </resources>

@@ -20,6 +20,10 @@ import com.github.libretube.databinding.FragmentHomeBinding
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.util.TextUtils
+import com.github.libretube.parcelable.PlayerData
+import com.github.libretube.helpers.DownloadHelper
+import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.extensions.toID
 import com.github.libretube.ui.activities.SettingsActivity
 import com.github.libretube.ui.adapters.CarouselPlaylist
@@ -44,7 +48,21 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val trendsViewModel: TrendsViewModel by activityViewModels()
 
     private val trendingAdapter = VideoCardsAdapter()
-    private val feedAdapter = VideoCardsAdapter() // LUMEN TUBIO: full width cards
+    private val feedAdapter = VideoCardsAdapter(columnWidthDp = 290f) // LUMEN TUBIO: "Pra você" row
+    private val heroAdapter = com.github.libretube.ui.adapters.TubioHeroAdapter(
+        onPlay = { id -> NavigationHelper.navigateVideo(requireContext(), PlayerData(id)) },
+        onDownload = { id -> DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, id) },
+        metaOf = { item -> TextUtils.formatViewsString(requireContext(), item.views ?: -1, item.uploaded, item.uploaderName) }
+    )
+    private val heroHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val heroAutoScroll = object : Runnable {
+        override fun run() {
+            val pager = _binding?.tubioHeroPager ?: return
+            val count = heroAdapter.itemCount
+            if (count > 1) pager.setCurrentItem((pager.currentItem + 1) % count, true)
+            heroHandler.postDelayed(this, HERO_INTERVAL_MS)
+        }
+    }
     private val channelsAdapter = com.github.libretube.ui.adapters.TubioChannelBubbleAdapter()
     private val watchingAdapter = VideoCardsAdapter(columnWidthDp = 250f)
     private val bookmarkAdapter = CarouselPlaylistAdapter(PlaylistType.PUBLIC)
@@ -65,6 +83,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         binding.trendingRV.adapter = trendingAdapter
         binding.featuredRV.adapter = feedAdapter
+        binding.tubioHeroPager.adapter = heroAdapter
+        binding.tubioHeroPager.offscreenPageLimit = 1
+        binding.tubioHeroPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) = updateHeroDots(position)
+        })
         binding.bookmarksRV.adapter = bookmarkAdapter
         binding.playlistsRV.adapter = playlistAdapter
         binding.playlistsRV.adapter?.registerAdapterDataObserver(object :
@@ -85,7 +108,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (subscriptionsViewModel.subscriptions.value == null) {
             subscriptionsViewModel.fetchSubscriptions(requireContext())
         }
-        setupTubioChips()
+        setupTubioTabs()
 
         with(homeViewModel) {
             trending.observe(viewLifecycleOwner, ::showTrending)
@@ -180,9 +203,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (homeViewModel.loadedSuccessfully.value == false || isTrendingRegionChanged) {
             fetchHomeFeed()
         }
+        heroHandler.removeCallbacks(heroAutoScroll)
+        heroHandler.postDelayed(heroAutoScroll, HERO_INTERVAL_MS)
+    }
+
+    override fun onPause() {
+        heroHandler.removeCallbacks(heroAutoScroll)
+        super.onPause()
     }
 
     override fun onDestroyView() {
+        heroHandler.removeCallbacks(heroAutoScroll)
         super.onDestroyView()
         _binding = null
     }
@@ -214,6 +245,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         makeVisible(binding.trendingRV, binding.trendingTV)
         trendingAdapter.submitList(trendingStreams.streams.take(10))
+        if (heroAdapter.itemCount == 0) showHero(trendingStreams.streams)
     }
 
     private fun showFeed(streamItems: List<StreamItem>?) {
@@ -224,6 +256,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val feedVideos = streamItems.take(20)
 
         feedAdapter.submitList(feedVideos)
+        showHero(streamItems)
     }
 
     private fun showBookmarks(bookmarks: List<PlaylistBookmark>?) {
@@ -322,30 +355,69 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             .mapNotNull { it.uploaderUrl?.toID() }
             .toSet()
         _binding?.tubioChannelsRV?.isVisible = subs.isNotEmpty()
+        _binding?.tubioChannelsTitle?.isVisible = subs.isNotEmpty()
         channelsAdapter.submit(subs, live)
     }
 
-    private fun setupTubioChips() {
+    /** LUMEN TUBIO: categories as underlined tabs (Tudo + trending categories) */
+    private fun setupTubioTabs() {
+        val tabs = binding.tubioTabs
+        tabs.removeAllTabs()
         val categories = MediaServiceRepository.instance.getTrendingCategories()
-        val current = PreferenceHelper.getString(PreferenceKeys.TRENDING_CATEGORY, TrendingCategory.GAMING.name)
-        binding.tubioChips.removeAllViews()
+        val current = PreferenceHelper.getString("tubio_home_tab", "")
+        tabs.addTab(tabs.newTab().setText(R.string.tubio_all).setTag(null), current.isEmpty())
         categories.forEach { category ->
-            val chip = com.google.android.material.chip.Chip(requireContext()).apply {
-                text = getString(category.titleRes)
-                isCheckable = true
-                isCheckedIconVisible = false
-                isChecked = category.name == current
-                setOnClickListener {
-                    PreferenceHelper.putString(PreferenceKeys.TRENDING_CATEGORY, category.name)
-                    fetchHomeFeed()
-                }
-            }
-            binding.tubioChips.addView(chip)
+            tabs.addTab(tabs.newTab().setText(category.titleRes).setTag(category.name), category.name == current)
         }
-        binding.trendingCategory.isVisible = false // chips replace the category button
+        tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                val name = tab.tag as? String
+                PreferenceHelper.putString("tubio_home_tab", name.orEmpty())
+                PreferenceHelper.putString(PreferenceKeys.TRENDING_CATEGORY, name ?: categories.first().name)
+                heroAdapter.submit(emptyList())
+                fetchHomeFeed()
+            }
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                binding.scroll.smoothScrollTo(0, 0)
+            }
+        })
+        binding.trendingCategory.isVisible = false
+    }
+
+    private fun showHero(items: List<StreamItem>) {
+        val picks = items.filter { !it.isShort && !it.isLive && !it.isUpcoming && it.url != null }.take(5)
+        if (picks.isEmpty()) return
+        heroAdapter.submit(picks)
+        binding.tubioHeroPager.isVisible = true
+        binding.tubioHeroDots.isVisible = picks.size > 1
+        binding.tubioHeroDots.removeAllViews()
+        val density = resources.displayMetrics.density
+        repeat(picks.size) {
+            binding.tubioHeroDots.addView(View(requireContext()).apply {
+                background = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.tubio_dot)
+                layoutParams = android.widget.LinearLayout.LayoutParams((7 * density).toInt(), (7 * density).toInt()).apply {
+                    marginStart = (4 * density).toInt(); marginEnd = (4 * density).toInt()
+                }
+            })
+        }
+        updateHeroDots(binding.tubioHeroPager.currentItem)
+    }
+
+    private fun updateHeroDots(position: Int) {
+        val dots = _binding?.tubioHeroDots ?: return
+        val density = resources.displayMetrics.density
+        for (i in 0 until dots.childCount) {
+            val dot = dots.getChildAt(i)
+            dot.alpha = if (i == position) 1f else 0.35f
+            dot.layoutParams = dot.layoutParams.apply { width = ((if (i == position) 22 else 7) * density).toInt() }
+        }
     }
 
     private fun makeVisible(vararg views: View) {
         views.forEach { it.isVisible = true }
+    }
+    companion object {
+        private const val HERO_INTERVAL_MS = 6000L
     }
 }

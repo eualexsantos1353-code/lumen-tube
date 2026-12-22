@@ -64,27 +64,28 @@
     </style>
 
     <!-- LUMEN TUBIO: glass pills under the video -->
-    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button">
+    <style name="PlayerActionsButton" parent="@style/Widget.Material3.Button.TextButton">
 
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:layout_marginEnd">4dp</item>
-        <item name="iconGravity">textStart</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:minWidth">68dp</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">24dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#E6E6EA</item>
         <item name="iconTint">#FFFFFF</item>
-        <item name="backgroundTint">#1D1D20</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="android:elevation">0dp</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">6dp</item>
 
     </style>
 
     <style name="PlayerActionsButton.Primary">
 
-        <item name="android:textColor">#FFFFFF</item>
-        <item name="iconTint">#FFFFFF</item>
-        <item name="backgroundTint">#1D1D20</item>
-        <item name="strokeWidth">0dp</item>
+        <item name="iconTint">#FF1F1F</item>
 
     </style>
 
@@ -187,7 +188,7 @@
 
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textSize">20sp</item>
+        <item name="android:textSize">22sp</item>
         <item name="android:textColor">#F5F5F7</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">bold</item>
@@ -261,6 +262,19 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">#F5F5F7</item>
         <item name="android:letterSpacing">-0.02</item>
+    </style>
+
+    <style name="TubioTabText" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="textAllCaps">false</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- LUMEN TUBIO: red pill behind the active tab (icon + label) -->
+    <style name="TubioNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#FF1F1F</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
     </style>
 
 </resources>
