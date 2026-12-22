@@ -354,8 +354,8 @@ object TubioAccount {
     private fun collectVideos(node: Any?, out: MutableMap<String, com.github.libretube.api.obj.StreamItem>) {
         when (node) {
             is JSONObject -> {
-                node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) out[it.url!!] = it } }
-                node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { if (it.url!! !in out) out[it.url!!] = it } }
+                node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, tile) } } }
+                node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, l) } } }
                 node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel") collectVideos(node.opt(it), out) }
             }
             is JSONArray -> for (i in 0 until node.length()) collectVideos(node.opt(i), out)
@@ -536,5 +536,57 @@ object TubioAccount {
         }
         return org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
             .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
+    }
+
+    // ---------------- "Não tenho interesse" / "Não recomendar o canal" ----------------
+    /** videoId -> (not interested token, don't recommend channel token), taken from each card's own menu */
+    private val feedback = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, String?>>()
+
+    private fun findToken(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("feedbackEndpoint")?.optString("feedbackToken")?.takeIf { it.isNotEmpty() }?.let { return it }
+                for (k in node.keys()) findToken(node.opt(k))?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) findToken(node.opt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun rememberFeedback(url: String, card: JSONObject) {
+        var notInterested: String? = null
+        var channel: String? = null
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    val label = (node.opt("text") ?: node.opt("title"))?.let { if (it is JSONObject) text(it) else it.toString() }.orEmpty().lowercase()
+                    if (label.isNotEmpty() && (label.length < 60)) {
+                        val token = node.keys().asSequence().filter { it != "text" && it != "title" }.mapNotNull { findToken(node.opt(it)) }.firstOrNull()
+                        if (token != null) {
+                            if (("canal" in label || "channel" in label) && channel == null) channel = token
+                            else if (("interesse" in label || "interest" in label) && notInterested == null) notInterested = token
+                        }
+                    }
+                    node.keys().forEach { walk(node.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
+            }
+        }
+        walk(card)
+        if (notInterested != null || channel != null) feedback[url.substringAfter("v=")] = notInterested to channel
+    }
+
+    /** Tells YouTube (only when the card came from the account and carried the option). Silent on failure. */
+    fun sendFeedback(videoId: String, channel: Boolean) {
+        if (!isLoggedIn) return
+        val tokens = feedback[videoId] ?: return
+        val token = (if (channel) tokens.second else tokens.first) ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                post("https://www.youtube.com/youtubei/v1/feedback",
+                    tvBody(JSONObject().put("feedbackTokens", JSONArray().put(token)).put("isFeedbackTokenUnencrypted", false).put("shouldMerge", false)),
+                    accessToken())
+            }.onFailure { android.util.Log.e("TubioFeedback", "failed: ${it.javaClass.simpleName}") }
+        }
     }
 }

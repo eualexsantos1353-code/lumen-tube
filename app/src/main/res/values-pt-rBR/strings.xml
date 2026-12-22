@@ -4,7 +4,7 @@
     <string name="search_hint">Buscar</string>
     <string name="unsubscribe">Cancelar inscrição</string>
     <string name="share">Compartilhar</string>
-    <string name="download">Download</string>
+    <string name="download">Fazer download</string>
     <string name="save">Salvar</string>
     <string name="password">Senha</string>
     <string name="login">Fazer login</string>
@@ -30,7 +30,7 @@
     <string name="createPlaylist">Criar playlist</string>
     <string name="playlistCreated">Playlist criada.</string>
     <string name="playlistName">Nome da playlist</string>
-    <string name="addToPlaylist">Adicionar à playlist</string>
+    <string name="addToPlaylist">Salvar na playlist</string>
     <string name="success">Pronto.</string>
     <string name="fail">Falhou :(</string>
     <string name="about">Sobre</string>
@@ -220,7 +220,7 @@
     <string name="preferences">Preferências</string>
     <string name="backup_customInstances">Instâncias personalizadas</string>
     <string name="background_mode">Modo em segundo plano</string>
-    <string name="add_to_queue">Adicionar à fila</string>
+    <string name="add_to_queue">Adicionar como último na fila</string>
     <string name="error_occurred">Erro</string>
     <string name="misc">Outros</string>
     <string name="take_a_break">Hora de fazer uma pausa</string>
@@ -233,7 +233,7 @@
     <string name="repeat_mode_current">Atual</string>
     <string name="push_channel_description">Receber notificação quando novos vídeos estiverem disponíveis.</string>
     <string name="push_channel_name">Assistente de notificações</string>
-    <string name="play_next">Reproduzir agora</string>
+    <string name="play_next">Adicionar como próximo na fila</string>
     <string name="navigation_bar">Barra de navegação</string>
     <string name="download_channel_description">Mostrar notificação ao fazer downloads.</string>
     <string name="export_subscriptions">Exportar inscrições</string>
@@ -603,4 +603,12 @@
     <string name="tubio_trending_in">Em alta · %1$s</string>
     <string name="tubio_auth_playback_title">Tocar com a sua conta</string>
     <string name="tubio_auth_playback_summary">Os vídeos tocam como no app da TV logado, evitando o bloqueio de robô. Se falhar, usa o modo anônimo</string>
+    <string name="tubio_watch_later">Assistir mais tarde</string>
+    <string name="tubio_watch_later_save">Salvar em "Assistir mais tarde"</string>
+    <string name="tubio_watch_later_saved">Salvo em Assistir mais tarde</string>
+    <string name="tubio_not_interested">Não tenho interesse</string>
+    <string name="tubio_dont_recommend_channel">Não recomendar o canal</string>
+    <string name="tubio_queued_next">Vai tocar em seguida</string>
+    <string name="tubio_queued_last">Adicionado ao fim da fila</string>
+    <string name="tubio_feedback_sent">Ok, não vamos mais mostrar isso</string>
 </resources>

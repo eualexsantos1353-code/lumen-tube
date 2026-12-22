@@ -113,6 +113,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             subscriptionsViewModel.fetchSubscriptions(requireContext())
         }
         setupTubioTabs()
+        // LUMEN TUBIO: "Não tenho interesse" removes the card right away
+        com.github.libretube.helpers.TubioHidden.changed.observe(viewLifecycleOwner) {
+            feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(feedAdapter.currentList))
+            trendingAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(trendingAdapter.currentList))
+        }
         loadAccountRecommendations()
 
         with(homeViewModel) {
@@ -257,7 +262,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
         binding.tubioTrendingTitle.text = if (tab.isEmpty()) getString(R.string.tubio_recommended)
             else getString(R.string.tubio_trending_in, getString(category.titleRes))
-        trendingAdapter.submitList(trendingStreams.streams.take(20))
+        trendingAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(trendingStreams.streams).take(20))
         if (heroAdapter.itemCount == 0) showHero(trendingStreams.streams)
     }
 
@@ -269,7 +274,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val feedVideos = streamItems.take(20)
 
         if (accountRecsShown) return // "Pra você" already shows the account's own recommendations
-        feedAdapter.submitList(feedVideos)
+        feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(feedVideos))
         showHero(streamItems)
     }
 
@@ -280,7 +285,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (rest.isEmpty()) return
         makeVisible(b.trendingRV, b.trendingTV)
         b.tubioTrendingTitle.setText(R.string.tubio_recommended)
-        trendingAdapter.submitList(rest)
+        trendingAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(rest))
     }
 
     /** LUMEN TUBIO: when signed in, "Pra você" and the banner come from the account's YouTube home */
@@ -302,7 +307,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             accountRecsShown = true
             accountRecs = recs
             makeVisible(b.featuredRV, b.featuredTV)
-            feedAdapter.submitList(recs.take(12))
+            feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(recs).take(12))
             if (PreferenceHelper.getString("tubio_home_tab", "").isEmpty()) showAccountRecommendedRow()
             heroAdapter.submit(emptyList())
             showHero(recs)

@@ -52,4 +52,20 @@ sealed class VideoBottomSheetItem(
         titleStringRes = R.string.share,
         drawableRes = R.drawable.ic_share,
     )
+
+    // LUMEN TUBIO: YouTube-style menu
+    data object WatchLater : VideoBottomSheetItem(
+        titleStringRes = R.string.tubio_watch_later_save,
+        drawableRes = R.drawable.ic_time_outlined,
+    )
+
+    data object NotInterested : VideoBottomSheetItem(
+        titleStringRes = R.string.tubio_not_interested,
+        drawableRes = R.drawable.ic_block,
+    )
+
+    data object DontRecommendChannel : VideoBottomSheetItem(
+        titleStringRes = R.string.tubio_dont_recommend_channel,
+        drawableRes = R.drawable.ic_person_off,
+    )
 }

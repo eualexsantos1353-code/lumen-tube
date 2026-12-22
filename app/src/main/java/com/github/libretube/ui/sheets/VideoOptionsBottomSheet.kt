@@ -90,11 +90,36 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
             }
 
             VideoBottomSheetItem.PlayNext -> {
-                PlayingQueue.addAsNext(streamItem)
+                if (PlayingQueue.isEmpty()) playNow(videoId, playlistId) else {
+                    PlayingQueue.addAsNext(streamItem)
+                    context?.toastFromMainDispatcher(R.string.tubio_queued_next)
+                }
             }
 
             VideoBottomSheetItem.AddToQueue -> {
-                PlayingQueue.add(streamItem)
+                if (PlayingQueue.isEmpty()) playNow(videoId, playlistId) else {
+                    PlayingQueue.add(streamItem)
+                    context?.toastFromMainDispatcher(R.string.tubio_queued_last)
+                }
+            }
+
+            VideoBottomSheetItem.WatchLater -> {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { com.github.libretube.helpers.TubioWatchLater.add(requireContext(), streamItem) }.isSuccess
+                }
+                context?.toastFromMainDispatcher(if (ok) R.string.tubio_watch_later_saved else R.string.server_error)
+            }
+
+            VideoBottomSheetItem.NotInterested -> {
+                com.github.libretube.helpers.TubioHidden.hideVideo(videoId)
+                com.github.libretube.helpers.TubioAccount.sendFeedback(videoId, channel = false)
+                context?.toastFromMainDispatcher(R.string.tubio_feedback_sent)
+            }
+
+            VideoBottomSheetItem.DontRecommendChannel -> {
+                com.github.libretube.helpers.TubioHidden.hideChannel(streamItem)
+                com.github.libretube.helpers.TubioAccount.sendFeedback(videoId, channel = true)
+                context?.toastFromMainDispatcher(R.string.tubio_feedback_sent)
             }
 
             VideoBottomSheetItem.MarkAsWatched -> {
@@ -151,6 +176,10 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         }
     }
 
+    private fun playNow(videoId: String, playlistId: String?) {
+        NavigationHelper.navigateVideo(requireContext(), PlayerData(videoId = videoId, playlistId = playlistId))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         streamItem = arguments?.parcelable(IntentData.streamItem)!!
         val playlistId = arguments?.getString(IntentData.playlistId)
@@ -159,10 +188,16 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
 
         setTitle(streamItem.title)
 
+        // LUMEN TUBIO: same order as YouTube's own menu
         var optionsList = buildList {
+            add(VideoBottomSheetItem.PlayNext)
+            add(VideoBottomSheetItem.AddToQueue)
+            add(VideoBottomSheetItem.WatchLater)
             add(VideoBottomSheetItem.AddToPlaylist)
             if (!streamItem.isLive) add(VideoBottomSheetItem.Download)
             add(VideoBottomSheetItem.Share)
+            add(VideoBottomSheetItem.NotInterested)
+            add(VideoBottomSheetItem.DontRecommendChannel)
         }
 
         setItems(optionsList) { which ->
@@ -191,11 +226,7 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         val optionsList: MutableList<VideoBottomSheetItem> =
             mutableListOf(VideoBottomSheetItem.PlayOnBackground)
 
-        // Check whether the player is running and add queue options
-        if (PlayingQueue.isNotEmpty() && PlayingQueue.queueMode == PlayingQueueMode.ONLINE) {
-            optionsList += VideoBottomSheetItem.PlayNext
-            optionsList += VideoBottomSheetItem.AddToQueue
-        }
+        // (queue options are always in the main list now)
 
         if (!PlayerHelper.watchPositionsAny && !PlayerHelper.watchHistoryEnabled) {
             onOptionsList(optionsList)
