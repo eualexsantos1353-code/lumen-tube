@@ -334,7 +334,8 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                 }
                 if (channels.isNotEmpty()) {
                     tubioSubsViewModel.fetchSubscriptions(appCtx)
-                    tubioSubsViewModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.All)
+                    // normal refresh only: forcing every channel at once made YouTube suspicious of the connection
+                    tubioSubsViewModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.Automatically)
                 }
                 _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
                     runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)

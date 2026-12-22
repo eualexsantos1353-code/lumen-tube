@@ -391,7 +391,7 @@ object TubioAccount {
                 parseDuration(text(ts.optJSONObject("text")))?.let { duration = it }
             }
         }
-        if (duration == null && !live) duration = 1L // unknown length: keep it out of the "live" bucket
+        if (duration == null && !live) return null // no length and not live = premiere/scheduled: can't play yet
         val isShort = tile.optString("contentType").contains("SHORT", ignoreCase = true) ||
             tile.optString("style").contains("SHORTS", ignoreCase = true)
         return com.github.libretube.api.obj.StreamItem(
@@ -479,7 +479,7 @@ object TubioAccount {
                 }
             }
         }
-        if (duration == null && !live) duration = 1L
+        if (duration == null && !live) return null // premiere/scheduled
         return com.github.libretube.api.obj.StreamItem(
             url = "/watch?v=$videoId",
             type = "stream",
@@ -489,5 +489,52 @@ object TubioAccount {
             duration = if (live) -1L else duration,
             isShort = type.contains("SHORT")
         )
+    }
+
+    // ---------------- playback with the account (TV client) ----------------
+
+    /** "Tocar com a sua conta" (Ajustes). Off = always the anonymous NewPipe engine. */
+    const val KEY_AUTH_PLAYBACK = "tubio_auth_playback"
+    val authPlaybackEnabled: Boolean get() = isLoggedIn && PreferenceHelper.getBoolean(KEY_AUTH_PLAYBACK, true)
+
+    /**
+     * Asks YouTube for the video as the signed-in TV app does. Returns the raw player answer (formats + details),
+     * or throws when YouTube refuses. Stream URLs still need [deobfuscate] before playing.
+     */
+    fun tvPlayer(videoId: String): JSONObject {
+        val token = accessToken()
+        val sts = runCatching {
+            org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId)
+        }.getOrNull()
+        val body = tvBody(JSONObject().put("videoId", videoId).put("racyCheckOk", true).put("contentCheckOk", true))
+        if (sts != null) {
+            body.put("playbackContext", JSONObject().put("contentPlaybackContext",
+                JSONObject().put("signatureTimestamp", sts).put("html5Preference", "HTML5_PREF_WANTS")))
+        }
+        val res = post("https://www.youtube.com/youtubei/v1/player", body, token)
+        val status = res.optJSONObject("playabilityStatus")
+        if (status?.optString("status") != "OK") {
+            error("${status?.optString("status")}: ${status?.optString("reason")?.take(80)}")
+        }
+        return res
+    }
+
+    /** signatureCipher + "n" throttling, same as NewPipe does for its own streams */
+    fun deobfuscate(videoId: String, format: JSONObject): String? {
+        var url = format.optString("url")
+        if (url.isEmpty()) {
+            val cipher = format.optString("signatureCipher").ifEmpty { format.optString("cipher") }
+            if (cipher.isEmpty()) return null
+            val params = cipher.split("&").associate {
+                val i = it.indexOf('=')
+                if (i < 0) it to "" else it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8")
+            }
+            val base = params["url"] ?: return null
+            val sig = org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+                .deobfuscateSignature(videoId, params["s"] ?: return null)
+            url = base + "&" + (params["sp"] ?: "signature") + "=" + java.net.URLEncoder.encode(sig, "UTF-8")
+        }
+        return org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+            .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
     }
 }

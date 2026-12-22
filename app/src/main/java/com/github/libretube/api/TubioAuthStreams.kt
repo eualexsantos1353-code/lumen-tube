@@ -1,0 +1,97 @@
+package com.github.libretube.api
+
+import com.github.libretube.api.obj.PipedStream
+import com.github.libretube.api.obj.Streams
+import com.github.libretube.helpers.TubioAccount
+import org.json.JSONObject
+
+/**
+ * LUMEN TUBIO: builds the player's [Streams] from the signed-in TV answer (see [TubioAccount.tvPlayer]).
+ * Used first when "Tocar com a sua conta" is on; the anonymous NewPipe engine stays as the fallback.
+ */
+object TubioAuthStreams {
+
+    private fun range(o: JSONObject?, key: String): Int? = o?.optString(key)?.toIntOrNull()
+
+    private fun toStream(videoId: String, f: JSONObject): PipedStream? {
+        val url = TubioAccount.deobfuscate(videoId, f) ?: return null
+        val mime = f.optString("mimeType") // video/mp4; codecs="avc1.640028"
+        val baseMime = mime.substringBefore(";").trim()
+        val codec = Regex("codecs=\"([^\"]+)\"").find(mime)?.groupValues?.get(1)
+        val isVideo = baseMime.startsWith("video")
+        val format = when {
+            baseMime.endsWith("webm") -> if (isVideo) "WEBM" else "WEBMA_OPUS"
+            isVideo -> "MPEG_4"
+            else -> "M4A"
+        }
+        val init = f.optJSONObject("initRange")
+        val index = f.optJSONObject("indexRange")
+        val track = f.optJSONObject("audioTrack")
+        return PipedStream(
+            url = url,
+            format = format,
+            quality = if (isVideo) f.optString("qualityLabel").ifEmpty { "${f.optInt("height")}p" }
+                else "${f.optInt("averageBitrate", f.optInt("bitrate"))} bits",
+            mimeType = baseMime,
+            codec = codec,
+            videoOnly = isVideo,
+            bitrate = f.optInt("bitrate"),
+            initStart = range(init, "start"),
+            initEnd = range(init, "end"),
+            indexStart = range(index, "start"),
+            indexEnd = range(index, "end"),
+            width = if (isVideo) f.optInt("width") else null,
+            height = if (isVideo) f.optInt("height") else null,
+            fps = if (isVideo) f.optInt("fps") else null,
+            durationMs = f.optString("approxDurationMs").toLongOrNull(),
+            contentLength = f.optString("contentLength").toLongOrNull() ?: -1,
+            itag = f.optInt("itag"),
+            lastModified = f.optString("lastModified").toLongOrNull(),
+            xtags = f.optString("xtags").ifEmpty { null },
+            audioTrackName = track?.optString("displayName"),
+            audioTrackId = track?.optString("id"),
+            audioTrackType = if (track?.optBoolean("audioIsDefault") == true) "ORIGINAL" else null,
+            isDrc = f.optBoolean("isDrc")
+        )
+    }
+
+    /**
+     * Streams from the account answer. [base] (NewPipe metadata, when it loaded) keeps the title, description,
+     * related videos, chapters, subtitles…; without it the TV "videoDetails" fill the basics.
+     */
+    fun streams(videoId: String, base: Streams?): Streams {
+        val res = TubioAccount.tvPlayer(videoId)
+        val data = res.optJSONObject("streamingData") ?: error("no streamingData")
+        val formats = data.optJSONArray("adaptiveFormats") ?: error("no formats")
+        val all = (0 until formats.length()).mapNotNull { i -> formats.optJSONObject(i)?.let { toStream(videoId, it) } }
+        val video = all.filter { it.videoOnly == true && it.initEnd != null }
+        val audio = all.filter { it.videoOnly == false && it.initEnd != null }
+        val hls = data.optString("hlsManifestUrl").ifEmpty { null }
+        if (video.isEmpty() && hls == null) error("no playable formats")
+
+        if (base != null) {
+            return base.copy(videoStreams = video, audioStreams = audio, hls = hls ?: base.hls, dash = null,
+                serverAbrStreamingUrl = null, videoPlaybackUstreamerConfig = null)
+        }
+        val d = res.optJSONObject("videoDetails") ?: JSONObject()
+        val thumbs = d.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+        val thumb = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url")
+            ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+        val live = d.optBoolean("isLive") || d.optBoolean("isLiveContent") && hls != null
+        return Streams(
+            title = d.optString("title"),
+            description = d.optString("shortDescription"),
+            uploader = d.optString("author"),
+            uploaderUrl = d.optString("channelId").ifEmpty { null },
+            thumbnailUrl = thumb,
+            category = "",
+            uploaderVerified = false,
+            duration = if (live) -1 else d.optString("lengthSeconds").toLongOrNull() ?: 0,
+            views = d.optString("viewCount").toLongOrNull() ?: 0,
+            hls = hls,
+            audioStreams = audio,
+            videoStreams = video,
+            livestream = live
+        )
+    }
+}

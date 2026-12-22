@@ -23,6 +23,13 @@
             android:title="@string/tubio_history_title"
             app:key="tubio_send_history" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_play"
+            android:summary="@string/tubio_auth_playback_summary"
+            android:title="@string/tubio_auth_playback_title"
+            app:key="tubio_auth_playback" />
+
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/customization">

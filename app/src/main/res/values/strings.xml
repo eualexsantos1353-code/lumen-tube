@@ -613,4 +613,6 @@
     <string name="tubio_history_summary">After about 30 seconds watched, the video goes into your account history and improves For you</string>
     <string name="tubio_recs_failed">Account recommendations failed (%1$s)</string>
     <string name="tubio_trending_in">Trending · %1$s</string>
+    <string name="tubio_auth_playback_title">Play with your account</string>
+    <string name="tubio_auth_playback_summary">Videos play like the signed-in TV app, avoiding bot checks. Falls back to anonymous mode</string>
 </resources>

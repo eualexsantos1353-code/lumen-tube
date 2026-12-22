@@ -283,7 +283,37 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
         return info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toStreamItem() }
     }
 
+    /**
+     * LUMEN TUBIO: signed in + "Tocar com a sua conta" -> formats come from the account (TV app), which YouTube
+     * doesn't block as a bot; NewPipe still loads the page details in parallel and is the fallback when the account
+     * route fails.
+     */
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
+        if (!com.github.libretube.helpers.TubioAccount.authPlaybackEnabled) return@withContext getStreamsNewPipe(videoId)
+        val newPipe = async { runCatching { getStreamsNewPipe(videoId) } }
+        val account = async { runCatching { TubioAuthStreams.streams(videoId, null) } }
+        val np = newPipe.await()
+        val acc = account.await()
+        val accStreams = acc.getOrNull()
+        val npStreams = np.getOrNull()
+        when {
+            accStreams != null && npStreams != null -> npStreams.copy(
+                videoStreams = accStreams.videoStreams,
+                audioStreams = accStreams.audioStreams,
+                hls = accStreams.hls ?: npStreams.hls,
+                dash = null,
+                serverAbrStreamingUrl = null,
+                videoPlaybackUstreamerConfig = null
+            )
+            accStreams != null -> accStreams
+            npStreams != null -> npStreams.also {
+                android.util.Log.w("TubioPlayback", "account route failed: ${acc.exceptionOrNull()?.message}")
+            }
+            else -> throw np.exceptionOrNull() ?: acc.exceptionOrNull() ?: IllegalStateException("no streams")
+        }
+    }
+
+    private suspend fun getStreamsNewPipe(videoId: String): Streams = withContext(Dispatchers.IO) {
         val respAsync = async {
             StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
         }
