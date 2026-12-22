@@ -172,6 +172,77 @@
                 </LinearLayout>
 
                 <!-- LUMEN TUBIO: "Eu" list rows -->
+                <!-- LUMEN TUBIO: "Seu ano" + 52 semanas + últimos assistidos (igual ao Lumen) -->
+                <TextView
+                    style="@style/HomeCategoryTitle"
+                    android:text="@string/tubio_your_year" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/tubio_card_bg"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tubioYearHours"
+                            style="@style/TubioYearNumber"
+                            android:layout_width="0dp"
+                            android:layout_weight="1" />
+
+                        <TextView
+                            android:id="@+id/tubioYearDays"
+                            style="@style/TubioYearNumber"
+                            android:layout_width="0dp"
+                            android:layout_weight="1" />
+
+                        <TextView
+                            android:id="@+id/tubioYearStreak"
+                            style="@style/TubioYearNumber"
+                            android:layout_width="0dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/tubio_52_weeks"
+                        android:textColor="#A7A7AE"
+                        android:textSize="12sp" />
+
+                    <com.github.libretube.ui.views.TubioYearGrid
+                        android:id="@+id/tubioYearGrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tubioRecentTitle"
+                    style="@style/HomeCategoryTitle"
+                    android:text="@string/tubio_recently_watched"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/tubioRecentRV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -186,6 +257,12 @@
                         style="@style/TubioMeRow"
                         android:text="@string/watch_history"
                         app:drawableStartCompat="@drawable/ic_time_outlined" />
+
+                    <TextView
+                        android:id="@+id/tubioWatchLaterRow"
+                        style="@style/TubioMeRow"
+                        android:text="@string/tubio_watch_later"
+                        app:drawableStartCompat="@drawable/ic_time" />
 
                     <TextView
                         android:id="@+id/downloads"

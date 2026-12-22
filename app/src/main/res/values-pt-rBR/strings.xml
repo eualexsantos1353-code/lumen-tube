@@ -616,4 +616,21 @@
     <string name="tubio_auto_dl_on">Baixar vídeos novos automaticamente</string>
     <string name="tubio_auto_dl_off">Parar de baixar vídeos novos automaticamente</string>
     <string name="tubio_auto_dl_enabled">Pronto! Os vídeos novos desse canal vão ser baixados sozinhos, só no Wi-Fi</string>
+    <string name="tubio_your_year">Seu ano</string>
+    <string name="tubio_52_weeks">52 semanas · tempo assistido por dia</string>
+    <string name="tubio_recently_watched">Últimos assistidos</string>
+    <string name="tubio_year_hours">assistidas este ano</string>
+    <string name="tubio_year_days">dias ativos</string>
+    <string name="tubio_year_streak">dias seguidos</string>
+    <string name="tubio_send_to_tv">Mandar pra TV</string>
+    <string name="tubio_tv_send_current">Mandar o vídeo que está tocando</string>
+    <string name="tubio_tv_change">Conectar outra TV</string>
+    <string name="tubio_tv_forget">Desconectar a TV</string>
+    <string name="tubio_tv_connected">Conectado: %1$s</string>
+    <string name="tubio_tv_sent">Mandado pra %1$s</string>
+    <string name="tubio_tv_failed">Não deu pra mandar pra TV (%1$s). A TV está ligada com o Lumen Tubio aberto?</string>
+    <string name="tubio_tv_pair_title">Conectar com a TV</string>
+    <string name="tubio_tv_pair_help">Na TV, abra o Lumen Tubio › Ajustes › Controle remoto › Conectar com código de TV e digite aqui o código que aparecer.</string>
+    <string name="tubio_tv_pair_ok">Conectar</string>
+    <string name="tubio_tv_pair_failed">Código não aceito. Confira os números (o código muda de tempos em tempos).</string>
 </resources>

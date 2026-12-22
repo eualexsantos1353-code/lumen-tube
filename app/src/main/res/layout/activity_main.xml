@@ -36,9 +36,42 @@
         app:layout_constraintStart_toStartOf="parent"
         app:menu="@menu/bottom_menu"
         app:itemActiveIndicatorStyle="@style/TubioNavIndicator"
-        app:itemIconGravity="start"
+        app:itemIconGravity="top"
         app:itemGravity="center"
-        app:labelVisibilityMode="selected" />
+        app:itemTextAppearanceActive="@style/TubioNavLabel"
+        app:itemTextAppearanceInactive="@style/TubioNavLabel"
+        app:labelVisibilityMode="labeled" />
+
+    <!-- LUMEN TUBIO: circles beside the floating pill (avatar = Ajustes, cast = Mandar pra TV); kept in sync with bottomNav -->
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/tubioNavAvatar"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:background="@drawable/tubio_nav_circle"
+        android:contentDescription="@string/settings"
+        android:elevation="8dp"
+        android:padding="4dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ic_person"
+        android:layout_marginStart="10dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/bottomNav"
+        app:shapeAppearanceOverlay="@style/TubioCircle"
+        app:tint="@null" />
+
+    <ImageView
+        android:id="@+id/tubioNavCast"
+        android:layout_width="50dp"
+        android:layout_height="50dp"
+        android:background="@drawable/tubio_nav_circle"
+        android:contentDescription="@string/tubio_send_to_tv"
+        android:elevation="8dp"
+        android:padding="14dp"
+        android:src="@drawable/ic_cast"
+        android:layout_marginEnd="10dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/bottomNav"
+        app:tint="#FFFFFF" />
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/fragment"

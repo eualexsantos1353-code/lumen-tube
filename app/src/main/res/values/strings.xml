@@ -628,4 +628,21 @@
     <string name="tubio_auto_dl_on">Download new videos automatically</string>
     <string name="tubio_auto_dl_off">Stop downloading new videos automatically</string>
     <string name="tubio_auto_dl_enabled">Done! New videos from this channel will download by themselves, on Wi-Fi only</string>
+    <string name="tubio_your_year">Your year</string>
+    <string name="tubio_52_weeks">52 weeks · time watched per day</string>
+    <string name="tubio_recently_watched">Recently watched</string>
+    <string name="tubio_year_hours">watched this year</string>
+    <string name="tubio_year_days">active days</string>
+    <string name="tubio_year_streak">day streak</string>
+    <string name="tubio_send_to_tv">Send to TV</string>
+    <string name="tubio_tv_send_current">Send the video that is playing</string>
+    <string name="tubio_tv_change">Connect another TV</string>
+    <string name="tubio_tv_forget">Disconnect the TV</string>
+    <string name="tubio_tv_connected">Connected: %1$s</string>
+    <string name="tubio_tv_sent">Sent to %1$s</string>
+    <string name="tubio_tv_failed">Couldn\'t send to the TV (%1$s). Is the TV on with Lumen Tubio open?</string>
+    <string name="tubio_tv_pair_title">Connect to the TV</string>
+    <string name="tubio_tv_pair_help">On the TV, open Lumen Tubio › Settings › Remote control › Link with TV code and type the code shown here.</string>
+    <string name="tubio_tv_pair_ok">Connect</string>
+    <string name="tubio_tv_pair_failed">Code not accepted. Check the digits (the code changes from time to time).</string>
 </resources>

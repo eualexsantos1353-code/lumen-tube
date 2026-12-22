@@ -43,6 +43,51 @@
                     android:paddingVertical="12dp"
                     android:visibility="gone" />
 
+                <!-- LUMEN TUBIO: atalhos numa linha normal, embaixo do banner (nada flutuando por cima do conteúdo) -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:paddingHorizontal="14dp"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:singleLine="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/tubioQuickSubs"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/subscriptions"
+                            app:chipIcon="@drawable/ic_subscriptions" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/tubioQuickWatchLater"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/tubio_watch_later"
+                            app:chipIcon="@drawable/ic_time" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/tubioQuickHistory"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/watch_history"
+                            app:chipIcon="@drawable/ic_history" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/tubioQuickTv"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/tubio_send_to_tv"
+                            app:chipIcon="@drawable/ic_cast" />
+
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+
                 <com.google.android.material.tabs.TabLayout
                     android:id="@+id/tubioTabs"
                     android:layout_width="match_parent"
@@ -59,6 +104,31 @@
                     app:tabSelectedTextColor="#FFFFFF"
                     app:tabTextAppearance="@style/TubioTabText"
                     app:tabTextColor="#A7A7AE" />
+
+                <LinearLayout
+                    android:id="@+id/watchingTV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?selectableItemBackground"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/HomeCategoryTitle"
+                        android:text="@string/continue_watching"
+                        app:drawableEndCompat="@drawable/ic_arrow_right" />
+
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/watchingRV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
                 <LinearLayout
                     android:id="@+id/featuredTV"
@@ -101,31 +171,6 @@
                     android:nestedScrollingEnabled="false"
                     android:orientation="horizontal"
                     android:paddingHorizontal="10dp"
-                    android:visibility="gone"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
-
-                <LinearLayout
-                    android:id="@+id/watchingTV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?selectableItemBackground"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:text="@string/continue_watching"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
-
-                </LinearLayout>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/watchingRV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:nestedScrollingEnabled="false"
-                    android:orientation="horizontal"
                     android:visibility="gone"
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 

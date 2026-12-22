@@ -190,7 +190,9 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">22sp</item>
         <item name="android:textColor">#F5F5F7</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textFontWeight">800</item>
+        <item name="android:letterSpacing">-0.02</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textAlignment">viewStart</item>
         <item name="android:paddingStart">12dp</item>
@@ -258,8 +260,10 @@
     </style>
 
     <style name="TubioToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">23sp</item>
+        <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textFontWeight">900</item>
         <item name="android:textColor">#F5F5F7</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
@@ -274,7 +278,29 @@
     <!-- LUMEN TUBIO: red pill behind the active tab (icon + label) -->
     <style name="TubioNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">#FF1F1F</item>
+        <item name="android:width">50dp</item>
+        <item name="android:height">30dp</item>
         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+    </style>
+
+    <style name="TubioCircle">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="TubioNavLabel" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/inter</item>
+    </style>
+
+    <style name="TubioYearNumber">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">start</item>
+        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:lineSpacingExtra">2dp</item>
     </style>
 
 </resources>

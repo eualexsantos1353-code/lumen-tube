@@ -68,4 +68,9 @@ sealed class VideoBottomSheetItem(
         titleStringRes = R.string.tubio_dont_recommend_channel,
         drawableRes = R.drawable.ic_person_off,
     )
+
+    data object SendToTv : VideoBottomSheetItem(
+        titleStringRes = R.string.tubio_send_to_tv,
+        drawableRes = R.drawable.ic_cast,
+    )
 }

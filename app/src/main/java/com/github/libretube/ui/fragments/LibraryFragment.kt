@@ -109,6 +109,47 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             _binding?.tubioStatDownloads?.text = downloads.toString()
         }
 
+        // LUMEN TUBIO: "Seu ano" (tempo assistido neste celular) + 52 semanas
+        val y = com.github.libretube.helpers.TubioStats.year()
+        fun big(n: String, label: Int) = android.text.SpannableStringBuilder().apply {
+            append(n, android.text.style.RelativeSizeSpan(1.9f), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, n.length, 0)
+            append("\n").append(getString(label))
+        }
+        binding.tubioYearHours.text = big("${y.hours} h", R.string.tubio_year_hours)
+        binding.tubioYearDays.text = big(y.activeDays.toString(), R.string.tubio_year_days)
+        binding.tubioYearStreak.text = big(y.streak.toString(), R.string.tubio_year_streak)
+        binding.tubioYearGrid.refresh()
+
+        // LUMEN TUBIO: últimos assistidos
+        val recentAdapter = com.github.libretube.ui.adapters.VideoCardsAdapter(columnWidthDp = 220f)
+        binding.tubioRecentRV.adapter = recentAdapter
+        viewLifecycleOwner.lifecycleScope.launch {
+            val recent = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.github.libretube.db.DatabaseHolder.Database.watchHistoryDao()
+                        .getPage(12, Long.MAX_VALUE, null, 0f, 1f)
+                        .map { it.item.toStreamItem() }
+                }.getOrDefault(emptyList())
+            }
+            val b = _binding ?: return@launch
+            if (recent.isNotEmpty()) {
+                b.tubioRecentTitle.isVisible = true
+                b.tubioRecentRV.isVisible = true
+                recentAdapter.submitList(recent)
+            }
+        }
+
+        binding.tubioWatchLaterRow.setOnClickListener {
+            val ctx = requireContext()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val id = withContext(Dispatchers.IO) {
+                    runCatching { com.github.libretube.helpers.TubioWatchLater.playlistId(ctx) }.getOrNull()
+                }
+                com.github.libretube.helpers.NavigationHelper.navigatePlaylist(ctx, id, com.github.libretube.enums.PlaylistType.PRIVATE)
+            }
+        }
+
         // LUMEN TUBIO: "Ajustes" row (replaces the prototype's Premium)
         binding.tubioSettings.setOnClickListener {
             startActivity(android.content.Intent(requireContext(), com.github.libretube.ui.activities.SettingsActivity::class.java))

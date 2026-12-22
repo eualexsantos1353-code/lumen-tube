@@ -72,10 +72,13 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             if (!::videoId.isInitialized) return
             val pos = player.currentPosition
             if (pos >= 30_000 && player.duration > 0) {
+                // once per video (TubioAccount keeps track)
                 com.github.libretube.helpers.TubioAccount.reportWatched(videoId, pos / 1000, player.duration / 1000)
-                return
             }
-            if (player.isPlaying) handler.postDelayed(this, 5_000)
+            if (player.isPlaying) {
+                com.github.libretube.helpers.TubioStats.addSeconds(5) // "Seu ano" na Biblioteca
+                handler.postDelayed(this, 5_000)
+            }
         }
     }
 

@@ -57,6 +57,7 @@ import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.ui.dialogs.ErrorDialog
 import com.github.libretube.ui.dialogs.ImportTempPlaylistDialog
 import com.github.libretube.ui.extensions.applyTubioPill
+import com.github.libretube.ui.extensions.attachTubioCircles
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.fragments.DownloadsFragment
 import com.github.libretube.ui.models.DownloadsViewModel
@@ -188,6 +189,15 @@ class MainActivity : AbstractPlayerHostActivity() {
         navController = navHostFragment.navController
         binding.bottomNav.setupWithNavController(navController)
         binding.bottomNav.applyTubioPill() // LUMEN TUBIO (insets applied below)
+        binding.bottomNav.attachTubioCircles(binding.tubioNavAvatar, binding.tubioNavCast)
+        binding.tubioNavAvatar.setOnClickListener {
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+        }
+        binding.tubioNavCast.setOnClickListener { com.github.libretube.helpers.TubioCast.openMenu(this) }
+        com.github.libretube.helpers.TubioAccount.avatar.takeIf { it.isNotEmpty() }?.let {
+            binding.tubioNavAvatar.setPadding(0, 0, 0, 0)
+            com.github.libretube.helpers.ImageHelper.loadImage(it, binding.tubioNavAvatar)
+        }
 
         // save start tab fragment id and apply navbar style
         startFragmentId = try {

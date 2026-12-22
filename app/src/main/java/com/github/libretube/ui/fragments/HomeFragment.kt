@@ -26,6 +26,8 @@ import com.github.libretube.util.TextUtils
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.NavigationHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.github.libretube.extensions.toID
 import com.github.libretube.ui.activities.SettingsActivity
 import com.github.libretube.ui.adapters.CarouselPlaylist
@@ -87,6 +89,26 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         binding.trendingRV.adapter = trendingAdapter
         binding.featuredRV.adapter = feedAdapter
+
+        // LUMEN TUBIO: atalhos embaixo do banner
+        listOf(binding.tubioQuickSubs, binding.tubioQuickWatchLater, binding.tubioQuickHistory, binding.tubioQuickTv)
+            .forEach { it.isCheckable = false }
+        binding.tubioQuickSubs.setOnClickListener {
+            findNavController().navigate(R.id.action_homeFragment_to_subscriptionsFragment)
+        }
+        binding.tubioQuickHistory.setOnClickListener {
+            findNavController().navigate(R.id.action_homeFragment_to_watchHistoryFragment)
+        }
+        binding.tubioQuickWatchLater.setOnClickListener {
+            val ctx = requireContext()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val id = withContext(Dispatchers.IO) {
+                    runCatching { com.github.libretube.helpers.TubioWatchLater.playlistId(ctx) }.getOrNull()
+                }
+                NavigationHelper.navigatePlaylist(ctx, id, PlaylistType.PRIVATE)
+            }
+        }
+        binding.tubioQuickTv.setOnClickListener { com.github.libretube.helpers.TubioCast.openMenu(requireActivity()) }
         binding.tubioHeroPager.adapter = heroAdapter
         binding.tubioHeroPager.offscreenPageLimit = 1
         binding.tubioHeroPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {

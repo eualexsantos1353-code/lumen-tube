@@ -110,6 +110,10 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
                 context?.toastFromMainDispatcher(if (ok) R.string.tubio_watch_later_saved else R.string.server_error)
             }
 
+            VideoBottomSheetItem.SendToTv -> {
+                activity?.let { com.github.libretube.helpers.TubioCast.send(it, videoId) }
+            }
+
             VideoBottomSheetItem.NotInterested -> {
                 com.github.libretube.helpers.TubioHidden.hideVideo(videoId)
                 com.github.libretube.helpers.TubioAccount.sendFeedback(videoId, channel = false)
@@ -196,6 +200,7 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
             add(VideoBottomSheetItem.AddToPlaylist)
             if (!streamItem.isLive) add(VideoBottomSheetItem.Download)
             add(VideoBottomSheetItem.Share)
+            add(VideoBottomSheetItem.SendToTv)
             add(VideoBottomSheetItem.NotInterested)
             add(VideoBottomSheetItem.DontRecommendChannel)
         }
