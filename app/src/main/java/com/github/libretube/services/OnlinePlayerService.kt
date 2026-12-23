@@ -245,7 +245,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
         when {
             com.github.libretube.ui.tubio.TDemo.on -> {
                 exoPlayer?.setMediaItem(createMediaItem("asset:///demo/v.mp4".toUri(), "video/mp4", streams).buildUpon()
-                    .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(streams.duration * 1000).build()).build())
+                    .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(if (streams.duration > 0) streams.duration * 1000 else androidx.media3.common.C.TIME_END_OF_SOURCE).build()).build())
                 return
             }
             // SABR

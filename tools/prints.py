@@ -165,7 +165,7 @@ def provas2():
 @step
 def barra():
     start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
-    sh("input tap 250 260"); time.sleep(.7); shot("50-uma-barra"); sh("input tap 972 604"); time.sleep(3); shot("50-tela-cheia"); sh("input tap 1100 300"); time.sleep(.8); shot("50-tela-cheia-controles")
+    sh("input tap 250 260"); time.sleep(.7); shot("50-uma-barra"); sh("input tap 972 645"); time.sleep(3); shot("50-tela-cheia"); sh("input tap 1100 300"); time.sleep(.8); shot("50-tela-cheia-controles")
 @step
 def listas():
     start("cheio"); tap("Eu", n=-1, wait=2); tap("Suas playlists", wait=.4); shot("51-playlists-buscando"); time.sleep(2); shot("51-playlists"); tap("Louvores", wait=2); shot("51-playlist-aberta")
@@ -188,7 +188,7 @@ def tamanho():
         if i == 0: shot("52-flutuante")
         sh(f"am start -n {act}"); time.sleep(3); big(f"52-pip-{i}")
     for i in range(2):
-        sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 604"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
+        sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 645"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
@@ -201,7 +201,7 @@ def run_tabs(pkg, extra="", rounds=6):
     say("TROCA DE ABAS", pkg, "quedas:", dead)
 def run_monkey(pkg, extra=""):
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
-    for seed in (7, 23, 91):
+    for seed in (7, 23, 303, 404):
         sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(5)
         r = subprocess.run(["adb", "shell", f"monkey -p {pkg} -s {seed} --throttle 90 --pct-syskeys 0 --pct-appswitch 2 --pct-touch 55 --pct-motion 30 --ignore-timeouts -v 700"], capture_output=True, text=True, timeout=150)
         t = r.stdout + r.stderr; say("MACACO", pkg, seed, "QUEDA" if "CRASH" in t else "ok", (re.findall(r"// Long Msg.*", t) or [""])[0])
