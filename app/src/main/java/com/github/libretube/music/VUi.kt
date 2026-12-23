@@ -150,7 +150,7 @@ fun Context.vLine(icon: String?, t: String, on: Boolean = false, act: () -> Unit
     if (icon != null) put(tIcon(icon, 21f, T.RED, 2f), 21, 21, r = 8); put(tText(t, 15f, 800, if (on) T.ACC else T.TXT, 1)); contentDescription = t; tap { act() } }
 
 // ---------------------------------------------------------------- settings
-fun Context.vOptCard(block: LinearLayout.() -> Unit): LinearLayout = col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(16, 4, 16, 8); block() }
+fun Context.vOptCard(block: LinearLayout.() -> Unit): LinearLayout = col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(16, 4, 16, 8); clipToPadding = false; clipChildren = false; block() }
 private fun LinearLayout.rule() { if (childCount > 0) put(View(context).apply { setBackgroundColor(T.LINE) }, MATCH, 1) }
 fun LinearLayout.vSwitch(title: String, sub: String, on: Boolean, act: (Boolean) -> Unit) {
     rule(); val t = TToggle(context).apply { set(on, false) }

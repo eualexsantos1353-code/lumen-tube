@@ -309,7 +309,7 @@ def telasmusica():
 @step
 def regressao():
     start("cheio", 8); modo(0)
-    shot("90-inicio"); swipe(900); tap("Assistir ", exact=False, wait=3); shot("90-video"); back(); time.sleep(1.5); tap("Eu", n=-1, wait=2); shot("90-eu")
+    shot("90-inicio"); swipe(900); tap("Assistir ", exact=False, wait=3); shot("90-video"); back(); time.sleep(1.5); tap("Eu, sua conta", n=-1, wait=2); shot("90-eu")
     tap("Suas playlists", wait=3); shot("90-playlists"); tap("Assistir depois", n=0, wait=3); shot("90-assistir-depois"); back(); tap("Ajustes", wait=1.5); shot("90-ajustes"); tap("Configurações do Vibe", wait=2); shot("90-config"); back()
     tap("Downloads", n=-1, wait=2); shot("90-baixados")
     tap("Inscrições", n=-1, wait=3)
@@ -356,8 +356,8 @@ def vpod():
     tap("Biblioteca", n=-1, wait=2.5); shot("c5-biblioteca"); swipe(1300); shot("c5-biblioteca-2"); tap("Pesquisar", n=-1, wait=2); shot("c6-pesquisar")
 @step
 def vbranca():
-    start("cheio", 8); modo(1); tap("Mudar para o tema branco", wait=7); shot("d1-inicio"); swipe(700); tap("Dilruba Dilnasheen", exact=False, wait=4); shot("d2-player"); tap("Tocar ou pausar", wait=1); tap("Mais opções do player", wait=1.5); shot("d2-menu"); back(); back(); time.sleep(1.5)
-    tap("Biblioteca", n=-1, wait=2.5); shot("d3-biblioteca"); pill(-320); time.sleep(3); shot("d4-podcast"); pill(-320); time.sleep(3); shot("d5-video"); swipe(900); shot("d5-video-2"); tap("Assistir ", exact=False, wait=3); shot("d6-tela-video"); tap("Assistir", wait=4); shot("d6-tocando"); swipe(700, y=1900); shot("d6-tocando-2"); back(); time.sleep(1.5); shot("d7-mini"); tap("Eu, sua conta", wait=2); shot("d8-eu"); tap("Ajustes", wait=1.5); shot("d8-ajustes"); back(); tap("Downloads", n=-1, wait=2.5); shot("d9-downloads"); tap("Início", n=-1, wait=2); tap("Mudar para o tema AMOLED", wait=6); shot("d9-voltou")
+    start("cheio", 8); modo(1); tap("Mudar para o tema branco", wait=7); shot("d1-inicio"); swipe(700); tap("Dilruba Dilnasheen", exact=False, wait=4); shot("d2-player"); sh("input tap 540 2044"); time.sleep(1.5); tap("Mais opções do player", wait=1.5); shot("d2-menu"); back(); back(); time.sleep(1.5)
+    tap("Biblioteca", n=-1, wait=2.5); shot("d3-biblioteca"); pill(-320); time.sleep(3); shot("d4-podcast"); pill(-320); time.sleep(3); shot("d5-video"); swipe(900); shot("d5-video-2"); tap("Assistir ", exact=False, wait=3); shot("d6-tela-video"); tap("Assistir", wait=4); shot("d6-tocando"); swipe(700, y=1900); shot("d6-tocando-2"); back(); time.sleep(1.5); shot("d7-mini"); tap("Eu, sua conta", wait=2); shot("d8-eu"); tap("Ajustes", wait=1.5); shot("d8-ajustes"); tap("Avançado", wait=3); shot("d8-avancado"); back(); time.sleep(1); tap("Downloads", n=-1, wait=2.5); shot("d9-downloads"); tap("Início", n=-1, wait=2); tap("Mudar para o tema AMOLED", wait=6); shot("d9-voltou")
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
