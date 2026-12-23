@@ -1,18 +1,23 @@
 package com.github.libretube.ui.tubio
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.github.libretube.R
 import com.github.libretube.helpers.TubioAccount
+import kotlin.math.abs
 
 /**
- * LUMEN TUBIO: the approved bar ("barra 3"): pill with four icons and the account's photo outside it, on the right.
- * No labels, red disc behind the active icon. It follows the (invisible) navigation view that holds the tabs.
+ * LUMEN TUBIO: the approved bar ("barra 3"): pill with the icons of the mode and the account's photo outside it, on the
+ * right. No labels, red disc behind the active icon. A finger that slides over the pill (starting on it) switches between
+ * Vídeo and Música.
  */
 class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null) : LinearLayout(c, attrs) {
     private class Tab(val id: Int, val disc: FrameLayout, val icon: ImageView, val name: String)
@@ -20,31 +25,61 @@ class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null)
     private val photo = TAvatar(c, 23f)
     private val ring = View(c)
     var onTab: (Int) -> Unit = {}
+    /** +1 = the icons leave to the left, -1 = to the right */
+    var onMode: (Int) -> Unit = {}
+    private var music = false
+    private var current = R.id.homeFragment
+
+    private val video = listOf(Triple(R.id.homeFragment, "navHome", "Início"), Triple(R.id.subscriptionsFragment, "navSubs", "Inscrições"),
+        Triple(R.id.downloadsFragment, "navDown", "Downloads"), Triple(R.id.trendsFragment, "navExplore", "Explorar"))
+    private val songs = listOf(Triple(R.id.musicHomeFragment, "navHome", "Início da Música"), Triple(R.id.musicSearchFragment, "search", "Buscar música"),
+        Triple(R.id.musicLibraryFragment, "library", "Biblioteca"))
+
+    private val pill = object : LinearLayout(c) {
+        private var x0 = 0f; private var y0 = 0f; private var sliding = false
+        private val slop = ViewConfiguration.get(c).scaledTouchSlop
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; sliding = false }
+                MotionEvent.ACTION_MOVE -> if (abs(e.rawX - x0) > slop && abs(e.rawX - x0) > abs(e.rawY - y0)) { sliding = true; parent.requestDisallowInterceptTouchEvent(true); return true }
+            }
+            return false
+        }
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val dx = e.rawX - x0; val far = dp(56)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> { if (!sliding && abs(dx) > slop) sliding = true; if (sliding) follow(dx, abs(dx) > far) }
+                MotionEvent.ACTION_UP -> { if (sliding && abs(dx) > far) { settle(false); onMode(if (dx < 0) 1 else -1) } else settle(true); sliding = false }
+                MotionEvent.ACTION_CANCEL -> { settle(true); sliding = false }
+            }
+            return true
+        }
+        private fun follow(dx: Float, ready: Boolean) {
+            translationX = dx * .22f
+            background = shape(if (ready) 0xF2221113.toInt() else 0xED111114.toInt(), dp(99).toFloat(), dp(1), if (ready) 0xBFFF1F1F.toInt() else 0x4DFFFFFF)
+            tabs.forEach { it.disc.translationX = dx * .16f; it.disc.alpha = 1f - .55f * (abs(dx) / far()).coerceAtMost(1f) }
+        }
+        private fun far() = dp(56).toFloat()
+        private fun settle(back: Boolean) {
+            background = shape(0xED111114.toInt(), dp(99).toFloat(), dp(1), 0x21FFFFFF)
+            animate().translationX(0f).setDuration(if (back) 260 else 0).start()
+            tabs.forEach { it.disc.animate().translationX(0f).alpha(1f).setDuration(260).start() }
+        }
+    }.apply {
+        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isClickable = true
+        background = shape(0xED111114.toInt(), dp(99).toFloat(), dp(1), 0x21FFFFFF)
+        padDp(6, 6, 6, 6)
+        elevation = dp(14).toFloat()
+        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+    }
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false; clipToPadding = false
-        val pill = c.row {
-            background = shape(0xED111114.toInt(), dp(99).toFloat(), dp(1), 0x21FFFFFF)
-            padDp(6, 6, 6, 6)
-            elevation = dp(14).toFloat()
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-        }
-        listOf(
-            Triple(R.id.homeFragment, "navHome", "Início"), Triple(R.id.subscriptionsFragment, "navSubs", "Inscrições"),
-            Triple(R.id.downloadsFragment, "navDown", "Downloads"), Triple(R.id.trendsFragment, "navExplore", "Explorar")
-        ).forEach { (id, icon, label) ->
-            val img = c.tIcon(icon, 25f, 0xFFC9C9D1.toInt(), 1.8f)
-            val disc = FrameLayout(c).apply { put(img, MATCH, MATCH) }
-            pill.put(FrameLayout(c).apply {
-                put(disc, 48, 48, Gravity.CENTER)
-                contentDescription = label
-                tap { onTab(id) }
-            }, h = 48, weight = 1f)
-            tabs += Tab(id, disc, img, icon)
-        }
         put(pill, h = 62, weight = 1f)
+        fill(0)
         put(FrameLayout(c).apply {
             clipChildren = false
             put(ring, 63, 63, Gravity.CENTER)
@@ -56,6 +91,25 @@ class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null)
         select(R.id.homeFragment)
     }
 
+    private fun fill(dir: Int) {
+        pill.removeAllViews(); tabs.clear()
+        (if (music) songs else video).forEachIndexed { i, (id, icon, label) ->
+            val img = context.tIcon(icon, 25f, 0xFFC9C9D1.toInt(), 1.8f)
+            val disc = FrameLayout(context).apply { put(img, MATCH, MATCH) }
+            pill.put(FrameLayout(context).apply {
+                put(disc, 48, 48, Gravity.CENTER)
+                contentDescription = label
+                tap { onTab(id) }
+            }, h = 48, weight = 1f)
+            tabs += Tab(id, disc, img, icon)
+            // the icons of the other mode come in from the side the finger was going to
+            if (dir != 0 && !T.reduceMotion(context)) { disc.translationX = dir * dp(30).toFloat(); disc.alpha = 0f; disc.scaleX = .68f; disc.scaleY = .68f
+                disc.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(i * 40L).setDuration(380).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start() }
+        }
+    }
+
+    fun setMode(m: Boolean, dir: Int) { music = m; fill(dir); select(current) }
+
     fun refreshPhoto() {
         photo.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFF3B30.toInt(), 0xFFB3001B.toInt()))
             .apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
@@ -64,7 +118,9 @@ class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null)
 
     /** the tab that is open; other screens (channel, playlist…) keep the last one */
     fun select(id: Int) {
-        if (id != R.id.libraryFragment && tabs.none { it.id == id }) return
+        val known = id == R.id.libraryFragment || video.any { it.first == id } || songs.any { it.first == id }
+        if (!known) return
+        current = id
         tabs.forEach { t ->
             val on = t.id == id
             t.disc.background = if (on) oval(T.RED) else null

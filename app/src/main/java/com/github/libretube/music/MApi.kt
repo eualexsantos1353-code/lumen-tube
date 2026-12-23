@@ -26,7 +26,7 @@ data class Song(
 
 /** album, artist or playlist; [id] is the YouTube Music page */
 @Serializable
-data class MCard(val id: String, val kind: String, val title: String, val sub: String = "", val art: String? = null)
+data class MCard(val id: String, val kind: String, val title: String, val sub: String = "", val art: String? = null, /** comes from the account */ val own: Boolean = false)
 
 class Clip(val id: String, val sec: Int)
 @Serializable class LyricLine(val ms: Long, val text: String)
@@ -208,14 +208,64 @@ object MApi {
         }
     }
 
-    // ---------------- playlists of the account (read only) ----------------
+    // ---------------- the account (read only) ----------------
+    private fun fromTile(t: TubioAccount.MusicTile): Song {
+        val by = t.lines.firstOrNull().orEmpty().substringBefore(" • ").trim()
+        // songs come with a square cover; the ones with a 16:9 picture are videos
+        val square = t.thumb?.contains("googleusercontent") == true
+        return Song(t.id, t.title, by.removeSuffix(" - Topic"), sec = t.sec, art = t.thumb, video = !square && !by.endsWith(" - Topic"))
+    }
+
     suspend fun accountSongs(browseId: String): List<Song> {
         if (TDemo.on) return MDemo.all.take(6)
+        val direct = runCatchingIo { TubioAccount.musicSongs(browseId) }.orEmpty()
+        if (direct.isNotEmpty()) return direct.map { fromTile(it) }
         return TubioAccount.playlistVideos(browseId).mapNotNull { i ->
             val id = i.url?.toID() ?: return@mapNotNull null
             val by = TFmt.channel(i)
             Song(id, i.title.orEmpty(), by.removeSuffix(" - Topic"), sec = (i.duration ?: 0).toInt().coerceAtLeast(0), art = i.thumbnail, video = !by.endsWith(" - Topic"))
         }
+    }
+
+    class Account(val lists: List<MCard> = emptyList(), val albums: List<MCard> = emptyList(), val artists: List<MCard> = emptyList(), val likes: List<Song> = emptyList(),
+        /** artists and songs of the account's music page, with the title YouTube gives them */
+        val artistRow: Pair<String, List<MCard>>? = null, val recentRow: Pair<String, List<Song>>? = null, val clipRow: Pair<String, List<Song>>? = null, val full: Boolean = false)
+    @Volatile var account = Account(); private set
+    private var accountAt = 0L
+    val signedIn get() = TubioAccount.isLoggedIn || TDemo.on
+
+    /** each part is read on its own: one that fails just stays out */
+    suspend fun loadAccount(force: Boolean = false, full: Boolean = false): Account = coroutineScope {
+        if (TDemo.on) { account = MDemo.account(); return@coroutineScope account }
+        if (!signedIn) { account = Account(); return@coroutineScope account }
+        if (!force && System.currentTimeMillis() - accountAt < 15 * 60_000L && (account.full || !full) && accountAt > 0) return@coroutineScope account
+        val lib = async { runCatchingIo { TubioAccount.musicLibrary(if (full) 6 else 0) }.orEmpty() }
+        val sh = async { runCatchingIo { TubioAccount.musicShelves() }.orEmpty() }
+        val lk = async { runCatchingIo { accountSongs("VLLM") }.orEmpty() }
+        fun cards(l: List<TubioAccount.MusicTile>?, kind: String) = l.orEmpty().filter { it.kind == kind }.map { MCard(it.id, kind, it.title, it.lines.joinToString(" · "), it.thumb, own = true) }
+        val l = lib.await()
+        val lists = cards(l["Playlists"], "playlist").ifEmpty {
+            runCatchingIo { TubioAccount.accountPlaylists() }.orEmpty().map { MCard(it.browseId, "playlist", it.title, it.sub, it.thumb, own = true) }
+        }
+        val shelves = sh.await()
+        val ar = shelves.firstOrNull { s -> s.second.any { it.kind == "artist" } }?.let { it.first to cards(it.second, "artist") }
+        val rc = shelves.firstOrNull { "recente" in it.first.lowercase() }?.let { s -> s.first to s.second.filter { it.kind == "song" }.map { fromTile(it) } }?.takeIf { it.second.isNotEmpty() }
+        val cl = shelves.firstOrNull { "recomendad" in it.first.lowercase() }?.let { s -> s.first to s.second.filter { it.kind == "song" }.map { fromTile(it) } }?.takeIf { it.second.isNotEmpty() }
+        // a part that failed this time keeps what it had
+        val o = account
+        account = Account(lists.ifEmpty { o.lists }, cards(l["Álbuns"], "album").ifEmpty { o.albums }, cards(l["Artistas"], "artist").ifEmpty { o.artists }, lk.await().ifEmpty { o.likes }, ar, rc, cl, full)
+        accountAt = if (l.isEmpty() && shelves.isEmpty()) 0L else System.currentTimeMillis()
+        account
+    }
+
+    /** opens any card, from the public pages or from the account */
+    suspend fun open(c: MCard): MPage = when {
+        c.kind == "artist" -> artist(c.id, c.title)
+        c.id.startsWith("MPRE") -> album(c)
+        c.own && !c.id.startsWith("VLOLAK") && !TDemo.on -> accountSongs(c.id).let { l -> MPage(c.copy(art = c.art ?: l.firstOrNull()?.art), l, "", facts(l, ""), c.art ?: l.firstOrNull()?.art) }
+        c.kind == "album" && !TDemo.on -> playlist(c).let { p -> MPage(p.card.copy(kind = "album", sub = c.sub.ifEmpty { "Álbum" }), p.songs, p.desc, p.facts, p.hero, p.songs.firstOrNull()?.let { it.artist to it.artistId }) }
+        c.kind == "album" -> album(c)
+        else -> playlist(c)
     }
 
     // ---------------- clip and lyrics ----------------

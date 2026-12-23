@@ -228,7 +228,6 @@ def shorts():
         swipe(700)
     b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
     sh("input tap 976 1302"); time.sleep(.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000"); time.sleep(.5)
-    q = subprocess.Popen(["adb", "shell", "input swipe 500 1700 500 900 2500"]); time.sleep(1.8); shot("70-shorts-meio"); q.wait(timeout=20); time.sleep(3); shot("70-shorts-1b")
     for i in range(2): sh("input swipe 500 1700 500 900 300"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
     sh("input swipe 500 700 500 1500 300"); time.sleep(3); shot("70-shorts-voltou")
     for i in range(5): sh("input swipe 500 1700 500 700 250"); time.sleep(1.5)
@@ -270,6 +269,39 @@ def abasfinal():
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
     sh(f"am start -n {act}"); time.sleep(8); sh("input tap 930 2300"); time.sleep(4)
     run_tabs(P); shot("41-abas-final"); run_monkey(P); shot("41-macaco-final")
+
+def pill(dx): sh(f"input swipe {420 if dx < 0 else 200} 2213 {420 + dx if dx < 0 else 200 + dx} 2213 260")
+@step
+def musica():
+    start("cheio", 8); shot("80-video"); pill(-320); time.sleep(.5); shot("80-troca"); time.sleep(2.5); shot("80-inicio")
+    for i in range(4): swipe(1200); shot(f"80-inicio-{i+2}")
+    for i in range(6): swipe(-1700, y=500)
+    tap("Rito Riba — sessão acústica", wait=4); shot("81-player"); tap("Letra", wait=5); shot("81-letra"); tap("Letra", wait=1)
+    tap("Curtir neste celular", wait=1); shot("81-curtida"); tap("Mais opções", wait=1.5); shot("81-opcoes"); back()
+    tap("Clipe", wait=1.2); shot("82-clipe"); time.sleep(4); shot("82-clipe-limpo"); sh("input tap 540 900"); time.sleep(.6); shot("82-clipe-volta"); tap("Girar o clipe", wait=2.5); shot("82-clipe-deitado"); back(); time.sleep(1.5)
+    sh("input tap 540 900"); time.sleep(.5); tap("Música", wait=1.5); shot("82-de-volta")
+    tap("Fila", wait=1.5); shot("83-fila"); tap("Adicionar música à fila…", wait=1); sh("input text dai"); time.sleep(3); shot("83-fila-busca"); back(); back(); time.sleep(1)
+    swipe(1500, y=2250); tap("Fechar a fila", wait=1)
+    tap("Aleatório", wait=.8); tap("Repetir", wait=.5); tap("Repetir", wait=.8); shot("81-aleatorio"); tap("Fechar o player", wait=1.5); shot("84-mini")
+@step
+def telasmusica():
+    start("cheio", 8); shot("85-abriu-no-modo"); tap("Buscar música", n=-1, wait=2); shot("85-buscar"); tap("Músicas, álbuns, artistas…", wait=1); sh("input text tips"); time.sleep(3); shot("85-busca"); back()
+    tap("Tips Official", wait=2.5); shot("86-artista"); swipe(1200); shot("86-artista-2"); swipe(1200); shot("86-artista-3"); tap("Seguir", wait=1); back()
+    tap("Biblioteca", n=-1, wait=2.5); shot("87-biblioteca"); swipe(1500); shot("87-biblioteca-2"); swipe(1800); swipe(1800); shot("87-biblioteca-ajustes"); swipe(-3000, y=500); swipe(-3000, y=500); swipe(-3000, y=500)
+    tap("Pagodin", exact=False, wait=2.5); shot("88-playlist"); swipe(1300); shot("88-playlist-2"); back()
+    tap("Álbuns", wait=1.5); tap("Abrir ", exact=False, wait=2.5); shot("88-album"); swipe(1000); shot("88-album-2"); tap("Tocar", wait=3); shot("88-album-tocando"); back(); time.sleep(1); shot("88-album-mini"); back()
+    tap("Nova playlist", wait=1.5); shot("89-nova-playlist"); sh("input text Treino"); tap("Salvar", wait=1.5); shot("89-criada")
+    pill(-320); time.sleep(3); shot("89-voltou-video"); pill(-320); time.sleep(3); shot("89-voltou-musica")
+@step
+def regressao():
+    start("cheio", 8); 
+    if find("Início da Música"): pill(-320); time.sleep(3)
+    shot("90-inicio"); swipe(900); tap("Assistir ", exact=False, wait=3); shot("90-video"); back(); time.sleep(1.5); tap("Eu", n=-1, wait=2); shot("90-eu")
+    tap("Suas playlists", wait=3); shot("90-playlists"); tap("Assistir depois", n=0, wait=3); shot("90-assistir-depois"); back(); tap("Ajustes", wait=1.5); shot("90-ajustes"); tap("Ajustes de música", wait=1.5); shot("90-ajustes-musica"); back()
+    tap("Downloads", n=-1, wait=2); shot("90-baixados")
+    tap("Inscrições", n=-1, wait=3)
+    for i in range(10): swipe(1700, y=2000)
+    tap("Play DMF", wait=3); shot("91-canal"); swipe(1300); shot("91-canal-2"); swipe(1200); shot("91-canal-3")
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in steps:

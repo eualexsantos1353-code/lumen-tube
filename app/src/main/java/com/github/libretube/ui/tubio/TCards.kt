@@ -217,7 +217,7 @@ class TShortCard(c: Context) : FrameLayout(c) {
 class TNextItem(c: Context) : LinearLayout(c) {
     private val thumb = TThumb(c, 9f / 16f, 16f)
     private val seals = Seals(c, thumb)
-    private val title = c.tText("", 15.5f, 700, lines = 2, lineHeight = 1.32f)
+    private val title = c.tText("", 15.5f, 700, lines = 3, lineHeight = 1.32f)
     private val meta = c.tText("", 13f, 500, T.MUT, 2, 1.45f)
     private var item: StreamItem? = null
     private var open: (StreamItem) -> Unit = { c.openVideo(it) }
@@ -225,7 +225,7 @@ class TNextItem(c: Context) : LinearLayout(c) {
         orientation = HORIZONTAL; gravity = Gravity.TOP
         isClickable = true
         padDp(20, 10, 12, 10)
-        put(thumb, 168, r = 14)
+        put(thumb, 148, r = 12)
         put(c.col { put(title, MATCH); put(meta, MATCH, t = 5) }, weight = 1f)
         put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 48, l = 2)
         setOnClickListener { item?.let { open(it) } }
@@ -237,7 +237,8 @@ class TNextItem(c: Context) : LinearLayout(c) {
         open = onOpen ?: { context.openVideo(it) }
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         seals.bind(i, showNew = false)
-        title.text = i.title; meta.text = sub
+        // channel on one line, views and date on the other: a "·" never starts or ends a line
+        title.text = i.title; meta.text = sub.replaceFirst(" · ", "\n")
         contentDescription = "Assistir ${i.title}"
     }
 }
@@ -284,6 +285,8 @@ sealed class TItem {
     class Big(val item: StreamItem) : TItem()
     class Next(val item: StreamItem, val sub: String? = null, val open: ((StreamItem) -> Unit)? = null) : TItem()
     class Posters(val a: StreamItem, val b: StreamItem?) : TItem()
+    class Track(val song: com.github.libretube.music.Song, val rank: Int = 0, val sub: String? = null, val more: (() -> Unit)? = null, val open: () -> Unit) : TItem()
+    class Lib(val title: String, val sub: String, val art: String?, val round: Boolean = false, val hold: (() -> Unit)? = null, val open: () -> Unit) : TItem()
 }
 
 class TList(c: Context) : RecyclerView(c) {
@@ -297,12 +300,16 @@ class TList(c: Context) : RecyclerView(c) {
             is TItem.Big -> 1
             is TItem.Next -> 2
             is TItem.Posters -> 3
+            is TItem.Track -> 4
+            is TItem.Lib -> 5
             is TItem.Block -> blocks.getOrPut(i.view) { (100 + blocks.size).also { byType[it] = i.view } }
         }
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val v: View = when (viewType) {
                 1 -> TBigCard(parent.context)
                 2 -> TNextItem(parent.context)
+                4 -> com.github.libretube.music.MTrackRow(parent.context)
+                5 -> com.github.libretube.music.MLibRow(parent.context)
                 3 -> parent.context.row {
                     gravity = Gravity.TOP
                     layoutParams = LayoutParams(MATCH, WRAP)
@@ -317,6 +324,8 @@ class TList(c: Context) : RecyclerView(c) {
             when (val i = items[position]) {
                 is TItem.Big -> (holder.itemView as TBigCard).bind(i.item)
                 is TItem.Next -> (holder.itemView as TNextItem).bind(i.item, i.sub ?: TFmt.short(i.item), i.open)
+                is TItem.Track -> (holder.itemView as com.github.libretube.music.MTrackRow).bind(i)
+                is TItem.Lib -> (holder.itemView as com.github.libretube.music.MLibRow).bind(i)
                 is TItem.Posters -> (holder.itemView as LinearLayout).let { row ->
                     (row.getChildAt(0) as TShortCard).bind(i.a, sub(i.a))
                     (row.getChildAt(1) as TShortCard).let { p -> p.visibility = if (i.b == null) View.INVISIBLE else View.VISIBLE; i.b?.let { p.bind(it, sub(it)) } }
@@ -346,8 +355,10 @@ class TList(c: Context) : RecyclerView(c) {
 
     /** the activity keeps the insets to itself, so the list asks for them when it gets on screen */
     override fun onAttachedToWindow() { super.onAttachedToWindow(); room(); post { room() } }
+    /** profile and album pages: the picture goes up to the top edge and two fixed buttons stay at the bottom */
+    var bleed = false
     private fun room() {
-        val t = statusInset(); val b = navInset() + dp(124)
+        val t = if (bleed) 0 else statusInset(); val b = navInset() + dp(if (bleed) 210 else 124)
         if (paddingTop != t || paddingBottom != b) setPadding(0, t, 0, b)
     }
 

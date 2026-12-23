@@ -40,7 +40,7 @@ jobs:
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
             python3 -m pip install -q pillow --break-system-packages || python3 -m pip install -q pillow
             adb shell settings put secure immersive_mode_confirmations confirmed
-            PASSOS="shorts folhas" timeout 1300 python3 tools/prints.py
+            PASSOS="musica telasmusica regressao shorts macaco" timeout 1300 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |

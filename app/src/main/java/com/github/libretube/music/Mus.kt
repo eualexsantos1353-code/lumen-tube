@@ -1,0 +1,497 @@
+package com.github.libretube.music
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.TextureView
+import androidx.core.net.toUri
+import androidx.lifecycle.MutableLiveData
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.github.libretube.LibreTubeApp
+import com.github.libretube.api.MediaServiceRepository
+import com.github.libretube.api.TubioAuthStreams
+import com.github.libretube.api.obj.Streams
+import com.github.libretube.helpers.NetworkHelper
+import com.github.libretube.helpers.PlayerHelper
+import com.github.libretube.helpers.TubioAccount
+import com.github.libretube.player.SabrMediaSource
+import com.github.libretube.player.manifest.SabrManifest
+import com.github.libretube.ui.tubio.TDemo
+import com.github.libretube.ui.tubio.tToast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+
+/**
+ * LUMEN: the music player. The sound comes from one player at a time (a second one only gets the next song ready, or
+ * overlaps it when crossfade is on). The picture of the clip is always a separate, silent player that joins the sound
+ * at the same point, so switching Música | Clipe never interrupts what is playing.
+ */
+@SuppressLint("UnsafeOptInUsageError")
+@androidx.annotation.OptIn(UnstableApi::class)
+object Mus {
+    private val app: Context get() = LibreTubeApp.instance
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val handler = Handler(Looper.getMainLooper())
+    /** something other than the position changed */
+    val changed = MutableLiveData(0)
+    private fun bump() { changed.value = (changed.value ?: 0) + 1; service?.refresh() }
+
+    // ---------------- what is playing ----------------
+    var queue: List<Song> = emptyList(); private set
+    private var plain: List<Song> = emptyList()
+    var index = 0; private set
+    val song: Song? get() = queue.getOrNull(index)
+    /** where the queue came from ("Favoritas", "Mix de…"), shown in the queue */
+    var origin = ""; private set
+    private var inOrder = false
+    var wanted = false; private set
+    var loading = false; private set
+    var error: String? = null; private set
+    var shuffle = false; private set
+    /** 0 off, 1 everything, 2 this song */
+    var repeat = 0; private set
+    var clip: Clip? = null; private set
+    var clipMode = false; private set
+    var lyrics: Lyrics? = null; private set
+    /** the clip lasts differently from the song: once the clip was opened, its own sound plays on both sides */
+    var clipSound = false; private set
+    var atEnd = false; private set
+    val offline: Boolean get() = !NetworkHelper.isNetworkAvailable(app) && !TDemo.on
+
+    private class Deck(val song: Song, val source: String, val p: ExoPlayer, val saved: Boolean)
+    private var cur: Deck? = null
+    private var ready: Deck? = null
+    private var readyFor: String? = null
+    private val fading = mutableListOf<Pair<Deck, Long>>()
+    private var fadeMs = 0L
+    private var job: Job? = null
+    private var side: Job? = null
+    private var prep: Job? = null
+    private var startMs = 0L
+
+    val position: Long get() = cur?.p?.currentPosition ?: startMs
+    val duration: Long get() = cur?.p?.duration?.takeIf { it > 0 } ?: ((song?.sec ?: 0) * 1000L)
+    val playing get() = cur?.p?.isPlaying == true
+    val active get() = song != null && (cur != null || loading)
+
+    @SuppressLint("StaticFieldLeak") internal var service: MusicService? = null
+    internal val player: ExoPlayer? get() = cur?.p
+
+    /** the video side pauses when music starts, and the other way around */
+    var onStart: () -> Unit = {}
+
+    // ---------------- commands ----------------
+    fun play(songs: List<Song>, at: Int = 0, from: String = "", ordered: Boolean = false, ms: Long = 0, shuffled: Boolean = false) {
+        if (songs.isEmpty()) return
+        if (offline && songs.none { MLib.downloaded(it.id) }) { app.tToast("Sem internet: essa música não está baixada"); return }
+        plain = songs; origin = from; inOrder = ordered && !shuffled; shuffle = shuffled
+        queue = if (shuffled) songs.shuffled() else songs
+        go(if (shuffled) 0 else at.coerceIn(songs.indices), ms)
+    }
+
+    private fun go(i: Int, ms: Long = 0, auto: Boolean = false, keepClip: Boolean = clipMode) {
+        var k = i
+        // without internet only what is downloaded plays
+        if (offline) { while (k < queue.size && !MLib.downloaded(queue[k].id)) k++; if (k >= queue.size) { if (!auto) app.tToast("Sem internet: só o que está baixado toca"); stopAtEnd(); return } }
+        val s = queue.getOrNull(k) ?: return
+        val same = s.id == song?.id && cur?.song?.id == s.id
+        index = k; atEnd = false; error = null; wanted = true
+        if (!same) { clip = null; lyrics = null }
+        clipSound = false; clipMode = keepClip && clipMode; startMs = ms
+        side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel()
+        if (!same) image.release()
+        onStart(); service ?: startService()
+        val next = ready?.takeIf { readyFor == s.id && ms == 0L }
+        if (next != null) { ready = null; readyFor = null; swap(next, true, if (auto) fadeFor() else 0L); after(s); bump(); save(); return }
+        drop(ready); ready = null; readyFor = null
+        cur?.p?.pause(); loading = true; bump()
+        job = scope.launch {
+            val d = try { deck(s, s.id, ms) } catch (e: CancellationException) { throw e } catch (e: Exception) { fail(e.message); return@launch }
+            loading = false
+            swap(d, wanted, 0L); after(s); bump(); save()
+        }
+    }
+
+    private fun startService() = runCatching { app.startService(Intent(app, MusicService::class.java)) }.let { }
+
+    private fun fail(m: String?) {
+        loading = false; wanted = false
+        error = if (offline) "Sem internet agora" else "Não deu pra tocar essa agora"
+        android.util.Log.e("LumenMusic", "play failed: ${m.orEmpty().replace(Regex("https?://\\S+"), "[link]").take(200)}")
+        app.tToast(error!!); bump()
+    }
+
+    fun toggle() { if (wanted && !atEnd) pause() else resume() }
+    fun pause() { wanted = false; cur?.p?.pause(); endFades(); image.pause(); save(); bump() }
+    fun resume() {
+        val c = cur
+        if (song == null) return
+        if (c == null || error != null) { go(index, startMs); return }
+        wanted = true; onStart(); service ?: startService()
+        if (atEnd) { atEnd = false; c.p.seekTo(0) }
+        c.p.play(); image.follow(); tick(); bump()
+    }
+
+    fun seek(ms: Long) { cur?.p?.seekTo(ms.coerceIn(0, duration)); if (cur == null) startMs = ms; atEnd = false; endFades(); drop(ready); ready = null; readyFor = null; image.follow(); save(); bump() }
+
+    fun next(auto: Boolean = false) {
+        if (index < queue.size - 1) go(index + 1, auto = auto)
+        else if (repeat == 1 && queue.isNotEmpty()) go(0, auto = auto)
+        else if (!auto) { app.tToast("A fila acabou"); openEnd?.invoke() } else stopAtEnd()
+    }
+    /** shows the end of the queue, where "Continuar com parecidas" is */
+    var openEnd: (() -> Unit)? = null
+    fun prev() { if (position > 4000 || index == 0) seek(0) else go(index - 1) }
+
+    private fun stopAtEnd() { wanted = false; atEnd = true; cur?.p?.pause(); image.pause(); save(); bump() }
+
+    fun toggleShuffle() {
+        shuffle = !shuffle; inOrder = false
+        val now = song ?: return
+        queue = if (shuffle) listOf(now) + plain.filter { it.id != now.id }.shuffled() else plain
+        index = queue.indexOfFirst { it.id == now.id }.coerceAtLeast(0)
+        drop(ready); ready = null; readyFor = null; save(); bump()
+    }
+    fun cycleRepeat() { repeat = (repeat + 1) % 3; drop(ready); ready = null; readyFor = null; bump() }
+
+    // queue: everything after the current song can be moved or taken out
+    fun addToQueue(s: Song) {
+        if (song == null) { play(listOf(s)); return }
+        if (s.id == song?.id) { app.tToast("Essa já está tocando"); return }
+        val had = queue.drop(index + 1).any { it.id == s.id }
+        val rest = queue.drop(index + 1).filter { it.id != s.id }
+        val head = queue.take(index + 1)
+        added = if (had) added - s.id else added + s.id
+        // songs the user adds come before the rest of the list
+        val mine = rest.takeWhile { it.id in added }
+        edit(if (had) head + rest else head + mine + s + rest.drop(mine.size))
+        app.tToast(if (had) "Saiu da fila: ${s.title}" else "Entrou na fila: ${s.title}")
+    }
+    private var added: Set<String> = emptySet()
+    fun inQueue(id: String) = queue.drop(index + 1).any { it.id == id }
+    fun removeAt(i: Int) { if (i > index && i < queue.size) edit(queue.filterIndexed { k, _ -> k != i }) }
+    fun move(from: Int, to: Int) { if (from > index && to > index && from < queue.size && to < queue.size) edit(queue.toMutableList().apply { add(to, removeAt(from)) }) }
+    fun jump(i: Int) { if (i in queue.indices) go(i) }
+    private fun edit(q: List<Song>) { queue = q; if (!shuffle) plain = q; inOrder = false; atEnd = false.also { if (atEnd) wanted = false }; drop(ready); ready = null; readyFor = null; save(); bump() }
+
+    /** only when the user asks */
+    fun continueWithSimilar() {
+        val s = song ?: return
+        val ended = atEnd
+        scope.launch {
+            val more = try { MApi.radio(queue.last()) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            val new = more.filter { m -> queue.none { it.id == m.id } }
+            if (new.isEmpty()) { app.tToast("Não achei parecidas agora"); return@launch }
+            edit(queue + new); app.tToast("${new.size} parecidas com ${s.artist} na fila")
+            if (ended) next()
+        }
+    }
+
+    // ---------------- sleep timer ----------------
+    /** 0 = off, -1 = when this song ends, otherwise when it stops */
+    var sleepAt = 0L; private set
+    fun sleep(min: Int) {
+        sleepAt = when (min) { 0 -> 0L; -1 -> -1L; else -> SystemClock.elapsedRealtime() + min * 60_000L }
+        app.tToast(when (min) { 0 -> "Sleep timer desligado"; -1 -> "Para quando essa música acabar"; else -> "Para em $min min" }); bump()
+    }
+    fun sleepLabel() = when { sleepAt == 0L -> "Desligado"; sleepAt < 0 -> "Fim da música"; else -> "faltam ${maxOf(1, (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000)} min" }
+
+    // ---------------- decks ----------------
+    private val streams = LinkedHashMap<String, Pair<Long, Streams>>()
+    private suspend fun load(id: String): Streams {
+        streams[id]?.let { (t, s) -> if (SystemClock.elapsedRealtime() - t < 40 * 60_000L) return s }
+        val s = withContext(Dispatchers.IO) {
+            // the account first: it opens faster than the anonymous way, which YouTube blocks on many networks
+            val own = if (TubioAccount.isLoggedIn) try { TubioAuthStreams.streams(id, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            own ?: MediaServiceRepository.instance.getStreams(id)
+        }
+        if (s.audioStreams.any { it.itag == 774 || it.itag == 141 }) MLib.sawPremium()
+        streams[id] = SystemClock.elapsedRealtime() to s
+        while (streams.size > 12) streams.remove(streams.keys.first())
+        return s
+    }
+
+    private fun attrs() = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+
+    private fun build(video: Boolean): ExoPlayer {
+        val sel = DefaultTrackSelector(app)
+        val metered = NetworkHelper.isNetworkMetered(app)
+        sel.setParameters(sel.buildUponParameters().setMaxVideoSize(1280, 720).setMaxAudioBitrate(MLib.maxBitrate(if (metered) MLib.qualityData else MLib.qualityWifi))
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !video).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, video).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
+        val load = if (video) DefaultLoadControl.Builder().setBufferDurationsMs(12_000, 16_000, 800, 1200).setBackBuffer(14_000, true).build()
+            else DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 1000, 2000).setBackBuffer(30_000, true).build()
+        return ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app))).setTrackSelector(sel).setLoadControl(load)
+            .setHandleAudioBecomingNoisy(!video).setWakeMode(if (video) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK).build().apply { setAudioAttributes(attrs(), false); if (video) volume = 0f }
+    }
+
+    private fun ExoPlayer.source(id: String, s: Streams?, file: String?, meta: MediaMetadata) {
+        fun item(uri: android.net.Uri, mime: String?) = MediaItem.Builder().setMediaId(id).setUri(uri).setMimeType(mime).setMediaMetadata(meta).build()
+        when {
+            TDemo.on -> { setMediaItem(item("asset:///demo/v.mp4".toUri(), null)); repeatMode = Player.REPEAT_MODE_ONE }
+            file != null -> setMediaItem(item(file.toUri(), null))
+            s == null -> error("sem fonte")
+            s.serverAbrStreamingUrl != null && s.videoPlaybackUstreamerConfig != null ->
+                setMediaSource(SabrMediaSource.Factory(SabrManifest(id, s)).createMediaSource(item(s.serverAbrStreamingUrl.toUri(), "application/vnd.yt-ump")))
+            s.audioStreams.any { it.url?.startsWith("http") == true } -> setMediaItem(item(PlayerHelper.createDashSource(s, app), MimeTypes.APPLICATION_MPD))
+            s.hls != null -> setMediaItem(item(s.hls.toUri(), MimeTypes.APPLICATION_M3U8))
+            else -> error("sem formato")
+        }
+    }
+
+    private fun meta(s: Song) = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setArtworkUri(MLib.cover(s)?.toUri()).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
+
+    private suspend fun deck(s: Song, source: String, ms: Long): Deck {
+        val file = if (TDemo.on) null else MLib.soundFile(source)
+        val st = if (file != null || TDemo.on) null else load(source)
+        val p = build(false)
+        try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
+        if (ms > 0) p.seekTo(ms)
+        p.prepare()
+        return Deck(s, source, p, file != null)
+    }
+
+    /** [d] becomes the sound; the old one fades out over [fade] ms (0 = a very short one, so it never clicks) */
+    private fun swap(d: Deck, play: Boolean, fade: Long) {
+        val old = cur
+        old?.p?.removeListener(listener)
+        old?.p?.setAudioAttributes(attrs(), false)
+        cur = d
+        d.p.addListener(listener)
+        d.p.setAudioAttributes(attrs(), true)
+        fadeMs = maxOf(fade, 120L)
+        if (old != null) {
+            if (old.p.isPlaying) { fading += old to SystemClock.elapsedRealtime(); if (fade > 0) d.p.volume = 0f } else drop(old)
+        }
+        if (play) d.p.play()
+        service?.attach()
+        tick()
+    }
+
+    private fun drop(d: Deck?) { d?.p?.let { it.removeListener(listener); it.release() } }
+    private fun endFades() { fading.forEach { drop(it.first) }; fading.clear(); cur?.p?.volume = 1f }
+
+    private val listener = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) ended(); bump() }
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) { tick(); image.follow() } else if (!wanted) image.pause()
+            bump()
+        }
+        override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) {
+            // a call or another app took the sound, the headphones came out, or the notification was used
+            if (wanted != on && !loading) { wanted = on; if (on) { onStart(); image.follow() } else image.pause(); bump() }
+        }
+        override fun onPlayerError(e: PlaybackException) {
+            val s = song ?: return
+            // an address that expired is asked again once, from the same point
+            if (retried != s.id) { retried = s.id; streams.remove(cur?.source); val at = position; drop(cur); cur = null; go(index, at) } else fail(e.errorCodeName)
+        }
+    }
+    private var retried: String? = null
+
+    private fun ended() {
+        if (cur?.p?.playbackState != Player.STATE_ENDED) return
+        if (sleepAt < 0) { sleepAt = 0; stopAtEnd(); app.tToast("Sleep timer: música pausada"); return }
+        if (repeat == 2) { cur?.p?.seekTo(0); cur?.p?.play(); return }
+        next(auto = true)
+    }
+
+    /** crossfade stays off inside the clip and in an album played in order, where one song runs into the next */
+    private fun fadeFor() = if (clipMode || inOrder || repeat == 2 || sleepAt < 0) 0L else MLib.crossfade * 1000L
+
+    private fun upcoming(): Song? = when { repeat == 2 -> null; index < queue.size - 1 -> queue[index + 1]; repeat == 1 && queue.size > 1 -> queue[0]; else -> null }
+
+    // ---------------- after a song starts ----------------
+    private var countedFor: String? = null
+    private fun after(s: Song) {
+        startMs = 0
+        side = scope.launch {
+            launch {
+                val c = clips[s.id] ?: try { Box(if (offline) null else MApi.clip(s)).also { clips[s.id] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { Box(null) }
+                clip = c.v
+                if (clip == null) clipMode = false // no clip: back to the music side without a word
+                else if (clipMode) enterClip()
+                image.follow(); bump()
+            }
+            launch { lyrics = MLib.savedLyrics(s.id) ?: if (offline) null else MApi.lyrics(s, if (s.sec > 0) s.sec else (duration / 1000).toInt(), own = true); bump() }
+        }
+    }
+    private class Box(val v: Clip?)
+    private val clips = HashMap<String, Box>()
+
+    private fun tick() { handler.removeCallbacks(ticker); handler.post(ticker) }
+    private val ticker = object : Runnable {
+        private var lastSave = 0L
+        override fun run() {
+            val c = cur ?: return
+            val now = SystemClock.elapsedRealtime()
+            // the old song goes down while the new one comes up
+            if (fading.isNotEmpty()) {
+                fading.toList().forEach { (d, t) ->
+                    val f = ((now - t).toFloat() / fadeMs).coerceIn(0f, 1f)
+                    d.p.volume = 1f - f; c.p.volume = maxOf(c.p.volume, f)
+                    if (f >= 1f) { fading.removeAll { it.first === d }; drop(d); c.p.volume = 1f }
+                }
+            } else if (c.p.volume < 1f) c.p.volume = 1f
+            if (sleepAt > 0 && now >= sleepAt) { sleepAt = 0; pause(); app.tToast("Sleep timer: música pausada") }
+            val pos = c.p.currentPosition; val dur = c.p.duration
+            if (c.p.isPlaying) {
+                if (countedFor != c.song.id && pos > 20_000) { countedFor = c.song.id; MLib.played(c.song) }
+                if (pos > 30_000 && dur > 0 && !TDemo.on) TubioAccount.reportWatched(c.song.id, pos / 1000, dur / 1000, MLib.history)
+                if (dur > 0 && !TDemo.on) {
+                    val left = dur - pos; val fade = fadeFor()
+                    val n = upcoming()
+                    if (n != null && left < 40_000 + fade && readyFor != n.id && prep?.isActive != true && !(offline && !MLib.downloaded(n.id))) {
+                        prep = scope.launch { try { val d = deck(n, n.id, 0); drop(ready); ready = d; readyFor = n.id } catch (e: CancellationException) { throw e } catch (e: Exception) { delay(8000) } }
+                    }
+                    if (n != null && readyFor == n.id && ready?.p?.playbackState == Player.STATE_READY && sleepAt >= 0 && left <= maxOf(fade, 60L)) next(auto = true)
+                }
+                if (now - lastSave > 5000) { lastSave = now; save() }
+            }
+            if (c.p.isPlaying || fading.isNotEmpty() || wanted) handler.postDelayed(this, if (fading.isNotEmpty()) 40 else 120)
+        }
+    }
+
+    private fun save() { if (song != null && !TDemo.on) MLib.place = MPlace(queue.drop((index - 20).coerceAtLeast(0)).take(220), index.coerceAtMost(20), position, origin, inOrder) }
+
+    /** "Continuar ouvindo": the queue and the point where this phone stopped */
+    fun resumePlace() {
+        if (song != null) { if (!playing) resume(); return }
+        val p = MLib.place
+        if (p.queue.isNotEmpty()) play(p.queue, p.index, p.origin, p.inOrder, p.ms)
+    }
+
+    // ---------------- Música | Clipe ----------------
+    fun setClip(on: Boolean) {
+        if (on == clipMode || on && clip == null) return
+        clipMode = on
+        if (on) enterClip()
+        image.follow(); bump()
+    }
+
+    private var syncJob: Job? = null
+    /** the clip has scenes the song doesn't: its own sound takes over at the same point and stays on both sides */
+    private fun enterClip() {
+        val c = clip ?: return; val s = song ?: return; val d = cur ?: return
+        val secs = if (s.sec > 0) s.sec else (d.p.duration / 1000).toInt()
+        if (clipSound || c.id == d.source || c.sec == 0 || abs(c.sec - secs) <= 2 || TDemo.on) return
+        syncJob?.cancel()
+        syncJob = scope.launch {
+            val n = try { deck(s, c.id, position) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            val ok = withTimeoutOrNull(15_000) { while (n.p.playbackState != Player.STATE_READY) { if (n.p.playerError != null) return@withTimeoutOrNull false; delay(20) }; true } == true
+            if (!ok || !clipMode || song?.id != s.id) { drop(n); return@launch }
+            n.p.seekTo(position)
+            withTimeoutOrNull(3000) { while (n.p.playbackState != Player.STATE_READY) delay(10) }
+            clipSound = true
+            swap(n, wanted, 0L)
+            // the song's lyrics don't fit this sound: only ones made for it are shown
+            lyrics = MApi.lyrics(s, c.sec, own = false)
+            image.follow(); bump()
+        }
+    }
+
+    /** the picture: a loop of about 10 s behind the player, or the whole clip at the point of the sound */
+    val image = Image()
+    class Image {
+        private var p: ExoPlayer? = null
+        private var id: String? = null
+        private var view: TextureView? = null
+        private var job: Job? = null
+        private var loopAt = 0L
+        /** the first frame is on the screen */
+        var shown = false; private set
+        var size = VideoSize.UNKNOWN; private set
+
+        fun attach(v: TextureView) { view = v; p?.setVideoTextureView(v); follow() }
+        fun detach(v: TextureView) { if (view === v) { view = null; release() } }
+        fun release() { job?.cancel(); p?.release(); p = null; id = null; if (shown) { shown = false; bump() } }
+        fun pause() { p?.pause() }
+
+        private fun allowed(): Boolean = clip != null && view != null && !offline && (clipMode || !NetworkHelper.isNetworkMetered(app) || MLib.loopOnData)
+
+        /** brings the picture to where it should be; called whenever the song, the side, the point or play/pause change */
+        fun follow() {
+            job?.cancel()
+            val c = clip
+            if (c == null || !allowed()) { if (p != null) release(); return }
+            job = scope.launch {
+                if (id != c.id) {
+                    release0()
+                    val st = if (TDemo.on) null else try { load(c.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+                    val n = build(true)
+                    try { n.source(c.id, st, null, MediaMetadata.EMPTY) } catch (e: Exception) { n.release(); return@launch }
+                    n.addListener(object : Player.Listener {
+                        override fun onRenderedFirstFrame() { if (!shown) { shown = true; bump() } }
+                        override fun onVideoSizeChanged(s: VideoSize) { size = s; bump() }
+                    })
+                    view?.let { n.setVideoTextureView(it) }
+                    loopAt = if (TDemo.on) 0 else (c.sec * 1000L / 2 - 5000).coerceAtLeast(0)
+                    n.seekTo(if (clipMode) Mus.position else loopAt); n.prepare()
+                    p = n; id = c.id
+                }
+                val v = p ?: return@launch
+                if (!clipMode) {
+                    if (v.currentPosition !in (loopAt - 500)..(loopAt + 10_500)) v.seekTo(loopAt)
+                    while (true) {
+                        v.playWhenReady = wanted
+                        if (v.currentPosition > loopAt + 10_000) v.seekTo(loopAt)
+                        delay(150)
+                    }
+                }
+                // same point as the sound: aim a little ahead, wait there and start together
+                var ahead = 1200L
+                while (clipMode) {
+                    if (!wanted || !playing) {
+                        v.pause()
+                        if (!wanted && abs(v.currentPosition - Mus.position) > 400) v.seekTo(Mus.position)
+                        delay(150); continue
+                    }
+                    if (TDemo.on) { v.play(); delay(500); continue }
+                    if (v.isPlaying && abs(v.currentPosition - Mus.position) < 180) { delay(700); continue }
+                    val target = Mus.position + ahead
+                    v.pause(); v.seekTo(target)
+                    val ok = withTimeoutOrNull(12_000) { while (v.playbackState != Player.STATE_READY) { if (v.playerError != null) return@withTimeoutOrNull false; delay(15) }; true } == true
+                    if (!ok) { if (v.playerError != null) { release0(); return@launch }; continue }
+                    if (Mus.position > target + 40) { ahead = (ahead + 1000).coerceAtMost(6000); continue }
+                    while (Mus.position < target - 25 && playing) delay(8)
+                    if (playing) v.play()
+                    delay(900)
+                }
+            }
+        }
+        private fun release0() { p?.release(); p = null; id = null; if (shown) { shown = false; bump() } }
+    }
+
+    /** taken away with the notification or by closing the mini player */
+    fun stop() {
+        save(); wanted = false; loading = false
+        job?.cancel(); side?.cancel(); prep?.cancel(); syncJob?.cancel(); image.release(); endFades()
+        drop(ready); ready = null; readyFor = null; drop(cur); cur = null
+        queue = emptyList(); plain = emptyList(); index = 0; clip = null; lyrics = null; clipMode = false; error = null; atEnd = false
+        service?.let { it.detach(); it.stopSelf() }
+        bump()
+    }
+}

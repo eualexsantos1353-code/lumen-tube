@@ -79,6 +79,8 @@ class MainActivity : AbstractPlayerHostActivity() {
     private lateinit var binding: ActivityMainBinding
 
     lateinit var navController: NavController
+    /** LUMEN: modo Música */
+    var music: com.github.libretube.music.MHost? = null
     private var startFragmentId = R.id.homeFragment
 
     private val subscriptionsViewModel: SubscriptionsViewModel by viewModels()
@@ -200,7 +202,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         binding.bottomNav.setupWithNavController(navController)
         // LUMEN TUBIO
         binding.tubioBar.showTubioBarUnless {
-            isInPictureInPictureMode || binding.mainMotionLayout.progress < 0.5f &&
+            isInPictureInPictureMode || com.github.libretube.music.MHost.noBar(navController.currentDestination?.id) || binding.mainMotionLayout.progress < 0.5f &&
                 supportFragmentManager.findFragmentById(R.id.container) is com.github.libretube.ui.fragments.AudioPlayerFragment
         }
         // content scrolls under the floating bar: add room at the bottom of every screen's list
@@ -225,14 +227,16 @@ class MainActivity : AbstractPlayerHostActivity() {
             if (fromVideo && navController.currentDestination?.id == id) Unit
             else if (navController.currentDestination?.id == id) {
                 (navHostFragment.childFragmentManager.fragments.firstOrNull() as? com.github.libretube.ui.tubio.TScreen)?.scrollToTop()
-            } else binding.bottomNav.selectedItemId = id
+            } else if (id == R.id.musicHomeFragment || id == R.id.musicSearchFragment || id == R.id.musicLibraryFragment) music?.tab(id)
+            else binding.bottomNav.selectedItemId = id
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             binding.tubioBar.select(dest.id)
             binding.tubioBar.refreshPhoto()
             // the main screens draw their own big title; the others keep the app's top bar
             binding.appBarLayout.isGone = dest.id in listOf(R.id.homeFragment, R.id.subscriptionsFragment,
-                R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment)
+                R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment, R.id.musicHomeFragment, R.id.musicSearchFragment,
+                R.id.musicLibraryFragment, R.id.musicPageFragment, R.id.channelFragment)
             binding.toolbar.title = getString(R.string.app_name)
         }
         com.github.libretube.ui.tubio.TToast.push(findViewById(android.R.id.content))
@@ -247,8 +251,10 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         // set default tab as start fragment
         navController.graph = navController.navInflater.inflate(R.navigation.nav).also {
-            it.setStartDestination(startFragmentId)
+            it.setStartDestination(R.id.homeFragment) // the modes count on Início being the first screen
         }
+        if (startFragmentId != R.id.homeFragment && binding.bottomNav.menu.children.any { it.itemId == startFragmentId } && !PreferenceHelper.getBoolean("tubio_mode_music", false)) binding.bottomNav.post { binding.bottomNav.selectedItemId = startFragmentId }
+        music = com.github.libretube.music.MHost(this, navController, binding.tubioBar).also { it.start() }
 
         // Prevent duplicate entries into backstack, if selected item and current
         // visible fragment is different, then navigate to selected item.
@@ -551,6 +557,8 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     private fun loadIntentData() {
+        // the notification of the music opens its player
+        if (intent?.getBooleanExtra(com.github.libretube.music.MusicService.OPEN, false) == true) { intent?.removeExtra(com.github.libretube.music.MusicService.OPEN); binding.root.post { music?.openPlayer() }; return }
         // If activity is running in PiP mode, then start it in front.
         if (PictureInPictureCompat.isInPictureInPictureMode(this)) {
             val nIntent = Intent(this, MainActivity::class.java)
