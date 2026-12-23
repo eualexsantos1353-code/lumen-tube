@@ -96,6 +96,20 @@ def gestos():
         sh("input swipe 540 420 540 1500 350"); time.sleep(1.5)
         sh(f"input tap {x} {y}"); time.sleep(2.5); tap("Assistir", wait=3); back(); time.sleep(2)
     rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/g.mp4", f"{OUT}/gestos.mp4"])
+@step
+def final():
+    """the shrunk version, with real public content (no account)"""
+    P = "app.lumen.tube"
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
+    say("abrindo", act, sh(f"am start -n {act}")); time.sleep(8); shot("20-final-0")
+    for t in ("OK", "Okay", "Ok"):
+        if find(t): tap(t, wait=10); break
+    time.sleep(8); shot("20-final-inicio")
+    if tap("Assistir ", exact=False, wait=12): shot("20-final-capa"); tap("Assistir", wait=10); shot("20-final-video"); back()
+    for t in ("Inscrições", "Downloads", "Explorar", "Eu"): tap(t, wait=5); shot("20-final-" + t.lower().replace("ç", "c").replace("õ", "o"))
+    tap("Ajustes"); shot("20-final-ajustes"); tap("Avançado", wait=3); shot("20-final-avancado"); back()
+    tap("Explorar", wait=2); tap("Pesquisar no Lumen…"); sh("input text musica"); time.sleep(8); shot("20-final-busca")
+    say("processo vivo:", sh(f"pidof {P}").strip() or "NAO")
 for f in steps:
     try: say("==", f.__name__); f()
     except Exception as e: say("ERRO", f.__name__, repr(e))

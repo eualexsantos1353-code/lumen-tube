@@ -438,6 +438,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         // manually apply additional padding for edge-to-edge compatibility
         activity?.getSystemInsets()?.let { systemBars ->
             page.setInsets(systemBars.top, systemBars.bottom)
+            binding.tubioCoverScrim.apply {
+                layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+            }
+            // the cover itself stays clean: it only shows up once the title is reaching the top
+            binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
+                val from = page.coverHeight * 0.45f
+                _binding?.tubioCoverScrim?.alpha = ((y - from) / (page.coverHeight * 0.2f)).coerceIn(0f, 1f)
+            }
             with(binding.playerMotionLayout) {
                 setPadding(
                     paddingLeft,
@@ -748,6 +758,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         onCover = on
         page.showCover(on, b.tubioCoverHost, b.tubioWatchHost)
         b.tubioCoverScroll.isVisible = on
+        b.tubioCoverScrim.isVisible = on
         if (on) b.tubioCoverScroll.scrollTo(0, 0) else b.playerScrollView.scrollTo(0, 0)
         // black behind the status bar while the player is open; nothing while it is small
         b.root.setBackgroundColor(if (on || b.playerMotionLayout.progress < 0.5f) T.BG else android.graphics.Color.TRANSPARENT)

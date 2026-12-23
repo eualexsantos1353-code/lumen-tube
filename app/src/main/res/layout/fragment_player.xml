@@ -145,4 +145,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
     </com.github.libretube.ui.tubio.TScroll>
+
+    <!-- the text fades out under the clock when the cover page is scrolled -->
+    <View
+        android:id="@+id/tubio_cover_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:alpha="0"
+        android:elevation="3dp"
+        android:outlineProvider="none"
+        android:visibility="gone" />
 </FrameLayout>
