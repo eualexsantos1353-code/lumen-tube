@@ -64,7 +64,18 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
     private var askedAt = 0L
     private val list = RecyclerView(a)
     private val lm = LinearLayoutManager(a)
-    private val snap = PagerSnapHelper()
+    /** a short pull is enough to change: 12% of the screen, with or without speed */
+    private val snap = object : PagerSnapHelper() {
+        override fun findSnapView(m: RecyclerView.LayoutManager?): View? {
+            val v = lm.findViewByPosition(cur) ?: return super.findSnapView(m)
+            val edge = v.height * 0.12f
+            return when {
+                v.top < -edge -> lm.findViewByPosition(cur + 1) ?: v
+                v.top > edge -> lm.findViewByPosition(cur - 1) ?: v
+                else -> v
+            }
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val changed = Observer<Int> { pages().forEach { it.sync() } }
     private val topInset: Int

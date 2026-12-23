@@ -319,11 +319,10 @@
     </style>
 
     <style name="TubioToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">31sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:fontFamily">@font/archivo</item>
-        <item name="android:textFontWeight">900</item>
-        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:textSize">28sp</item>
+        <item name="fontFamily">@font/archivo_900</item>
+        <item name="android:fontFamily">@font/archivo_900</item>
+        <item name="android:textColor">#FFFFFF</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 

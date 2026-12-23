@@ -12,7 +12,7 @@
             app:title="@string/swipe_controls" />
 
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:icon="@drawable/ic_fullscreen"
             app:key="fullscreen_gestures"
             app:title="@string/fullscreen_gestures" />

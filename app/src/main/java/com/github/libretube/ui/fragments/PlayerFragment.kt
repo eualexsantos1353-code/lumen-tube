@@ -440,29 +440,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         page = com.github.libretube.ui.tubio.TVideoScreen(requireContext(), viewLifecycleOwner.lifecycleScope, pageHost)
 
         // manually apply additional padding for edge-to-edge compatibility
-        activity?.getSystemInsets()?.let { systemBars ->
-            page.setInsets(systemBars.top, systemBars.bottom)
-            binding.tubioCoverScrim.apply {
-                layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
-                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
-            }
-            // the cover itself stays clean: it only shows up once the title is reaching the top
-            binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
-                val from = page.coverHeight * 0.45f
-                _binding?.tubioCoverScrim?.alpha = ((y - from) / (page.coverHeight * 0.2f)).coerceIn(0f, 1f)
-            }
-            with(binding.playerMotionLayout) {
-                setPadding(
-                    paddingLeft,
-                    paddingTop + systemBars.top,
-                    paddingRight,
-                    paddingBottom
-                )
-            }
-        }
-
-
+        // (when Android rebuilds the app after a while away, the bars are only known a moment later)
+        applyInsets()
+        if (activity?.getSystemInsets() == null) binding.root.post { if (_binding != null) applyInsets() }
         val playerData = requireArguments().parcelable<PlayerData>(IntentData.playerData)!!
         playerData.videoId?.let { videoId = it }
         isOffline = playerData.isOffline
@@ -557,6 +537,32 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         if (createNewSession) enterShorts()
     }
 
+    private var insetTop = -1
+    private fun applyInsets() {
+        activity?.getSystemInsets()?.let { systemBars ->
+            page.setInsets(systemBars.top, systemBars.bottom)
+            binding.tubioCoverScrim.apply {
+                layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+            }
+            // the cover itself stays clean: it only shows up once the title is reaching the top
+            binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
+                val from = page.coverHeight * 0.45f
+                _binding?.tubioCoverScrim?.alpha = ((y - from) / (page.coverHeight * 0.2f)).coerceIn(0f, 1f)
+            }
+            with(binding.playerMotionLayout) {
+                setPadding(
+                    paddingLeft,
+                    paddingTop - insetTop.coerceAtLeast(0) + systemBars.top,
+                    paddingRight,
+                    paddingBottom
+                )
+            }
+            insetTop = systemBars.top
+        }
+    }
+
     private fun attachToPlayerService(playerData: PlayerData, startNewSession: Boolean) {
         val (serviceClass, args) = if (isOffline) {
             val isNoInternet = activity is NoInternetActivity
@@ -648,6 +654,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 if (_binding == null) return
 
                 styleMini(currentId == transitionEndId)
+                arguments?.putBoolean(KEY_MINI, currentId == transitionEndId)
                 if (currentId == transitionStartId) {
                     commonPlayerViewModel.isMiniPlayerVisible.value = false
                     // re-enable captions
@@ -691,13 +698,23 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 }
             }
 
+        // the place of the player is kept by us: the layout restoring itself left the small one behind the bar
+        binding.playerMotionLayout.isSaveEnabled = false
         binding.playerMotionLayout.progress = 1F
-        binding.playerMotionLayout.transitionToStart()
+        if (requireArguments().getBoolean(KEY_MINI)) binding.root.post {
+            if (_binding == null) return@post
+            styleMini(true)
+            disableController()
+            commonPlayerViewModel.isMiniPlayerVisible.value = true
+            commonPlayerViewModel.setSheetExpand(null)
+            baseActivity.setPlayerContainerProgress(1f)
+        } else binding.playerMotionLayout.transitionToStart()
 
         val activity = requireActivity()
         PictureInPictureCompat.setPictureInPictureParams(activity, pipParams)
     }
 
+    private val KEY_MINI = "tubio_mini"
     private var miniStyle: Boolean? = null
 
     /** the small player is a rounded dark card floating over the bar */

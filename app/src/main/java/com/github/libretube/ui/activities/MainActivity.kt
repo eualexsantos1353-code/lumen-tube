@@ -139,6 +139,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
+        binding.mainMotionLayout.isSaveEnabled = false // the player tells where it is
         setContentView(binding.root)
 
         // manually apply additional padding for edge-to-edge compatibility
