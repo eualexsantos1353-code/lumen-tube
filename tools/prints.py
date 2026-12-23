@@ -402,14 +402,9 @@ def extras():
 
 @step
 def pac5():
-    start("cheio", 12); tap("Wait", wait=2); sh(f"am force-stop {PKG}"); time.sleep(2); subprocess.Popen(["adb", "shell", f"am start -n {PKG}/com.github.libretube.Default --es tubio_demo cheio"])
-    for i in range(8): shot(f"h0-abre-{i}")
-    start("cheio", 8); shot("h1-video"); tap("Assistir ", exact=False, wait=3); shot("h1-tela"); tap("Assistir", wait=4); shot("h1-tocando"); sh("input tap 540 300"); time.sleep(1.2); sh("input tap 165 651"); time.sleep(2.5); shot("h1-capitulos"); back(); shot("h1-depois"); back(); time.sleep(2); sh("input keyevent 127"); time.sleep(1); vivo("mini")
-    tap("Eu, sua conta", wait=2)
-    for i in range(4): swipe(1500, y=1900)
-    shot("h2-eu-fim"); start("cheio", 8)
+    start("cheio", 12)
     P = lambda: (sh("input keyevent 127"), time.sleep(1.2)); G = lambda: (sh("input keyevent 126"), time.sleep(2.5))
-    modo(1); shot("h3-musica"); sh("input tap 200 1240"); time.sleep(7); shot("h3-player"); P(); tap("Clipe", wait=1); G(); shot("h3-clipe"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-limpo"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-volta")
+    modo(1); shot("h3-musica"); swipe(500); tap("Rito Riba — sessão acústica", exact=False, wait=7); shot("h3-player"); P(); tap("Clipe", wait=1); G(); shot("h3-clipe"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-limpo"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-volta")
     P(); tap("Girar o clipe", wait=3); G(); shot("h3-deitado"); sh("input tap 1200 500"); time.sleep(1.5); shot("h3-deitado-toque"); back(); time.sleep(3); P(); shot("h3-em-pe"); tap("Mais opções do player", wait=1.5); shot("h3-menu"); tap("Modo festa", exact=False, wait=2); shot("h4-festa"); tap("Começar a festa", wait=3); shot("h4-festa-on")
     l = next((t or d for t, d, b in nodes() if ":87" in (t or d)), ""); say("FESTA", l)
     if l:
