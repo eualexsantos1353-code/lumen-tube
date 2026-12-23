@@ -162,6 +162,33 @@ def provas2():
     back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
     tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
 
+def run_tabs(pkg, extra="", rounds=6):
+    """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
+    xs = [207, 371, 535, 700, 898]; dead = 0
+    for k in range(rounds):
+        sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(1.6 + k * .35); pid = sh(f"pidof {pkg}").strip()
+        for t in (1, 0, 3, 0, 4, 0, 2, 3, 1, 0): sh(f"input tap {xs[t]} 2213"); time.sleep(.12 + .2 * (k % 4))
+        time.sleep(3); now = sh(f"pidof {pkg}").strip()
+        if not pid or now != pid: dead += 1
+    say("TROCA DE ABAS", pkg, "quedas:", dead)
+def run_monkey(pkg, extra=""):
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
+    for seed in (7, 23, 91):
+        sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(5)
+        r = subprocess.run(["adb", "shell", f"monkey -p {pkg} -s {seed} --throttle 90 --pct-syskeys 0 --pct-appswitch 2 --pct-touch 55 --pct-motion 30 --ignore-timeouts -v 700"], capture_output=True, text=True, timeout=150)
+        t = r.stdout + r.stderr; say("MACACO", pkg, seed, "QUEDA" if "CRASH" in t else "ok", (re.findall(r"// Long Msg.*", t) or [""])[0])
+@step
+def abas(): run_tabs(PKG, "--es tubio_demo cheio"); shot("40-abas")
+@step
+def macaco(): run_monkey(PKG, "--es tubio_demo cheio"); shot("40-macaco")
+@step
+def abasfinal():
+    P = "app.lumen.tube"; sh(f"am force-stop {PKG}")
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
+    sh(f"am start -n {act}"); time.sleep(8); sh("input tap 930 2300"); time.sleep(4)
+    run_tabs(P); shot("41-abas-final"); run_monkey(P); shot("41-macaco-final")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in steps:
     if ONLY and f.__name__ not in ONLY: continue

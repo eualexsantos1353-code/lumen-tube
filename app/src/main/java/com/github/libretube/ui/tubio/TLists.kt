@@ -20,14 +20,14 @@ object TLists {
             val items = withContext(Dispatchers.IO) {
                 runCatching { UserDataRepositoryHelper.userDataRepository.getWatchHistory(60, null, WatchHistoryStatus.ALL).first.map { it.video } }.getOrDefault(emptyList())
             }
-            if (!a.isFinishing) TListSheet(a, "Histórico", "Nada aqui ainda", "O que você assistir aparece aqui.").show(items)
+            if (!(a.isFinishing || a.isDestroyed)) TListSheet(a, "Histórico", "Nada aqui ainda", "O que você assistir aparece aqui.").show(items)
         }
     }
 
     fun liked(a: Activity) {
         TState.scope.launch {
             val items = runCatching { TState.likedVideos() }.getOrDefault(emptyList())
-            if (!a.isFinishing) TListSheet(a, "Vídeos curtidos", "Nada aqui ainda", "Curte um vídeo e ele aparece aqui.").show(items)
+            if (!(a.isFinishing || a.isDestroyed)) TListSheet(a, "Vídeos curtidos", "Nada aqui ainda", "Curte um vídeo e ele aparece aqui.").show(items)
         }
     }
 
@@ -38,7 +38,7 @@ object TLists {
             val later = a.getString(com.github.libretube.R.string.tubio_watch_later)
             val others = withContext(Dispatchers.IO) { runCatching { PlaylistsHelper.getPlaylists() }.getOrDefault(emptyList()) }
                 .filter { it.name != later && it.name != "Vídeos curtidos" }
-            if (a.isFinishing) return@launch
+            if (a.isFinishing || a.isDestroyed) return@launch
             val sheet = TListSheet(a, "Assistir depois", "Nada aqui ainda", "Toca no + num vídeo pra salvar aqui.")
             val extra = mutableListOf<android.view.View>()
             if (others.isNotEmpty()) {

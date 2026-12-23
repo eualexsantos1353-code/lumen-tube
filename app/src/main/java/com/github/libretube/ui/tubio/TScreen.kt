@@ -10,6 +10,17 @@ import androidx.fragment.app.Fragment
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.github.libretube.R
 import com.github.libretube.helpers.TubioCast
+import kotlinx.coroutines.ensureActive
+
+/**
+ * runCatching for work that belongs to a screen: when the screen is gone (or another category was picked) the
+ * coroutine really stops here. Plain runCatching swallows the cancellation and goes on over a destroyed screen.
+ */
+suspend fun <T> tTry(block: suspend () -> T): Result<T> {
+    val r = runCatching { block() }
+    kotlin.coroutines.coroutineContext.ensureActive()
+    return r
+}
 
 /** LUMEN TUBIO: base of the five main screens (black background, one vertical list, own big title) */
 abstract class TScreen : Fragment() {

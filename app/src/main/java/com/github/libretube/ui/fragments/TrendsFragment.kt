@@ -116,12 +116,12 @@ class TrendsFragment : TScreen() {
         job?.cancel()
         items = null; draw()
         job = viewLifecycleOwner.lifecycleScope.launch {
-            val l = runCatching { TData.category(cat, force) }.getOrDefault(emptyList())
+            val l = tTry { TData.category(cat, force) }.getOrDefault(emptyList())
             delay((loadingUntil - System.currentTimeMillis()).coerceAtLeast(0))
             items = l
             refresh?.isRefreshing = false
             draw()
-            if (TData.cached("Notícias").isEmpty()) runCatching { TData.category("Notícias") }
+            if (TData.cached("Notícias").isEmpty()) tTry { TData.category("Notícias") }
             if (list != null && TData.exploreCats().size != cats.size) { cats = TData.exploreCats(); drawChips() }
         }
     }

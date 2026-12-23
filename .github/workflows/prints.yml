@@ -18,7 +18,7 @@ jobs:
           set -o pipefail
           # the shrunk version too, signed with a throwaway key: only to check that it opens, never published
           keytool -genkeypair -keystore "$RUNNER_TEMP/teste.jks" -storepass lumentubio -keypass lumentubio -alias lumentubio -keyalg RSA -validity 2 -dname CN=teste
-          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log
+          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee build.log
       - name: Erros de compilacao
         if: failure()
         run: |
@@ -28,7 +28,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Prints
-        timeout-minutes: 15
+        timeout-minutes: 22
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -38,8 +38,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
+            adb install -g $(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
             adb shell settings put secure immersive_mode_confirmations confirmed
-            PASSOS="provas2" timeout 720 python3 tools/prints.py
+            PASSOS="abas macaco abasfinal" timeout 1080 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |

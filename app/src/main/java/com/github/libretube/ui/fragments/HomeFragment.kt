@@ -18,6 +18,7 @@ import com.github.libretube.ui.models.SubscriptionsViewModel
 import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,6 +45,10 @@ class HomeFragment : TScreen() {
     private var catJob: Job? = null
     private var error: String? = null
     private var loading = false
+    // what each row is showing: the lists behind them can change while a row is being drawn
+    private var contShown: List<TContinue> = emptyList()
+    private var chShown: List<StreamItem> = emptyList()
+    private var shShown: List<StreamItem> = emptyList()
 
     private val feed get() = TubioHidden.filter(subs.videoFeed.value.orEmpty())
     private val chronological get() = feed.filter { !it.isShort && !it.isUpcoming }
@@ -66,15 +71,16 @@ class HomeFragment : TScreen() {
             put(chips, MATCH)
         }
         drawChips()
-        contRow = TRow(ctx, 300, make = { TWideCard(ctx, true) }) { v, i -> continuing[i].let { v.bind(it.item, it.sub, it.positionSec) } }
+        val c = ctx
+        contRow = TRow(ctx, 300, make = { TWideCard(c, true) }) { v, i -> contShown.getOrNull(i)?.let { v.bind(it.item, it.sub, it.positionSec) } }
         contSec = ctx.col {
             put(ctx.sectionTitle("Continuar assistindo", "Ver tudo") { TLists.history(requireActivity()) }, MATCH); put(contRow, MATCH)
         }
-        chRow = TRow(ctx, 262, make = { TWideCard(ctx, false) }) { v, i -> v.bind(chronological[i]) }
+        chRow = TRow(ctx, 262, make = { TWideCard(c, false) }) { v, i -> chShown.getOrNull(i)?.let { v.bind(it) } }
         chSec = ctx.col {
             put(ctx.sectionTitle("Dos seus canais", "Ver inscrições", top = 6) { goTab(R.id.subscriptionsFragment) }, MATCH); put(chRow, MATCH)
         }
-        shRow = TRow(ctx, 152, make = { TShortCard(ctx) }) { v, i -> shorts[i].let { v.bind(it, if ((it.views ?: 0) > 0) TFmt.views(it.views!!) else TFmt.channel(it)) } }
+        shRow = TRow(ctx, 152, make = { TShortCard(c) }) { v, i -> shShown.getOrNull(i)?.let { v.bind(it, if ((it.views ?: 0) > 0) TFmt.views(it.views!!) else TFmt.channel(it)) } }
         shSec = ctx.col { put(ctx.sectionTitle("Shorts"), MATCH); put(shRow, MATCH) }
         skeleton = TSkeleton(ctx, big = true)
 
@@ -108,25 +114,27 @@ class HomeFragment : TScreen() {
         loading = true
         viewLifecycleOwner.lifecycleScope.launch {
             draw()
-            runCatching { TData.recommendations(force) }
+            tTry { TData.recommendations(force) }
                 .onSuccess { if (it.isNotEmpty()) { recs = it.filter { v -> !v.isShort }; error = null } else error = "O YouTube não mandou nada agora." }
                 .onFailure { error = it.message?.take(120) ?: it.javaClass.simpleName }
             loading = false
             refresh?.isRefreshing = false
             draw()
-            if (TubioAccount.isLoggedIn && !TDemo.on) {
-                accountContinue = runCatching { TubioAccount.continueWatching() }.getOrDefault(accountContinue)
+            if (TubioAccount.isLoggedIn || TDemo.on) {
+                // the example takes its time on purpose: leaving Início in the middle of this is one of the tests
+                accountContinue = tTry { if (TDemo.on) { delay(1500); emptyList() } else TubioAccount.continueWatching() }.getOrDefault(accountContinue)
                 loadContinue()
             }
             // the news category appears only if YouTube has something for it
             if (TData.cached("Notícias").isEmpty()) {
-                runCatching { TData.category("Notícias") }
+                tTry { TData.category("Notícias") }
                 if (list != null && TData.homeCats().size != cats.size) { cats = TData.homeCats(); drawChips() }
             }
         }
     }
 
     private fun loadContinue() {
+        if (view == null) return
         viewLifecycleOwner.lifecycleScope.launch {
             val local = withContext(Dispatchers.IO) {
                 runCatching { UserDataRepositoryHelper.userDataRepository.getWatchHistory(20, null, WatchHistoryStatus.ALL).first.map { it.video } }.getOrDefault(emptyList())
@@ -144,7 +152,7 @@ class HomeFragment : TScreen() {
         catItems = TData.cached(label).takeIf { it.isNotEmpty() && !force }
         draw()
         catJob = viewLifecycleOwner.lifecycleScope.launch {
-            catItems = runCatching { TData.category(label, force) }.getOrDefault(emptyList())
+            catItems = tTry { TData.category(label, force) }.getOrDefault(emptyList())
             refresh?.isRefreshing = false
             if (cat == label) draw()
         }
@@ -163,6 +171,7 @@ class HomeFragment : TScreen() {
             }
             l.show(out); return
         }
+        contShown = continuing
         if (continuing.isNotEmpty()) { contRow.show(continuing.size); out += TItem.Block(contSec) }
         val visible = TubioHidden.filter(recs)
         out += TItem.Block(title("Pra você"))
@@ -171,8 +180,10 @@ class HomeFragment : TScreen() {
             loading || error == null -> out += TItem.Block(skeleton)
             else -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", error!!, "Tentar de novo") { load(true) })
         }
-        chronological.take(10).size.let { if (it > 0) { chRow.show(it); out += TItem.Block(chSec) } }
-        if (shorts.isNotEmpty()) { shRow.show(shorts.size); out += TItem.Block(shSec) }
+        chShown = chronological.take(10)
+        chShown.size.let { if (it > 0) { chRow.show(it); out += TItem.Block(chSec) } }
+        shShown = shorts
+        if (shShown.isNotEmpty()) { shRow.show(shShown.size); out += TItem.Block(shSec) }
         if (visible.size > 3) {
             out += TItem.Block(title("Mais pra você"))
             visible.drop(3).mapTo(out) { TItem.Big(it) }
@@ -183,7 +194,7 @@ class HomeFragment : TScreen() {
     private val titles = HashMap<String, View>()
     private fun title(t: String): View = titles.getOrPut(t) { ctx.sectionTitle(t) }
 
-    override fun onDestroyView() { titles.clear(); super.onDestroyView() }
+    override fun onDestroyView() { titles.clear(); loading = false; super.onDestroyView() }
 
     companion object {
         // kept while the app is open, so that coming back to Início neither flashes nor asks again
