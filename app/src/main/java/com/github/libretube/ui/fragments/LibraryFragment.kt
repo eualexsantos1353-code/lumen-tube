@@ -32,7 +32,7 @@ class LibraryFragment : TScreen() {
         page = ctx.col {
             put(ctx.row { padDp(20, 18, 20, 0); put(View(ctx), 1, 1, weight = 1f); put(tvButton(), 48, 48) }, MATCH)
             put(ctx.row {
-                padDp(20, 14, 20, 8)
+                padDp(20, 14, 20, 8); clipToPadding = false; clipChildren = false
                 put(android.widget.FrameLayout(ctx).apply {
                     background = oval(0, dp(3), T.RED)
                     avatar = TAvatar(ctx, 36f)

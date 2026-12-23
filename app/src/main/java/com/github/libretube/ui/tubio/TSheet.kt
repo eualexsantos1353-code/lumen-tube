@@ -68,6 +68,8 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            if (android.os.Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             WindowCompat.setDecorFitsSystemWindows(this, false)
             statusBarColor = Color.TRANSPARENT; navigationBarColor = Color.TRANSPARENT
             WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars = false

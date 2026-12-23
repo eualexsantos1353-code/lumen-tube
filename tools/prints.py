@@ -26,7 +26,7 @@ def tap(t, exact=True, n=0, wait=1.5, hold=0):
     x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
     sh(f"input swipe {x} {y} {x} {y} {hold}" if hold else f"input tap {x} {y}"); time.sleep(wait); return True
 def shot(name):
-    time.sleep(.4)
+    if "splash" not in name: time.sleep(.4)
     with open(f"{OUT}/{name}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
     say("print", name)
 def swipe(dy, x=540, y=1500): sh(f"input swipe {x} {y} {x} {y-dy} 500"); time.sleep(1)
@@ -40,7 +40,7 @@ def step(f): steps.append(f); return f
 @step
 def vazio():
     start("vazio", .1)
-    for i in range(6): shot(f"01-splash-{i}")
+    for i in range(12): shot(f"01-splash-{i}")
     time.sleep(6); shot("02-inicio")
     tap("Downloads"); shot("12-baixados-vazio")
     tap("Eu"); shot("11-eu-sem-dados")

@@ -105,8 +105,10 @@ object TDemo {
         }
         TubioStats.addSeconds(8040)
         if (withLibrary) {
-            TState.reload()
-            TState.toggleSaved(c, item(5)); TState.toggleSaved(c, item(9)); TState.toggleLiked(c, item(1))
+            runCatching {
+                listOf(5, 9).forEach { com.github.libretube.helpers.TubioWatchLater.add(c, item(it)) }
+                TState.likedId(true)?.let { com.github.libretube.api.PlaylistsHelper.addToPlaylist(it, item(1)) }
+            }
         }
     }
 }

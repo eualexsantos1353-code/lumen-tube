@@ -313,6 +313,10 @@ object TToast {
 }
 
 fun Context.tToast(msg: CharSequence) {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post { tToast(msg) }
+        return
+    }
     if (!TToast.show(msg)) android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_SHORT).show()
 }
 

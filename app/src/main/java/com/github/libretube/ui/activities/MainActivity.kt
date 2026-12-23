@@ -685,6 +685,14 @@ class MainActivity : AbstractPlayerHostActivity() {
         super.onDestroy()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // LUMEN TUBIO: always a black app, whatever the phone's theme is
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+        }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
 
