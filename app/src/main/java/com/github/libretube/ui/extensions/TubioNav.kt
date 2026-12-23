@@ -12,7 +12,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
  * Downloads · Explorar) with two round buttons beside it (the "Eu" circle on the right (profile + Biblioteca); Mandar pra TV moved to the top bar).
  * The pill background is inset so the bar stays above the system navigation bar.
  */
-private const val CIRCLE_DP = 60
+private const val CIRCLE_DP = 66
 private const val EDGE_DP = 10
 private const val GAP_DP = 8
 

@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- LUMEN TUBIO: bolinha "Eu" — vermelha; com anel branco quando a aba Eu está aberta -->
+<!-- LUMEN TUBIO: bolinha "Eu" — vermelha com borda clara; borda branca forte quando a aba Eu está aberta -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_activated="true">
         <shape android:shape="oval">
-            <solid android:color="#FF2B2B" />
-            <stroke android:width="2.5dp" android:color="#FFFFFF" />
+            <gradient android:angle="315" android:endColor="#FF3B3B" android:startColor="#C8101A" />
+            <stroke android:width="3dp" android:color="#FFFFFF" />
         </shape>
     </item>
     <item>
         <shape android:shape="oval">
-            <solid android:color="#FF2B2B" />
+            <gradient android:angle="315" android:endColor="#FF3B3B" android:startColor="#C8101A" />
+            <stroke android:width="2dp" android:color="#59FFFFFF" />
         </shape>
     </item>
 </selector>

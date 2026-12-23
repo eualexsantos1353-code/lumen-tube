@@ -47,12 +47,12 @@
     <!-- LUMEN TUBIO: circles beside the floating pill (avatar = Ajustes, cast = Mandar pra TV); kept in sync with bottomNav -->
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/tubioNavAvatar"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="66dp"
+        android:layout_height="66dp"
         android:background="@drawable/tubio_me_circle"
         android:contentDescription="@string/tubio_me"
         android:elevation="8dp"
-        android:padding="17dp"
+        android:padding="19dp"
         android:scaleType="centerCrop"
         android:src="@drawable/tubio_ic_user"
         android:layout_marginEnd="10dp"
