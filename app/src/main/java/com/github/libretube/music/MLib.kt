@@ -30,7 +30,7 @@ import kotlin.io.path.fileSize
     val artists: List<MCard> = emptyList(), val albums: List<MCard> = emptyList()
 )
 /** what this phone was playing: kept out of the backup, it only makes sense here */
-@Serializable data class MPlace(val queue: List<Song> = emptyList(), val index: Int = 0, val ms: Long = 0, val origin: String = "", val inOrder: Boolean = false)
+@Serializable data class MPlace(val queue: List<Song> = emptyList(), val index: Int = 0, val ms: Long = 0, val origin: String = "", val inOrder: Boolean = false, val at: Long = 0)
 
 /**
  * LUMEN: everything the user keeps in Música lives on this phone. Likes, playlists and followed artists are inside the

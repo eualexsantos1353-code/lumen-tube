@@ -18,7 +18,7 @@ class TubioYearGrid @JvmOverloads constructor(context: Context, attrs: Attribute
     private var data: Map<LocalDate, Int> = emptyMap()
 
     fun refresh() {
-        data = HashMap(TubioStats.days())
+        data = TubioStats.all()
         invalidate()
     }
 

@@ -27,6 +27,8 @@ class PodHomeFragment : MScreen() {
     override val canRefresh = true
     private lateinit var top: LinearLayout; private lateinit var bell: View; private lateinit var panel: LinearLayout; private lateinit var chips: TChips
     private var fresh: List<Episode> = emptyList(); private var hot: List<Episode> = emptyList(); private var cat = 0; private var failed = false; private var busy = false; private var catJob: Job? = null; private var of = ""
+    private var stopped: List<TContinue> = emptyList()
+    override fun onResume() { super.onResume(); viewLifecycleOwner.lifecycleScope.launch { stopped = VGo.videos(); draw() } }
     override fun onBack() { activity?.moveTaskToBack(true) }
     override fun build() {
         bell = bell(0, "Episódios novos dos podcasts que você segue") { val on = panel.visibility != View.VISIBLE; panel.visibility = if (on) View.VISIBLE else View.GONE; if (on) { fill(); PLib.seen = System.currentTimeMillis(); host?.askNotices() } }
@@ -61,6 +63,7 @@ class PodHomeFragment : MScreen() {
         out += head("Continuar ouvindo", FROM_PHONE)
         if (go.isEmpty()) out += TItem.Block(keep("nogo") { pad(ctx.vEmpty("podcasts", "Nada pela metade", "Quando você pausar um episódio no meio, ele aparece aqui pra continuar de onde parou.")) })
         else out += TItem.Block(ctx.col { padDp(18, 0, 18, 0); go.forEach { h -> put(ctx.vContinue(h) { Pod.play(h.ep, "Continuar ouvindo"); host?.openPlayer() }, MATCH, b = 10) } })
+        VGo.mix(cx, stopped).filter { it.kind != "Podcast" }.take(10).let { g -> if (g.isNotEmpty()) out += shelf("go", "Também parou no meio", null, 262, g.size, { TWideCard(cx, true) }) { v, i -> v.bind(g[i]) } }
         out += head("Novos episódios dos seus podcasts")
         if (PLib.follows.isEmpty()) out += TItem.Block(keep("nofol") { pad(ctx.vEmpty("vbell", "Nenhum podcast seguido", "Siga um podcast e os episódios novos dele aparecem aqui.")) })
         else if (fresh.isEmpty()) out += TItem.Block(keep("w1") { ctx.vNote(if (job?.isActive == true) "Buscando…" else "Não carregou agora. Puxa a tela pra tentar de novo.") }) else fresh.take(6).forEach { out += TItem.Ep(it, "Novos episódios") }
@@ -83,24 +86,26 @@ class PodExploreFragment : MScreen() {
 // ---------------------------------------------------------------- Podcast: Pesquisar
 class PodSearchFragment : MScreen() {
     private var q = ""; private var shows: List<Show> = emptyList(); private var eps: List<Episode> = emptyList(); private var busy = false; private var failed = false; private var hot: List<Episode> = emptyList()
-    private lateinit var header: View; private lateinit var field: MField
+    private lateinit var header: View; private lateinit var field: MField; private lateinit var more: VFind; private lateinit var chips: TChips; private var kind = 0; private val kinds = listOf("Tudo", "Podcasts", "Músicas", "Vídeos")
     override fun build() {
-        field = MField(ctx, "Buscar podcast ou episódio") { if (it != q) { q = it; look(500) } }
-        header = ctx.col { put(ctx.vTop("Pesquisar", null, true, ctx.themeButton()), MATCH); put(field, MATCH, 58, l = 18, t = 14, r = 18) }
-        if (q.isNotEmpty()) field.input.setText(q)
+        more = VFind(ctx) { draw() }; field = MField(ctx, "Podcast, música ou vídeo") { if (it != q) { q = it; last = it; look(500) } }
+        chips = TChips(ctx, round = true) { i -> kind = i; draw() }.apply { set(kinds, emptyList(), kind) }
+        header = ctx.col { put(ctx.vTop("Pesquisar", null, true, ctx.themeButton()), MATCH); put(field, MATCH, 58, l = 18, t = 14, r = 18); put(chips, MATCH) }
+        if (last.isNotEmpty()) field.input.setText(last)
         PLib.changed.observe(viewLifecycleOwner) { if (q.length < 2) draw() }
         viewLifecycleOwner.lifecycleScope.launch { hot = tTry { PApi.trending() }.getOrDefault(emptyList()); if (q.length < 2) draw() }
         draw()
     }
     private fun look(ms: Long) {
-        job?.cancel(); if (q.length < 2) { busy = false; draw(); return }
+        job?.cancel(); if (q.length < 2) { more.clear(); busy = false; draw(); return }
         busy = true; failed = false; draw()
-        job = viewLifecycleOwner.lifecycleScope.launch { delay(ms)
+        job = viewLifecycleOwner.lifecycleScope.launch { delay(ms); more.ask(this, q, pod = false)
             val a = async { tTry { PApi.search(q) } }; val b = async { tTry { PApi.searchEpisodes(q) } }
             val x = a.await(); val y = b.await(); shows = x.getOrDefault(emptyList()); eps = y.getOrDefault(emptyList()); failed = x.isFailure && y.isFailure; busy = false; draw() }
     }
     private fun draw() {
-        val out = mutableListOf<TItem>(TItem.Block(header))
+        val out = mutableListOf<TItem>(TItem.Block(header)); chips.visibility = if (q.length < 2) View.GONE else View.VISIBLE
+        fun to(k: Int): () -> Unit = { kind = k; chips.select(k); draw(); list?.scrollToPosition(0) }
         when {
             q.length < 2 -> {
                 val r = PLib.searches(true)
@@ -108,16 +113,19 @@ class PodSearchFragment : MScreen() {
                 out += head("Categorias"); out += TItem.Block(keep("cats") { TFlow(ctx, 9).apply { padDp(18, 0, 18, 0); PApi.cats.forEach { (n, _) -> addView(ctx.vChip(n, false) { host?.page("cat:$n") }) } } })
                 if (hot.isNotEmpty()) { out += head("Em alta", "Apple Podcasts Brasil"); hot.take(5).forEach { out += TItem.Ep(it, "Em alta") } }
             }
+            kind > 1 -> { out += if (kind == 2) more.musicRows(true, null) else more.videoRows(true, null); if (out.size == 1) out += TItem.Block(if (busy || more.busy) keep("w") { TSkeleton(ctx) } else pad(ctx.vEmpty("search", "Nada com \"$q\"", "Confere se escreveu certo."), 16)) }
             busy -> out += TItem.Block(keep("w") { TSkeleton(ctx) })
-            failed -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
-            shows.isEmpty() && eps.isEmpty() -> out += TItem.Block(pad(ctx.vEmpty("search", "Nada com \"$q\"", "Tenta o nome do programa ou de quem apresenta."), 16))
+            failed && (kind == 1 || more.nothing) -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
+            shows.isEmpty() && eps.isEmpty() && (kind == 1 || more.nothing) -> out += TItem.Block(pad(ctx.vEmpty("search", "Nada com \"$q\"", "Tenta o nome do programa ou de quem apresenta."), 16))
             else -> {
                 val s = shows; if (s.isNotEmpty()) out += shelf("shows", "Podcasts", null, 136, s.size, { VCard(cx) }) { v, i -> v.bind(s[i].title, s[i].author, s[i].art) { PLib.searched(true, q); field.hideKeys(); host?.openShow(s[i]) } }
-                if (eps.isNotEmpty()) { out += head("Episódios"); eps.forEach { out += TItem.Ep(it, "Pesquisar") } }
+                if (eps.isNotEmpty()) { out += head("Episódios"); eps.take(if (kind == 0) 6 else 25).forEach { out += TItem.Ep(it, "Pesquisar") } }
+                if (kind == 0) { out += more.musicRows(false, to(2)); out += more.videoRows(false, to(3)) }
             }
         }
         list?.show(out)
     }
+    private companion object { var last = "" }
 }
 
 // ---------------------------------------------------------------- Podcast: Biblioteca
@@ -191,6 +199,10 @@ class VibePageFragment : MScreen() {
     private var local: List<Song> = emptyList(); private var shows: List<Show> = emptyList(); private var eps: List<Episode> = emptyList(); private var shown = 40; private var failed = false
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { draw() }
     override fun onBack() { host?.pop() }
+    /** coming back from the phone's settings, what changed there shows */
+    private var blocked = false
+    override fun onPause() { blocked = !VNotice.allowed(ctx); super.onPause() }
+    override fun onResume() { super.onResume(); if (kind == "config" && blocked && VNotice.allowed(ctx)) draw() }
     override fun build() {
         if (kind.startsWith("cat:")) { val g = PApi.cats.firstOrNull { it.first == kind.drop(4) }?.second
             job = viewLifecycleOwner.lifecycleScope.launch { val r = tTry { PApi.top(g) }; shows = r.getOrDefault(emptyList()); failed = r.isFailure; draw(); eps = tTry { PApi.trending(g, 6) }.getOrDefault(emptyList()); draw() } }
@@ -215,7 +227,7 @@ class VibePageFragment : MScreen() {
         show(title("Sua conta", "Um login só, o mesmo do modo Vídeo."),
             ctx.col { padDp(18, 14, 18, 0); put(ctx.vRow("person", RED_GRAD, if (on) TubioAccount.name.ifEmpty { if (TDemo.on) "Alexsandro" else "Conta conectada" } else "Entrar com a conta do YouTube", if (on) "Conta, histórico, tempo de tela e sair" else "Com o código, igual na TV") { host?.go(R.id.libraryFragment) }, MATCH)
                 put(ctx.vText("De onde vem cada coisa", "Na Música: Recentes, Playlists e Artistas. No Podcast: os podcasts salvos na conta. Esses trazem o selo \"da sua conta\" e são só leitura — o Vibe não curte, não comenta e não mexe nas suas playlists por você. O resto é montado no app, neste celular."), MATCH, t = 14) },
-            ctx.vSection("Extras"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("widget", BLUE_GRAD, "Widget na tela inicial", "Dar play sem abrir o app") { host?.page("widget") }, MATCH); put(ctx.vRow("car", VIOLET_GRAD, "Android Auto", "Controlar pelo carro") { host?.page("car") }, MATCH, t = 10) },
+            ctx.vSection("Extras"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("car", RED_GRAD, "Modo carro", "Botões bem grandes, sem olhar muito") { host?.car() }, MATCH, b = 10); put(ctx.vRow("widget", BLUE_GRAD, "Widget na tela inicial", "Dar play sem abrir o app") { host?.page("widget") }, MATCH); put(ctx.vRow("car", VIOLET_GRAD, "Android Auto", "Controlar pelo carro") { host?.page("car") }, MATCH, t = 10) },
             ctx.vSection("Configurações"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("gear", RED_GRAD, "Configurações", "Áudio, reprodução, podcast, downloads, avisos e aparência") { host?.page("config") }, MATCH)
                 put(ctx.vRow("sliders", intArrayOf(0xFF64748B.toInt(), 0xFF1E293B.toInt()), "Avançado", "Backup, player de vídeo e o resto") { startActivity(android.content.Intent(ctx, SettingsActivity::class.java)) }, MATCH, t = 10) },
             ctx.vNote("O backup leva quem você segue, suas playlists, curtidas e estas configurações. A senha e o acesso à conta nunca entram."))
@@ -246,10 +258,18 @@ class VibePageFragment : MScreen() {
             vRange("Limite de espaço", "Quando encher, para de baixar e avisa. Nada é apagado sozinho", 1, 16, V.limitGb, { "$it GB" }) { V.limitGb = it }
         },
         group("Avisos") {
+            vSwitch("Vídeo novo", "Avisar quando um canal que você segue postar vídeo", VNotice.video) { VNotice.video = it; if (it) host?.askNotices() }
             vSwitch("Lançamento de música", "Avisar quando um artista que você segue lançar álbum ou single", V.noticeMusic) { V.noticeMusic = it; if (it) host?.askNotices() }
             vSwitch("Episódio novo", "Avisar quando sair episódio novo dos seus podcasts", V.noticePod) { V.noticePod = it; if (it) host?.askNotices() }
         },
         ctx.vNote("O app confere de tempos em tempos em segundo plano, então o aviso pode atrasar um pouco.", false),
+        pad(ctx.vOptCard {
+            val a = requireActivity() as com.github.libretube.ui.base.BaseActivity
+            if (!VNotice.allowed(ctx)) vLink("Os avisos estão bloqueados", "O celular ainda não deixa o Vibe avisar. Toca pra liberar") { VNotice.explain(a) }
+            vLink("Testar aviso", "Manda um aviso agora, pra ver se chega neste celular") { VNotice.test(a) }
+            vLink("Conferir agora", if (VNotice.last == 0L) "Ainda não conferiu nenhuma vez" + VNotice.watching() else "Última conferência " + TFmt.ago(VNotice.last).let { if (it == "agora") "agora há pouco" else it } + VNotice.watching() { VNotice.checkNow(ctx); ctx.tToast("Conferindo. Se tiver novidade, o aviso chega em instantes") }
+            vLink("Conferir com o app fechado", if (VNotice.xiaomi) "Ajustes do Xiaomi que deixam o aviso chegar" else "Bateria e segundo plano") { VNotice.background(a) }
+        }, 10),
         if (MApi.signedIn) group("Conta") { vSwitch("Gravar músicas no histórico da conta", "O que você ouve aqui pode mudar as recomendações do modo Vídeo", MLib.history) { MLib.history = it } } else null,
         group("Aparência") { vChoices("Tema", "AMOLED é o preto puro; Branca é a versão clara", listOf("AMOLED", "Branca"), if (T.light) 1 else 0) { T.choose(requireActivity(), it == 1) } })
 

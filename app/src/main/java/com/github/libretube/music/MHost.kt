@@ -23,8 +23,12 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     private val content = a.findViewById<ViewGroup>(android.R.id.content)
     private val full: MPlayerView = MPlayerView(a) { closed() }
     private val pod: PPlayerView = PPlayerView(a) { closed() }
-    private val back: OnBackPressedCallback = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() { if (!full.back() && !pod.back()) isEnabled = false } }
-    private fun closed() { back.isEnabled = false; mini() }
+    private val drive: VCar = VCar(a) { closed() }
+    private val back: OnBackPressedCallback = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() { if (!drive.back() && !full.back() && !pod.back()) isEnabled = false } }
+    private fun closed() { back.isEnabled = drive.opened || full.opened || pod.opened; mini() }
+    /** Modo carro: over everything, the video stops */
+    fun car() { shut(); a.runOnPlayerFragment { closeForMusic(); true }; back.remove(); a.onBackPressedDispatcher.addCallback(a, back); drive.open(); back.isEnabled = true; mini() }
+    fun link(text: String) { TState.scope.launch { if (!a.isDestroyed) VLink.open(a, this@MHost, text) } }
 
     // mini player: one pill for the last thing that played, music or episode
     private val art = MCover(a, 22f); private val title = a.tText("", 13.5f, 800, lines = 1); private val sub = a.tText("", 11.5f, 600, T.MUT, 1)
@@ -46,12 +50,13 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     init {
         content.addView(mini, FrameLayout.LayoutParams(minOf(a.dp(420), a.resources.displayMetrics.widthPixels - a.dp(24)), WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         content.addView(notice, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        content.addView(full, FrameLayout.LayoutParams(MATCH, MATCH)); content.addView(pod, FrameLayout.LayoutParams(MATCH, MATCH))
+        content.addView(full, FrameLayout.LayoutParams(MATCH, MATCH)); content.addView(pod, FrameLayout.LayoutParams(MATCH, MATCH)); content.addView(drive, FrameLayout.LayoutParams(MATCH, MATCH))
         a.onBackPressedDispatcher.addCallback(a, back)
         Now.changed.observe(a) { mini() }
         Mus.onStart = { if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
         Mus.openEnd = { if (full.opened) full.openQueue(atEnd = true) }
-        nav.addOnDestinationChangedListener { _, _, _ -> content.post { mini() } }
+        nav.addOnDestinationChangedListener { _, d, _ -> agree(d.id); content.post { mini() } }
+        a.findViewById<View>(R.id.fragment).foreground = veil
         a.supportFragmentManager.registerFragmentLifecycleCallbacks(object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
             override fun onFragmentViewCreated(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment, v: View, s: android.os.Bundle?) { mini() }
             override fun onFragmentDestroyed(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment) { content.post { mini() } }
@@ -60,16 +65,42 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         bar.setMode(mode, 0)
         TState.scope.launch { while (!a.isDestroyed) { if (mini.visibility == View.VISIBLE) line.scaleX = Now.fraction.coerceIn(0f, 1f); delay(500) } }
         content.postDelayed({ if (!a.isDestroyed) { MLib.resume(a); hint() } }, 2500)
+        content.postDelayed({ if (!a.isDestroyed && a.hasWindowFocus()) VNotice.opened(a) }, 6000)
     }
 
     /** the screen was built again (theme, language): the place where the user was comes back by itself */
-    fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)) }
+    fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)); started = true; nav.currentDestination?.id?.let { agree(it) } }
+    private var started = false
+    /** the bar always shows the mode of the tab on the screen, whatever way led to it */
+    private fun agree(id: Int) {
+        if (!started) return
+        val m = when (id) { R.id.homeFragment, R.id.subscriptionsFragment, R.id.trendsFragment -> 0; R.id.musicHomeFragment, R.id.musicExploreFragment, R.id.musicSearchFragment, R.id.musicLibraryFragment -> 1
+            R.id.podHomeFragment, R.id.podExploreFragment, R.id.podSearchFragment, R.id.podLibraryFragment -> 2; else -> return }
+        if (m != mode) { mode = m; PreferenceHelper.putInt(MODE, m); bar.setMode(m, 0) }
+        bar.select(id)
+    }
+
+    /** what scrolls disappears before reaching the bar and the mini player, so that nothing is ever read behind them */
+    private val veil = object : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint()
+        override fun draw(cv: android.graphics.Canvas) {
+            if (noBar(nav.currentDestination?.id)) return
+            val h = content.navInset() + a.dp(if (up.value == true) 146 else 78); val f = a.dp(30); val y = bounds.bottom - h
+            p.shader = android.graphics.LinearGradient(0f, (y - f).toFloat(), 0f, y.toFloat(), T.bg(0), T.BG, android.graphics.Shader.TileMode.CLAMP)
+            cv.drawRect(bounds.left.toFloat(), (y - f).toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), p)
+        }
+        override fun setAlpha(x: Int) {}
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
 
     // ---------------- mini ----------------
     private fun mini() {
         val video = a.supportFragmentManager.findFragmentById(R.id.container) != null
-        val on = Now.active && !video && !full.opened && !pod.opened && !a.isInPictureInPictureMode
+        val on = Now.active && !video && !full.opened && !pod.opened && !drive.opened && !a.isInPictureInPictureMode
         mini.visibility = if (on) View.VISIBLE else View.GONE
+        if (up.value != (on || video)) up.value = on || video
+        veil.invalidateSelf()
         if (!on) return
         (mini.layoutParams as FrameLayout.LayoutParams).let { val b = content.navInset() + a.dp(if (noBar(nav.currentDestination?.id)) 104 else 88); if (it.bottomMargin != b) { it.bottomMargin = b; mini.requestLayout() } }
         val u = Now.art; if (art.tag != "$u${Now.title}") { art.tag = "$u${Now.title}"; art.set(u) }
@@ -88,7 +119,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     fun open(c: MCard) { shut(); nav.navigate(R.id.musicPageFragment, MusicPageFragment.args(c)) }
     fun openShow(s: Show) { shut(); nav.navigate(R.id.podShowFragment, PodShowFragment.args(s)) }
     /** Sua conta, Configurações, Equalizador, Retrospectiva… */
-    fun page(kind: String) { shut(); nav.navigate(R.id.vibePageFragment, VibePageFragment.args(kind)) }
+    fun page(kind: String) { shut(); if (nav.currentDestination?.id == R.id.vibePageFragment && nav.currentBackStackEntry?.arguments?.getString("kind") == kind) return; nav.navigate(R.id.vibePageFragment, VibePageFragment.args(kind)) }
     fun all(k: String) { if (k == "top") open(MCard("top", "top", "Top músicas", "As mais tocadas agora no YouTube Music")) else page("all:$k") }
     fun go(id: Int) { shut(); nav.navigate(id) }
     fun pop() { if (!nav.popBackStack()) home() }
@@ -100,8 +131,13 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         if (nav.currentDestination?.id == id) return
         // from a page opened over the tab, going back to it is enough
         if (nav.popBackStack(id, false)) return
-        nav.navigate(id, null, navOptions { popUpTo(R.id.homeFragment) { saveState = true }; launchSingleTop = true; restoreState = true })
+        go(id, null)
     }
+    /**
+     * The tabs always stand right over Início do Vídeo, and no stack is ever saved and given back: the saved one of a mode
+     * used to come back inside another mode, with the bar of one and the screen of the other.
+     */
+    private fun go(id: Int, args: android.os.Bundle?) = if (id == R.id.homeFragment) { if (!nav.popBackStack(id, false)) nav.navigate(id) } else nav.navigate(id, args, navOptions { popUpTo(R.id.homeFragment); launchSingleTop = true })
 
     /** leaving the app during a clip: it goes on in a small window, if the user turned that on */
     fun leaving() {
@@ -111,8 +147,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
     fun pip(on: Boolean) { if (full.opened) { full.pip(on); mini.visibility = View.GONE; if (!on) mini() } }
 
-    fun askNotices() { if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(a, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-        androidx.core.app.ActivityCompat.requestPermissions(a, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 78) }
+    fun askNotices() { if (!VNotice.allowed(a)) VNotice.explain(a) }
 
     /** a notification of something new was touched */
     fun openNews(id: String) { val n = PLib.news.firstOrNull { it.id == id } ?: return; if (n.card != null) { if (mode != 1) toMode(1, 1); open(n.card) } else n.ep?.let { e -> if (mode != 2) toMode(2, 1); openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art)) } }
@@ -131,7 +166,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         bar.setMode(m, dir)
         val id = PreferenceHelper.getInt(LAST + m, homeOf(m)).takeIf { it in kept[m] } ?: homeOf(m)
         // each side goes back to where it was, not to its first screen
-        val ok = runCatching { if (id == R.id.homeFragment) nav.popBackStack(R.id.homeFragment, false, true) else nav.navigate(id, null, navOptions { popUpTo(R.id.homeFragment) { saveState = true }; launchSingleTop = true; restoreState = true }) }.isSuccess
+        val ok = runCatching { go(id, null) }.isSuccess
         if (!ok) runCatching { nav.navigate(homeOf(m)) }
         val host = a.findViewById<View>(R.id.fragment)
         if (!T.reduceMotion(a)) { host.translationX = -dir * a.dp(56).toFloat(); host.alpha = .3f; host.animate().translationX(0f).alpha(1f).setDuration(380).setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start() }
@@ -167,6 +202,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         val names = listOf("Vídeo", "Música", "Podcast")
         var HINT_DEMO = false
         var focusSearch = false
+        /** some mini player is over the bar */
+        val up = androidx.lifecycle.MutableLiveData(false)
         private val kept = listOf(setOf(R.id.homeFragment, R.id.subscriptionsFragment, R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment, R.id.channelFragment, R.id.playlistFragment),
             setOf(R.id.musicHomeFragment, R.id.musicExploreFragment, R.id.musicSearchFragment, R.id.musicLibraryFragment), setOf(R.id.podHomeFragment, R.id.podExploreFragment, R.id.podSearchFragment, R.id.podLibraryFragment))
         /** the channel page has its own two buttons at the bottom */

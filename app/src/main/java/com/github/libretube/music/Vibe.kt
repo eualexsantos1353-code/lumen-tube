@@ -39,6 +39,8 @@ object V {
     var wifiOnly get() = b("wifi_only", true); set(v) = b("wifi_only", v, Unit)
     var dlQuality get() = i("dl_quality", 0); set(v) = set("dl_quality", v)
     var limitGb get() = i("limit_gb", 8); set(v) = set("limit_gb", v)
+    /** the lyrics also in Portuguese */
+    var translate get() = b("translate", false); set(v) = b("translate", v, Unit)
     var noticeMusic get() = b("notice_music", true); set(v) = b("notice_music", v, Unit)
     var noticePod get() = b("notice_pod", true); set(v) = b("notice_pod", v, Unit)
     var preset get() = PreferenceHelper.getString("vibe_eq", "Normal"); set(v) = PreferenceHelper.putString("vibe_eq", v)

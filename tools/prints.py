@@ -359,6 +359,45 @@ def vbranca():
     start("cheio", 8); modo(1); tap("Mudar para o tema branco", wait=7); shot("d1-inicio"); swipe(700); tap("Dilruba Dilnasheen", exact=False, wait=4); shot("d2-player"); sh("input tap 540 2044"); time.sleep(1.5); tap("Mais opções do player", wait=1.5); shot("d2-menu"); back(); back(); time.sleep(1.5)
     tap("Biblioteca", n=-1, wait=2.5); shot("d3-biblioteca"); pill(-320); time.sleep(3); shot("d4-podcast"); pill(-320); time.sleep(3); shot("d5-video"); swipe(900); shot("d5-video-2"); tap("Assistir ", exact=False, wait=3); shot("d6-tela-video"); tap("Assistir", wait=4); shot("d6-tocando"); swipe(700, y=1900); shot("d6-tocando-2"); back(); time.sleep(1.5); shot("d7-mini"); tap("Eu, sua conta", wait=2); shot("d8-eu"); tap("Ajustes", wait=1.5); shot("d8-ajustes"); tap("Avançado", wait=3); shot("d8-avancado"); back(); time.sleep(1); tap("Downloads", n=-1, wait=2.5); shot("d9-downloads"); tap("Início", n=-1, wait=2); tap("Mudar para o tema AMOLED", wait=6); shot("d9-voltou")
 
+def vivo(o):
+    p = sh(f"pidof {PKG}").strip(); f = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1"); say("VIVO", o, "ok" if p and PKG in f else "SAIU " + f)
+@step
+def navega():
+    """the way that froze it: Música, back to Vídeo, Eu, Configurações, voltar, Início"""
+    start("cheio", 8); modo(1); modo(0)
+    tap("Eu, sua conta", wait=2); shot("e1-eu"); tap("Ajustes", wait=1.5); tap("Configurações do Vibe", wait=2); shot("e1-config"); back(); shot("e1-voltou"); vivo("voltou")
+    tap("Início", n=-1, wait=2); shot("e1-inicio"); vivo("inicio video")
+    for m in (1, 2, 0):
+        modo(m)
+        for t in ("Explorar", "Início", "Início", "Biblioteca" if m else "Downloads", "Início", "Pesquisar" if m else "Inscrições", "Início"): tap(t, n=-1, wait=1)
+        vivo(f"modo {m}"); shot(f"e2-inicio-{m}")
+        tap("Eu, sua conta", wait=1.5); tap("Início", n=-1, wait=1.5); shot(f"e2-da-conta-{m}"); vivo(f"conta {m}")
+@step
+def novo():
+    start("cheio", 9); shot("f1-video"); swipe(1100); shot("f1-video-2"); 
+    for i in range(9): swipe(1800, y=1900)
+    shot("f1-video-fim")
+    tap("Explorar", n=-1, wait=3); shot("f2-explorar"); b = find("Vídeo, música ou podcast…")
+    if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1); sh("input text a"); time.sleep(1); sh("input text i"); time.sleep(4); shot("f2-busca"); back(); swipe(1300); shot("f2-busca-2")
+    modo(1); shot("f3-musica"); tap("Pesquisar", n=-1, wait=2); tap("Música, vídeo ou podcast", wait=1); sh("input text ti"); time.sleep(4); back(); swipe(1000); shot("f3-busca")
+    tap("Início", n=-1, wait=2); swipe(500); tap("Dilruba Dilnasheen", exact=False, wait=5); tap("Mais opções do player", wait=1.5); tap("Letra", wait=2); shot("f4-letra"); tap("Traduzir a letra", wait=4); shot("f4-traduzindo"); time.sleep(40); shot("f4-traduzida")
+    back(); back(); time.sleep(1.5); modo(2); shot("f5-podcast")
+    for i in range(3): swipe(500); shot(f"f5-podcast-{i+2}")
+    for i in range(9): swipe(1800, y=1900)
+    shot("f5-fim"); tap("Pesquisar", n=-1, wait=2); shot("f5-pesquisar")
+@step
+def extras():
+    start("cheio", 9); modo(1); tap("Eu, sua conta", wait=2); shot("g1-conta"); tap("Modo carro", wait=2); shot("g2-carro"); tap("Recentes", wait=3); shot("g2-carro-toca")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); sh("cmd window user-rotation lock 1"); time.sleep(3); shot("g2-carro-deitado"); sh("cmd window user-rotation lock 0"); time.sleep(3); tap("Sair do modo carro", wait=2); shot("g2-saiu")
+    tap("Configurações", n=-1, wait=2)
+    for i in range(6):
+        if find("Testar aviso") and find("Conferir com o app fechado"): break
+        swipe(900)
+    shot("g3-avisos"); tap("Testar aviso", wait=2); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("g3-notificacao"); sh("cmd statusbar collapse"); time.sleep(1); tap("Conferir com o app fechado", wait=1.5); shot("g3-segundo-plano"); back()
+    sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS"); time.sleep(2); start("cheio", 8); tap("Notificações", wait=2); shot("g4-pede"); tap("Permitir avisos", wait=2); shot("g4-sistema"); tap("Allow", wait=1); back()
+    lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(5))
+    lk("Olha isso https://music.youtube.com/watch?v=demom000001"); shot("g5-link-musica"); lk("https://youtu.be/demo0000003?si=x"); shot("g5-link-video"); lk("de novo https://music.youtube.com/watch?v=demom000001"); shot("g5-link-repetido"); vivo("links")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

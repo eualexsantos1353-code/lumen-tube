@@ -37,10 +37,19 @@ object TubioStats {
         }
     }
 
-    class Year(val hours: Int, val activeDays: Int, val streak: Int, val bestDay: Int)
+    /** everything played in Vibe on this phone, video + music + podcast: the one number that every screen shows */
+    fun all(): Map<LocalDate, Int> {
+        val m = HashMap(synchronized(this) { HashMap(days()) })
+        com.github.libretube.music.VStats.data.days.forEach { (k, s) -> runCatching { LocalDate.parse(k) }.getOrNull()?.let { m[it] = (m[it] ?: 0) + s } }
+        return m
+    }
+    /** "50 min", "3 h 20 min": never "0 h" when there is something */
+    fun text(sec: Int, short: Boolean = false): String = if (sec < 3600) "${sec / 60} min" else if (short || sec % 3600 < 60) "${sec / 3600} h" else "${sec / 3600} h ${sec % 3600 / 60} min"
+
+    class Year(val seconds: Int, val activeDays: Int, val streak: Int, val bestDay: Int)
 
     fun year(): Year {
-        val map = days()
+        val map = all()
         val today = LocalDate.now()
         val thisYear = map.filterKeys { it.year == today.year }
         var streak = 0
@@ -48,7 +57,7 @@ object TubioStats {
         if ((map[d] ?: 0) == 0) d = d.minusDays(1)
         while ((map[d] ?: 0) > 0) { streak++; d = d.minusDays(1) }
         return Year(
-            hours = thisYear.values.sum() / 3600,
+            seconds = thisYear.values.sum(),
             activeDays = thisYear.count { it.value > 0 },
             streak = streak,
             bestDay = (thisYear.values.maxOrNull() ?: 0) / 60

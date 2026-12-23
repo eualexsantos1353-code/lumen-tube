@@ -1,0 +1,46 @@
+package com.github.libretube.music
+
+import com.google.android.gms.tasks.Task
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.TranslateRemoteModel
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * VIBE: the lyrics in Portuguese, translated by the phone itself (Google's ML Kit): the words are not sent to anybody.
+ * Each language is a package downloaded once; it is an automatic translation and the player says so.
+ */
+object VTrans {
+    private suspend fun <R> Task<R>.get(): R = suspendCancellableCoroutine { k -> addOnSuccessListener { if (k.isActive) k.resume(it) }; addOnFailureListener { if (k.isActive) k.resumeWithException(it) } }
+    private val langs = HashMap<String, String?>(); private val done = HashMap<String, List<String>>()
+    private fun key(l: Lyrics) = l.lines.size.toString() + "/" + l.lines.take(12).joinToString("|") { it.text }.hashCode()
+
+    /** the language of the lyrics when it can be translated; null = Portuguese, unknown or without a package */
+    suspend fun language(l: Lyrics): String? {
+        val k = key(l); if (k in langs) return langs[k]
+        val c = LanguageIdentification.getClient()
+        val t = try { c.identifyLanguage(l.lines.map { it.text }.filter { it.isNotBlank() }.distinct().joinToString("\n").take(3000)).get() } finally { c.close() }
+        // "ja-Latn" and the like are written with our letters: the translator doesn't read them
+        val r = if (t == "und" || t.startsWith("pt") || t.endsWith("-Latn")) null else TranslateLanguage.fromLanguageTag(t)
+        langs[k] = r; return r
+    }
+    fun name(tag: String) = java.util.Locale.forLanguageTag(tag).getDisplayLanguage(java.util.Locale("pt", "BR")).ifEmpty { tag }
+    /** everything needed is already on the phone (English is the bridge between any two languages) */
+    suspend fun has(tag: String): Boolean { val m = RemoteModelManager.getInstance(); return listOf(tag, "pt").filter { it != "en" }.all { m.isModelDownloaded(TranslateRemoteModel.Builder(it).build()).get() } }
+
+    suspend fun lines(l: Lyrics, tag: String): List<String> {
+        val k = key(l); done[k]?.let { return it }
+        val t = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(tag).setTargetLanguage(TranslateLanguage.PORTUGUESE).build())
+        return try {
+            t.downloadModelIfNeeded(DownloadConditions.Builder().build()).get()
+            val once = HashMap<String, String>()
+            l.lines.map { x -> if (x.text.none { it.isLetter() }) "" else once.getOrPut(x.text) { t.translate(x.text).get() } }.also { if (done.size > 30) done.clear(); done[k] = it }
+        } finally { t.close() }
+    }
+}

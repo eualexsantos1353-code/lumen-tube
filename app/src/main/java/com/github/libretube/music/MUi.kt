@@ -23,7 +23,7 @@ const val FROM_ACCOUNT = "da sua conta"
 class MCover(c: Context, radius: Float) : FrameLayout(c) {
     val image = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     init { setBackgroundColor(T.PANEL2); addView(c.tIcon("music", 22f, T.MUT2), LayoutParams(MATCH, MATCH)); addView(image, LayoutParams(MATCH, MATCH)); round(radius) }
-    fun set(url: String?) { image.setImageDrawable(null); if (!url.isNullOrEmpty()) ImageHelper.loadImage(url, image) }
+    fun set(url: String?) = ImageHelper.loadImage(url, image)
 }
 
 /** three red bars that move while the song of the row plays */
@@ -55,14 +55,15 @@ class MTrackRow(c: Context) : LinearLayout(c) {
     private val bars = MBars(c)
     private val dur = c.tText("", 12.5f, 600, T.MUT2, 1)
     private var item: TItem.Track? = null
+    private val dl = VDl(c, size = 19f)
     private fun menu() { item?.let { it.more?.invoke() ?: MSheets.song(context, it.song) } }
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         padDp(8, 7, 0, 7); minimumHeight = dp(64)
         put(rank, 22, r = 10); put(cover, 50, 50, r = 12)
         put(c.col { put(title, MATCH); put(sub, MATCH, t = 2) }, weight = 1f)
-        put(bars, l = 10); put(dur, l = 10)
-        put(c.tIcon("dots", 20f, T.MUT2).apply { contentDescription = "Opções da música"; tap { menu() } }, 44, 48)
+        put(bars, l = 10); put(dur, l = 8); put(dl, 40, 44, l = 1)
+        put(c.tIcon("dots", 20f, T.MUT2).apply { contentDescription = "Opções da música"; tap { menu() } }, 36, 48)
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), 0, dp(6), 0) }
         tap { item?.open?.invoke() }
         holdForMenu { menu() }
@@ -72,7 +73,7 @@ class MTrackRow(c: Context) : LinearLayout(c) {
         val s = i.song
         rank.visibility = if (i.rank > 0) VISIBLE else GONE; rank.text = i.rank.toString()
         cover.set(MLib.cover(s)); title.text = s.title
-        sub.text = (i.sub ?: s.artist) + if (MLib.downloaded(s.id)) " · baixada" else if (MLib.waiting(s.id)) " · na fila pra baixar" else ""
+        sub.text = i.sub ?: s.artist; dl.bind(s)
         dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE
         contentDescription = "Tocar ${s.title} de ${s.artist}"
         mark()
@@ -128,7 +129,7 @@ class MCardView(c: Context, private val wide: Boolean = false, private val round
         isClickable = true; press(); setOnClickListener { open() }
     }
     fun bind(t: String, s: String, art: String?, progress: Float = -1f, act: () -> Unit) {
-        img.setImageDrawable(null); if (!art.isNullOrEmpty()) ImageHelper.loadImage(art, img)
+        ImageHelper.loadImage(art, img)
         title.text = t; sub.text = s; sub.visibility = if (s.isEmpty()) GONE else VISIBLE
         bar.visibility = if (progress >= 0) VISIBLE else GONE; bar.fraction = progress.coerceAtLeast(0f)
         open = act; contentDescription = t

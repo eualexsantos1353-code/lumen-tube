@@ -18,9 +18,7 @@ import com.github.libretube.db.DatabaseHelper
 import com.github.libretube.db.DatabaseHolder
 import com.github.libretube.db.obj.SearchHistoryItem
 import com.github.libretube.extensions.toID
-import com.github.libretube.helpers.IntentHelper
 import com.github.libretube.helpers.LocaleHelper
-import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.helpers.TubioHidden
 import com.github.libretube.ui.activities.MainActivity
@@ -44,8 +42,9 @@ class TrendsFragment : TScreen() {
     private var cats = TData.exploreCats()
     private var cat = "Em alta"
     private var items: List<StreamItem>? = null
-    private var results: List<StreamItem>? = null
-    private var channels: List<View> = emptyList()
+    private lateinit var found: com.github.libretube.music.VFind
+    private val kinds = listOf("Tudo" to "all", "Vídeos" to "clip", "Músicas" to "music", "Podcasts" to "podcasts")
+    private var kind = 0
     private var query = ""
     private var job: Job? = null
     private var suggJob: Job? = null
@@ -54,7 +53,7 @@ class TrendsFragment : TScreen() {
     override fun build() {
         input = EditText(ctx).apply {
             background = null
-            hint = "Pesquisar no Vibe…"
+            hint = "Vídeo, música ou podcast…"
             setHintTextColor(T.MUT2); setTextColor(T.TXT)
             typeface = T.font(ctx, 500); sizePx(15.5f)
             setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT
@@ -68,7 +67,8 @@ class TrendsFragment : TScreen() {
             background = oval(T.VEIL); contentDescription = "Limpar busca"; isVisible = false
             tap { input.setText(""); showKeyboard() }
         }
-        chips = TChips(ctx) { i -> pick(cats[i].label) }
+        found = com.github.libretube.music.VFind(ctx) { refresh?.isRefreshing = false; draw() }
+        chips = TChips(ctx) { i -> if (query.isNotEmpty()) { kind = i; hideKeyboard(); draw() } else pick(cats[i].label) }
         sugg = ctx.col { visibility = View.GONE }
         header = ctx.col {
             put(ctx.screenHeader("Explorar", 24, 4, tvButton()), MATCH)
@@ -85,12 +85,13 @@ class TrendsFragment : TScreen() {
         drawChips()
         TubioHidden.changed.observe(viewLifecycleOwner) { draw() }
         load(false)
+        if (last.isNotEmpty() && !focusSearch) { input.setText(last); input.setSelection(last.length) }
         if (focusSearch) { focusSearch = false; input.postDelayed({ if (list != null) showKeyboard() }, 350) }
     }
 
     override fun onRefresh() { if (query.isNotBlank()) search(query, 0) else load(true) }
 
-    private fun drawChips() = chips.set(cats.map { it.label }, cats.map { it.icon }, cats.indexOfFirst { it.label == cat }.coerceAtLeast(0))
+    private fun drawChips() = if (query.isNotEmpty()) chips.set(kinds.map { it.first }, kinds.map { it.second }, kind) else chips.set(cats.map { it.label }, cats.map { it.icon }, cats.indexOfFirst { it.label == cat }.coerceAtLeast(0))
 
     private fun showKeyboard() {
         input.requestFocus()
@@ -104,12 +105,12 @@ class TrendsFragment : TScreen() {
     }
 
     private fun pick(label: String) {
-        if (cat == label) { if (query.isNotBlank()) search(query, 0) else draw(); return }
+        if (cat == label) { draw(); return }
         cat = label
         hideKeyboard()
         // four shimmering blocks for a moment, as in the prototype
         loadingUntil = System.currentTimeMillis() + 420
-        if (query.isNotBlank()) search(query, 0) else load(false)
+        load(false)
     }
 
     private fun load(force: Boolean) {
@@ -121,6 +122,7 @@ class TrendsFragment : TScreen() {
             items = l
             refresh?.isRefreshing = false
             draw()
+            if (TData.exploreCats().size != cats.size) { cats = TData.exploreCats(); drawChips() }
             if (TData.cached("Notícias").isEmpty()) tTry { TData.category("Notícias") }
             if (list != null && TData.exploreCats().size != cats.size) { cats = TData.exploreCats(); drawChips() }
         }
@@ -130,9 +132,10 @@ class TrendsFragment : TScreen() {
     private fun onTyping(t: String) {
         clear.isVisible = t.isNotEmpty()
         if (t.trim() == query) return
-        query = t.trim()
+        val was = query.isNotEmpty(); query = t.trim(); last = query
+        if (was != query.isNotEmpty()) { kind = 0; drawChips() }
         suggest()
-        if (query.isEmpty()) { results = null; channels = emptyList(); if (items == null) load(false) else draw(); return }
+        if (query.isEmpty()) { job?.cancel(); found.clear(); if (items == null) load(false) else draw(); return }
         search(query, 450)
     }
 
@@ -142,8 +145,7 @@ class TrendsFragment : TScreen() {
         hideKeyboard()
         // a pasted YouTube link opens what it points to
         if (t.startsWith("http")) {
-            val a = activity as? MainActivity
-            if (a != null && a.navigateToMediaByIntent(IntentHelper.resolveType(android.net.Uri.parse(t)))) return
+            (activity as? MainActivity)?.music?.let { input.setText(""); it.link(t); return }
         }
         if (PreferenceHelper.getBoolean(PreferenceKeys.SEARCH_HISTORY_TOGGLE, true)) {
             TState.scope.launch(Dispatchers.IO) { runCatching { DatabaseHelper.addToSearchHistory(SearchHistoryItem(t)) } }
@@ -156,29 +158,7 @@ class TrendsFragment : TScreen() {
         job?.cancel()
         job = viewLifecycleOwner.lifecycleScope.launch {
             if (wait > 0) delay(wait)
-            results = null; draw()
-            // inside a category the word goes along, so that YouTube itself narrows it down
-            val term = if (cat == "Em alta" || cat == "Ao vivo") q else "$q ${cat.lowercase()}"
-            val r = withContext(Dispatchers.IO) {
-                runCatching { if (TDemo.on) TDemo.search(q) else MediaServiceRepository.instance.getSearchResults(term, "all").items }
-            }
-            val all = r.getOrDefault(emptyList())
-            channels = all.filter { it.type == StreamItem.TYPE_CHANNEL }.take(2).map { c ->
-                ctx.row {
-                    padDp(20, 12, 20, 12)
-                    put(TAvatar(ctx, 20f).apply { set(c.thumbnail, c.name) }, 52, 52, r = 14)
-                    put(ctx.col {
-                        put(ctx.tText(c.name.orEmpty(), 16f, 800, lines = 1), MATCH)
-                        if (c.subscribers > 0) put(ctx.tText(TFmt.count(c.subscribers) + " inscritos", 13f, 500, T.MUT), MATCH, t = 2)
-                    }, weight = 1f)
-                    put(ctx.tIcon("chev", 20f, T.MUT2), 20, 20)
-                    tap { NavigationHelper.navigateChannel(requireContext(), c.url) }
-                }
-            }
-            results = TubioHidden.filter(all.filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() })
-                .filter { cat != "Ao vivo" || it.isLive }
-            refresh?.isRefreshing = false
-            draw()
+            found.ask(this, q); draw()
         }
     }
 
@@ -217,19 +197,16 @@ class TrendsFragment : TScreen() {
         val l = list ?: return
         val out = mutableListOf<TItem>(TItem.Block(header))
         val searching = query.isNotEmpty()
-        val data = if (searching) results else items?.let { TubioHidden.filter(it) }
+        if (searching) { drawFound(out); l.show(out); return }
+        val data = items?.let { TubioHidden.filter(it) }
         when {
             data == null -> out += TItem.Block(skeleton)
-            data.isEmpty() && channels.isEmpty() -> out += TItem.Block(ctx.emptyBlock("Nada encontrado",
-                if (searching) "Nada pra \"$query\" em $cat." else "Nenhum vídeo em $cat por enquanto.", "Limpar e ver em alta") {
+            data.isEmpty() -> out += TItem.Block(ctx.emptyBlock("Nada encontrado",
+                "Nenhum vídeo em $cat por enquanto.", "Limpar e ver em alta") {
                 cat = "Em alta"; drawChips()
                 if (input.text.isNotEmpty()) input.setText("")
                 load(true)
             })
-            searching -> {
-                channels.mapTo(out) { TItem.Block(it) }
-                data.mapTo(out) { TItem.Next(it, TFmt.line(it)) }
-            }
             cat == "Em alta" -> {
                 out += TItem.Block(sec("Em alta no Brasil", 24))
                 data.take(3).mapTo(out) { TItem.Big(it) }
@@ -240,6 +217,18 @@ class TrendsFragment : TScreen() {
         }
         l.show(out)
     }
+
+    /** everything the word brought, by kind; the videos come first here */
+    private fun drawFound(out: MutableList<TItem>) {
+        fun more(k: Int): () -> Unit = { kind = k; drawChips(); draw(); list?.scrollToPosition(0) }
+        val f = found; val whole = kind == 0
+        if (whole || kind == 1) out += f.videoRows(!whole, more(1))
+        if (whole || kind == 2) out += f.musicRows(!whole, more(2))
+        if (whole || kind == 3) out += f.podRows(!whole, more(3))
+        if (out.size > 1) { if (f.busy) out += TItem.Block(waiting); return }
+        out += TItem.Block(if (f.busy) skeleton else ctx.emptyBlock(if (f.failed == 3) "Não carregou agora" else "Nada encontrado", if (f.failed == 3) "Confere a internet e tenta de novo." else "Nada pra \"$query\"${if (whole) "" else " em " + kinds[kind].first}.", if (f.failed == 3) "Tentar de novo" else null) { search(query, 0) })
+    }
+    private val waiting by lazy { ctx.tText("Buscando o resto…", 13f, 600, T.MUT2).apply { padDp(20, 18, 20, 18) } }
 
     private val gap by lazy { View(ctx).apply { minimumHeight = dp(6) } }
     private fun posters(l: List<StreamItem>, out: MutableList<TItem>) {
@@ -254,6 +243,8 @@ class TrendsFragment : TScreen() {
     companion object {
         /** the magnifier in Inscrições opens this screen already typing */
         var focusSearch = false
+        /** the search stays while the app is open: opening a result and coming back doesn't lose it */
+        private var last = ""
 
         fun showChangeRegionDialog(context: Context, onPositiveButtonClick: () -> Unit) {
             val currentRegionPref = PreferenceHelper.getTrendingRegion(context)

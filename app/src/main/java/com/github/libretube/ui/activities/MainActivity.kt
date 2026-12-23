@@ -30,7 +30,6 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.onNavDestinationSelected
 import androidx.navigation.ui.setupWithNavController
 import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.BuildConfig
@@ -216,7 +215,7 @@ class MainActivity : AbstractPlayerHostActivity() {
             ) {
                 v.post {
                     val room = binding.bottomNav.height.takeIf { it > 0 } ?: (96 * resources.displayMetrics.density).toInt()
-                    v.applyTubioBottomRoom(room)
+                    v.applyTubioBottomRoom(room + (70 * resources.displayMetrics.density).toInt()) // bar + mini player
                 }
             }
         }, true)
@@ -229,8 +228,7 @@ class MainActivity : AbstractPlayerHostActivity() {
             else if (navController.currentDestination?.id == id) {
                 (navHostFragment.childFragmentManager.fragments.firstOrNull() as? com.github.libretube.ui.tubio.TScreen)?.scrollToTop()
             } else if (id == 0) music?.page("account")
-            else if (music?.music == true) music?.tab(id)
-            else binding.bottomNav.selectedItemId = id
+            else music?.tab(id)
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             binding.tubioBar.select(dest.id)
@@ -521,7 +519,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 // Handover back press to `BackPressedDispatcher` if not on a root destination
-                if (navController.previousBackStackEntry != null) {
+                if (!changingTab && navController.previousBackStackEntry != null) {
                     this@MainActivity.onBackPressedDispatcher.onBackPressed()
                 }
 
@@ -563,6 +561,9 @@ class MainActivity : AbstractPlayerHostActivity() {
         intent?.getStringExtra(com.github.libretube.music.VNews.NEWS)?.let { n -> intent?.removeExtra(com.github.libretube.music.VNews.NEWS); binding.root.post { music?.openNews(n) }; return }
         // the notification of the music opens its player
         if (intent?.getBooleanExtra(com.github.libretube.music.MusicService.OPEN, false) == true) { intent?.removeExtra(com.github.libretube.music.MusicService.OPEN); binding.root.post { music?.openPlayer() }; return }
+        // a link shared from another app; a screen rebuilt later doesn't open it again
+        intent?.getStringExtra(com.github.libretube.music.VLink.EXTRA)?.let { l -> intent?.removeExtra(com.github.libretube.music.VLink.EXTRA)
+            if ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) binding.root.post { music?.link(l) }; return }
         // If activity is running in PiP mode, then start it in front.
         if (PictureInPictureCompat.isInPictureInPictureMode(this)) {
             val nIntent = Intent(this, MainActivity::class.java)
@@ -682,15 +683,16 @@ class MainActivity : AbstractPlayerHostActivity() {
         )
     }
 
+    private var changingTab = false
     private fun navigateToBottomSelectedItem(item: MenuItem): Boolean {
         if (item.itemId == R.id.subscriptionsFragment) {
             binding.bottomNav.removeBadge(R.id.subscriptionsFragment)
         }
 
-        // Remove focus from search view when navigating to bottom view.
-        searchItem.collapseActionView()
-
-        return item.onNavDestinationSelected(navController)
+        // the search of the top bar closes, without counting as "voltar"
+        if (this::searchItem.isInitialized && searchItem.isActionViewExpanded) { changingTab = true; searchItem.collapseActionView(); changingTab = false }
+        music?.tab(item.itemId)
+        return true
     }
 
     override fun onDestroy() {

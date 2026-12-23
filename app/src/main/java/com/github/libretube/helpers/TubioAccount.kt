@@ -374,7 +374,7 @@ object TubioAccount {
             out.putAll(first.items)
             var next = first.more
             var pages = 0
-            while (next != null && out.size < 30 && pages < 3) {
+            while (next != null && out.size < 60 && pages < 5) {
                 val res = runCatching { browse("continuation", next!!) }.getOrNull() ?: break
                 val before = out.size
                 collectVideos(res, out)
@@ -755,6 +755,8 @@ object TubioAccount {
         return res
     }
 
+    /** the last list read was longer than what is asked for */
+    @Volatile var cut = false; private set
     private suspend fun browseVideos(browseId: String, token: String, maxPages: Int = 6): List<com.github.libretube.api.obj.StreamItem> {
         val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
         var res = browseOrThrow(JSONObject().put("browseId", browseId), token)
@@ -768,6 +770,7 @@ object TubioAccount {
             if (out.size == before) break
             pages++
         }
+        cut = maxPages > 6 && pages >= maxPages && findContinuation(res) != null
         return out.values.toList()
     }
 

@@ -104,6 +104,7 @@ object PApi {
         if (l.isEmpty()) error("sem parada")
         l
     }
+    suspend fun show(id: String): Show? = byIds(listOf(id)).firstOrNull()
     private suspend fun byIds(ids: List<String>): List<Show> {
         if (ids.isEmpty()) return emptyList()
         val by = list(JSONObject(get("https://itunes.apple.com/lookup?country=BR&id=${ids.joinToString(",")}")).optJSONArray("results")).mapNotNull { show(it) }.associateBy { it.id }
@@ -218,7 +219,7 @@ object PLib {
         val on = follow(s.id) == null
         save(if (on) listOf(s.copy(notify = true, auto = false)) + follows else follows.filter { it.id != s.id })
         c.tToast(if (on) "Seguindo ${s.title} neste celular" else "Você deixou de seguir ${s.title}")
-        if (on) VNews.schedule(c)
+        if (on) VNews.schedule(c, first = "p" + s.id)
     }
     fun update(s: Show) = save(follows.map { if (it.id == s.id) s else it })
 

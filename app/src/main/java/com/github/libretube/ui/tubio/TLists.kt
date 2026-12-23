@@ -58,6 +58,27 @@ object TLists {
 
     private var accountLists: List<TubioAccount.AccountPlaylist> = emptyList()
 
+    /** the numbers of "Eu": the same lists the screens open, whole. null = not known, and then no number is written */
+    var countLists: Int? = null; private set
+    var countLiked: String? = null; private set
+    private var countedAt = 0L
+    suspend fun count(a: Activity) {
+        val now = System.currentTimeMillis(); val online = TubioAccount.isLoggedIn || TDemo.on
+        val later = a.getString(com.github.libretube.R.string.tubio_watch_later)
+        val local = withContext(Dispatchers.IO) { runCatching { PlaylistsHelper.getPlaylists() }.getOrNull() }?.filter { it.name != later && it.name != "Vídeos curtidos" }
+        val mine = tTry { TState.likedVideos() }.getOrNull()
+        if (online && now - countedAt > 5 * 60_000L) {
+            tTry { if (TDemo.on) TDemo.playlists() else TubioAccount.accountPlaylists() }.onSuccess { accountLists = it; listsRead = true }
+            tTry { if (TDemo.on) TDemo.recs().drop(3).take(3) else TubioAccount.likedVideos() }.onSuccess { l -> accountLiked = l.mapNotNull { it.url?.toID() }.toSet().takeIf { it.isNotEmpty() }; likedCut = TubioAccount.cut }
+            if (listsRead && accountLiked != null) countedAt = now
+        }
+        // "Assistir depois" is one of the lines of that screen
+        countLists = if (local == null || online && !listsRead) null else 1 + accountLists.size + local.count { l -> accountLists.none { it.title == l.name } }
+        val ids = mine?.mapNotNull { it.url?.toID() }?.toSet()
+        countLiked = if (ids == null || online && accountLiked == null) null else (ids + accountLiked.orEmpty()).size.let { n -> if (n == 0) null else (if (likedCut) "mais de " else "") + if (n == 1) "1 vídeo" else "$n vídeos" }
+    }
+    private var listsRead = false; private var accountLiked: Set<String>? = null; private var likedCut = false
+
     /** the list of playlists: "Assistir depois" is the first line, then the ones of the account (read now) and of this phone */
     fun playlists(a: Activity) {
         TState.scope.launch {
@@ -84,7 +105,7 @@ object TLists {
             sheet.show()
             if (!online) return@launch
             val got = runCatching { if (TDemo.on) TDemo.playlists() else TubioAccount.accountPlaylists() }
-            got.getOrNull()?.let { accountLists = it }
+            got.getOrNull()?.let { accountLists = it; listsRead = true }
             if (!sheet.isShowing) return@launch
             draw(accountLists, when {
                 got.isFailure -> "Não deu pra ler as playlists da conta agora (" + (got.exceptionOrNull()?.message ?: "sem resposta").take(80) + ")"
@@ -143,10 +164,10 @@ object TLists {
         TSheet(a).apply {
             title("Seu tempo de tela")
             body.put(a.tText("Hoje: " + today(), 19f, 800), l = 22, t = 4)
-            body.put(a.tText("Tempo assistido neste celular", 13.5f, 500, T.MUT), l = 22, t = 6)
+            body.put(a.tText("Vídeo, música e podcast no Vibe, neste celular", 13.5f, 500, T.MUT), l = 22, t = 6)
             body.put(a.row {
                 background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(6, 20, 6, 20)
-                listOf("${y.hours} h" to "no ano", y.activeDays.toString() to "dias ativos", y.streak.toString() to "dias seguidos").forEachIndexed { i, (n, l) ->
+                listOf(TubioStats.text(y.seconds, true) to "no ano", y.activeDays.toString() to "dias ativos", y.streak.toString() to "dias seguidos").forEachIndexed { i, (n, l) ->
                     if (i > 0) put(android.view.View(a).apply { setBackgroundColor(T.LINE) }, 1, 44)
                     put(statCell(a, n, l), weight = 1f)
                 }
@@ -163,7 +184,6 @@ object TLists {
     }
 
     fun today(): String {
-        val s = TubioStats.days()[java.time.LocalDate.now()] ?: 0
-        return if (s >= 3600) "${s / 3600}h ${s % 3600 / 60}min" else "${s / 60}min"
+        return TubioStats.text(TubioStats.all()[java.time.LocalDate.now()] ?: 0)
     }
 }

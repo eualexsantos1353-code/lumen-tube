@@ -78,27 +78,27 @@ private fun veil(r: Float) = GradientDrawable(GradientDrawable.Orientation.BOTTO
 class VBig(c: Context) : FrameLayout(c) {
     private val img = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val k = c.dText("", 11f, 800, c(0xFFFFD9D4), 1, tracking = .5f); private val t = c.dText("", 17f, 800, lines = 2, lineHeight = 1.25f); private val a = c.dText("", 12.5f, 600, c(0xFFFFE9E5), 1)
-    private var open: () -> Unit = {}
+    private var open: () -> Unit = {}; val dl = VDl(c, over = true, size = 18f).apply { visibility = GONE }
     init {
-        setBackgroundColor(T.THUMB); round(24f); put(img, MATCH, MATCH); minimumHeight = dp(232)
+        setBackgroundColor(T.THUMB); round(24f); put(img, MATCH, MATCH); minimumHeight = dp(232); put(dl, 40, 40, Gravity.TOP or Gravity.END, t = 11, r = 11)
         put(c.col { background = veil(0f); padDp(15, 40, 15, 14); put(k, MATCH); put(t, MATCH, t = 3); put(a, MATCH, t = 2) }, MATCH, WRAP, Gravity.BOTTOM)
         tap { open() }
     }
     override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY))
-    fun bind(kick: String, title: String, sub: String, art: String?, act: () -> Unit) { img.setImageDrawable(null); if (!art.isNullOrEmpty()) ImageHelper.loadImage(art, img); k.text = kick.uppercase(); t.text = title; a.text = sub; open = act; contentDescription = "Tocar $title" }
+    fun bind(kick: String, title: String, sub: String, art: String?, act: () -> Unit) { ImageHelper.loadImage(art, img); k.text = kick.uppercase(); t.text = title; a.text = sub; open = act; contentDescription = "Tocar $title" }
 }
 
 /** 16:9 clip with the round play */
 @SuppressLint("ViewConstructor")
 class VClipCard(c: Context) : LinearLayout(c) {
     private val th = TThumb(c, 9f / 16f, 18f); private val dur = c.dText("", 11f, 700, lines = 1).apply { background = shape(c(0xB80A1928), dp(6).toFloat()); padDp(6, 2, 6, 2) }
-    private val t = c.tText("", 13.5f, 700, lines = 1); private val a = c.tText("", 12f, 500, T.MUT, 1); private var open: () -> Unit = {}
+    private val t = c.tText("", 13.5f, 700, lines = 1); private val a = c.tText("", 12f, 500, T.MUT, 1); private var open: () -> Unit = {}; private val dl = VDl(c, over = true, size = 18f)
     init {
         orientation = VERTICAL; put(th, MATCH)
         th.put(c.tIcon("play", 20f, c(0xFFB30F08)).apply { background = oval(T.W) }, 44, 44, Gravity.CENTER); th.put(dur, g = Gravity.BOTTOM or Gravity.END, r = 8, b = 8)
-        put(t, MATCH, t = 9); put(a, MATCH, t = 2); tap { open() }
+        th.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 8, r = 8); put(t, MATCH, t = 9); put(a, MATCH, t = 2); tap { open() }
     }
-    fun bind(s: Song, act: () -> Unit) { th.image.setImageDrawable(null); ImageHelper.loadImage(s.art, th.image); t.text = s.title; a.text = s.artist; dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE; open = act; contentDescription = "Tocar o clipe ${s.title}" }
+    fun bind(s: Song, act: () -> Unit) { dl.bind(s); th.image.setImageDrawable(null); ImageHelper.loadImage(s.art, th.image); t.text = s.title; a.text = s.artist; dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE; open = act; contentDescription = "Tocar o clipe ${s.title}" }
 }
 
 /** colored tile of Explorar */
@@ -194,7 +194,7 @@ class VEpRow(c: Context) : LinearLayout(c) {
     private val rank = c.tText("", 15f, 800, T.MUT2, 1).apply { gravity = Gravity.CENTER }
     private val cover = MCover(c, 14f); private val title = c.tText("", 14.5f, 700, lines = 2, lineHeight = 1.3f); private val sub = c.tText("", 12.5f, 600, T.MUT, 1)
     private val bar = TMiniProgress(c); private val rest = c.tText("", 11.5f, 800, T.ACC, 1)
-    private val play = c.tIcon("play", 18f, T.ACC); private val dl = c.tIcon("dlSimple", 20f, T.SOFT); private val q = c.tIcon("list", 20f, T.SOFT)
+    private val play = c.tIcon("play", 18f, T.ACC); private val dl = VDl(c); private val q = c.tIcon("list", 20f, T.SOFT)
     private var ep: Episode? = null; private var from = ""
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; padDp(8, 10, 6, 10)
@@ -204,11 +204,11 @@ class VEpRow(c: Context) : LinearLayout(c) {
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), dp(1), dp(10), dp(1)) }
         tap { ep?.let { e -> VSheets.episode(c, e, from) } }
         play.tap { ep?.let { e -> if (Pod.ep?.id == e.id) Pod.toggle() else { Pod.play(e, from) } } }
-        dl.tap { ep?.let { PLib.toggleDownload(c, it); mark() } }; q.tap { ep?.let { PLib.toggleQueue(c, it); mark() } }
+        q.tap { ep?.let { PLib.toggleQueue(c, it); mark() } }
     }
     fun bind(e: Episode, from: String, rank: Int = 0) {
         ep = e; this.from = from; this.rank.visibility = if (rank > 0) VISIBLE else GONE; this.rank.text = "$rank"
-        cover.set(e.art ?: e.showArt); title.text = e.title; sub.text = listOf(e.showTitle, e.date.vAgo(), if (e.sec > 0) MApi.long(e.sec) else "").filter { it.isNotEmpty() }.joinToString(" • "); contentDescription = "Episódio ${e.title}"; mark()
+        dl.bind(e); cover.set(e.art ?: e.showArt); title.text = e.title; sub.text = listOf(e.showTitle, e.date.vAgo(), if (e.sec > 0) MApi.long(e.sec) else "").filter { it.isNotEmpty() }.joinToString(" • "); contentDescription = "Episódio ${e.title}"; mark()
     }
     fun mark() {
         val e = ep ?: return; val on = Pod.ep?.id == e.id && Now.pod
@@ -217,7 +217,6 @@ class VEpRow(c: Context) : LinearLayout(c) {
         if (h != null && sec > 0) { bar.fraction = h.ms / (sec * 1000f); rest.text = "Faltam " + MApi.long((sec - (h.ms / 1000).toInt()).coerceAtLeast(60)) }
         title.setTextColor(if (on) T.RED else T.TXT); background = if (on) shape(T.PANEL, dp(18).toFloat(), dp(1), T.LINE) else null
         play.setTIcon(if (on && Pod.wanted) "pause" else "play", 18f, T.ACC); play.background = oval(T.red(0x29), dp(1.5f), T.red(0x73)); play.contentDescription = if (on && Pod.wanted) "Pausar" else "Ouvir ${e.title}"
-        val d = e.id in PLib.downloads; dl.setTIcon(if (d) "check" else "dlSimple", 20f, if (d) T.RED else T.SOFT); dl.background = if (d) oval(T.red(0x29)) else null; dl.contentDescription = if (d) "Apagar o download" else "Baixar"
         val k = PLib.inQueue(e.id); q.setTIcon("list", 20f, if (k) T.RED else T.SOFT); q.background = if (k) oval(T.red(0x29)) else null; q.contentDescription = if (k) "Tirar da fila" else "Adicionar à fila"
     }
 }

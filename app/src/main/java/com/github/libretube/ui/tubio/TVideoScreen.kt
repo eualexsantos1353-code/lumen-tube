@@ -272,7 +272,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             thumbnail = before?.takeIf { it.url?.toID() == videoId }?.thumbnail ?: fresh.thumbnail,
             uploaderName = fresh.uploaderName?.ifEmpty { null } ?: before?.uploaderName
         ))
-        TAvatars.learn(s.uploaderUrl, s.uploaderAvatar)
+        TAvatars.learn(s.uploaderUrl, s.uploaderAvatar, s.uploader)
         TSubs.learn(s.uploaderUrl?.toID(), s.uploaderSubscriberCount)
         likePill.visibility = if (s.likes > 0) View.VISIBLE else View.GONE
         likeCount.text = TFmt.count(s.likes)

@@ -12,6 +12,7 @@ import com.github.libretube.extensions.TAG
 import com.github.libretube.helpers.TubioAccount
 import com.github.libretube.helpers.TubioStats
 import com.github.libretube.ui.models.SubscriptionsViewModel
+import com.github.libretube.music.vBadge
 import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,7 +27,8 @@ class LibraryFragment : TScreen() {
     private var avatar: TAvatar? = null
     private var stats: LinearLayout? = null
     private var menu: LinearLayout? = null
-    private var watched = 0
+    private var watched: Int? = null
+    private var downs: List<String>? = null
 
     override fun build() {
         page = ctx.col {
@@ -48,6 +50,7 @@ class LibraryFragment : TScreen() {
             stats = put(ctx.row {
                 background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(6, 20, 6, 20)
             }, MATCH, l = 20, t = 24, r = 20)
+            put(ctx.row { gravity = android.view.Gravity.CENTER; put(ctx.vBadge(com.github.libretube.music.FROM_PHONE)); put(ctx.tText("vídeos vistos e tempo de vídeo, música e podcast", 12f, 600, T.MUT2, 2), l = 8) }, MATCH, l = 24, t = 10, r = 24)
             menu = put(card(), MATCH, l = 20, t = 18, r = 20)
             put(card().apply { item(this, "sliders", "Ajustes") { TSettingsSheet(requireActivity()).show() } }, MATCH, l = 20, t = 18, r = 20)
         }
@@ -57,7 +60,10 @@ class LibraryFragment : TScreen() {
         TState.changed.observe(viewLifecycleOwner) { draw() }
         TState.refresh()
         viewLifecycleOwner.lifecycleScope.launch {
-            watched = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.watchHistoryDao().getSize() }.getOrDefault(0) }
+            watched = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.watchHistoryDao().getSize() }.getOrNull() }
+            downs = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.downloadDao().getAll().map { it.download.videoId } }.getOrNull() }
+            draw()
+            tTry { TLists.count(requireActivity()) }
             draw()
         }
     }
@@ -81,17 +87,19 @@ class LibraryFragment : TScreen() {
         val s = stats ?: return
         val m = menu ?: return
         s.removeAllViews()
-        val hours = TubioStats.days().values.sum() / 3600
-        listOf(watched.toString() to "Vídeos", TState.subscribed.size.toString() to "Inscrições", "$hours h" to "Assistido").forEachIndexed { i, (n, l) ->
+        // a number is either true or not there
+        listOfNotNull(watched?.let { it.toString() to if (it == 1) "Vídeo" else "Vídeos" }, TState.subscribed.size.takeIf { it > 0 }?.let { it.toString() to "Inscrições" },
+            TubioStats.text(TubioStats.all().values.sum(), true) to "Assistido").forEachIndexed { i, (n, l) ->
             if (i > 0) s.put(View(ctx).apply { setBackgroundColor(T.LINE) }, 1, 46)
             s.put(TLists.statCell(ctx, n, l), weight = 1f)
         }
         m.removeAllViews()
         fun n(k: Int, what: String) = if (k > 0) "$k $what" else ""
         item(m, "history", "Histórico") { TLists.history(requireActivity()) }
-        item(m, "download", "Downloads", n(TState.downloaded.size, if (TState.downloaded.size == 1) "item" else "itens")) { DownloadsFragment.filter = "Tudo"; goTab(R.id.downloadsFragment) }
-        item(m, "playlists", "Suas playlists", n(TState.saved.size, "salvo(s)")) { TLists.playlists(requireActivity()) }
-        item(m, "like", "Vídeos curtidos", n(TState.liked.size, "vídeo(s)")) { TLists.liked(requireActivity()) }
+        item(m, "download", "Downloads", downs?.let { d -> (d + com.github.libretube.music.MLib.downloads.keys + com.github.libretube.music.PLib.downloads.keys).distinct().size }.let { n(it ?: 0, if (it == 1) "item" else "itens") }) { DownloadsFragment.filter = "Tudo"; goTab(R.id.downloadsFragment) }
+        item(m, "playlists", "Suas playlists", n(TLists.countLists ?: 0, if (TLists.countLists == 1) "lista" else "listas")) { TLists.playlists(requireActivity()) }
+        item(m, "like", "Vídeos curtidos", TLists.countLiked.orEmpty()) { TLists.liked(requireActivity()) }
+        item(m, "car", "Modo carro") { (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.car() }
         item(m, "clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(requireActivity()) }
     }
 

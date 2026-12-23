@@ -2,7 +2,6 @@ package com.github.libretube.ui.activities
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import com.github.libretube.constants.IntentData
 import com.github.libretube.enums.PlaylistType
@@ -17,8 +16,8 @@ class DownloadActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val intentData = intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
-            IntentHelper.resolveType(it.toUri())
+        val intentData = com.github.libretube.music.VLink.find(intent.getStringExtra(Intent.EXTRA_TEXT))?.let {
+            IntentHelper.resolveType(it)
         }
 
         val videoId = intentData?.getStringExtra(IntentData.videoId)

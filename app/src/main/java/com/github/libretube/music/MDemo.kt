@@ -25,7 +25,7 @@ object MDemo {
             listOf("Álbuns" to albums, "Os fãs também podem gostar de…" to artists.filter { it.title != f.artist })) }
     fun radio(s: Song) = listOf(s) + all.filter { it.id != s.id }
     fun clip(s: Song) = if (s.id == all[4].id) null else Clip(s.id, s.sec)
-    fun lyrics(s: Song, sec: Int) = if (s.id == all[5].id) null else listOf("(letra de exemplo)", "A noite cai devagar na cidade", "E o som atravessa a janela", "Cada nota conta uma saudade", "Que a gente guarda e revela", "Se o refrão voltar de novo", "Canta junto, sem pressa")
+    fun lyrics(s: Song, sec: Int) = if (s.id == all[5].id) null else (if (s.id == all[1].id) listOf("(example lyrics)", "The night is falling over the city", "And the music comes through the window", "Every note is a little memory", "That we keep and never throw away", "If the chorus comes back again", "Sing with me, there is no hurry") else listOf("(letra de exemplo)", "A noite cai devagar na cidade", "E o som atravessa a janela", "Cada nota conta uma saudade", "Que a gente guarda e revela", "Se o refrão voltar de novo", "Canta junto, sem pressa"))
         .let { l -> Lyrics(l.mapIndexed { i, t -> LyricLine(i * 4000L, t) }, "Fonte: exemplo") }
     fun explore() = MApi.Explore(albums, all.drop(2), all.take(5).map { it.copy(video = true) })
     val recent get() = listOf(0, 1, 3, 7, 2).map { all[it] }

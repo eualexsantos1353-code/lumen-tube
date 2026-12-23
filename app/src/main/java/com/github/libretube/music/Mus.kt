@@ -408,7 +408,7 @@ object Mus {
         }
     }
 
-    private fun save() { if (song != null && !TDemo.on) MLib.place = MPlace(queue.drop((index - 20).coerceAtLeast(0)).take(220), index.coerceAtMost(20), position, origin, inOrder) }
+    private fun save() { if (song != null && !TDemo.on) MLib.place = MPlace(queue.drop((index - 20).coerceAtLeast(0)).take(220), index.coerceAtMost(20), position, origin, inOrder, System.currentTimeMillis()) }
 
     /** "Continuar ouvindo": the queue and the point where this phone stopped */
     fun resumePlace() {

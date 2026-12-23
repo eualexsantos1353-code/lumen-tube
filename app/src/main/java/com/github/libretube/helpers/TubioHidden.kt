@@ -22,14 +22,19 @@ object TubioHidden {
         changed.postValue((changed.value ?: 0) + 1)
     }
 
+    /** the same, and the next recommendations learn from it */
+    fun hideVideo(item: StreamItem) { VTaste.refused(item, false); item.url?.toID()?.let { hideVideo(it) } }
+
     /** undo of "Não gostei" */
     fun showVideo(videoId: String) {
+        VTaste.accepted(videoId)
         PreferenceHelper.putStringSet(KEY_VIDEOS, set(KEY_VIDEOS) - videoId)
         changed.postValue((changed.value ?: 0) + 1)
     }
 
     /** channel id when known, otherwise the channel name (account recommendations only carry the name) */
     fun hideChannel(item: StreamItem) {
+        VTaste.refused(item, true)
         val keys = listOfNotNull(item.uploaderUrl?.toID()?.takeIf { it.isNotEmpty() }, channelName(item))
         PreferenceHelper.putStringSet(KEY_CHANNELS, set(KEY_CHANNELS) + keys)
         changed.postValue((changed.value ?: 0) + 1)

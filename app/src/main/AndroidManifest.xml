@@ -336,7 +336,7 @@
             android:exported="true"
             android:launchMode="singleInstance">
 
-            <intent-filter android:label="@string/open">
+            <intent-filter android:label="Abrir no Vibe">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
@@ -355,6 +355,7 @@
                 <data android:host="m.youtube.com" />
                 <data android:host="www.youtube.com" />
                 <data android:host="music.youtube.com" />
+                <data android:pathPrefix="/browse/" />
                 <data android:host="www.youtube-nocookie.com" />
                 <!-- video prefix -->
                 <data android:pathPrefix="/v/" />

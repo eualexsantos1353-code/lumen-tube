@@ -133,7 +133,7 @@ object TState {
                 liked = liked - id
                 scope.launch(Dispatchers.IO) { runCatching { likedId(false)?.let { removeFrom(it, id) } } }
             }
-            TubioHidden.hideVideo(id)
+            TubioHidden.hideVideo(item)
             TubioAccount.sendFeedback(id, channel = false)
             c.tToast("Vamos mostrar menos vídeos assim")
         }
@@ -184,6 +184,7 @@ object TState {
             }
             in downloading -> c.tToast("Já está baixando")
             else -> {
+                com.github.libretube.music.V.blocked()?.let { c.tToast(it); return }
                 downloading = downloading + id; bump(); then()
                 c.tToast("Baixando…")
                 val app = c.applicationContext

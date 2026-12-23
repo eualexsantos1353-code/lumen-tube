@@ -89,10 +89,14 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
             return false
         }
 
-        val lastFeedCheckMillis = PreferenceHelper.getLastCheckedFeedTime(seenByUser = false)
-
-        // first time notifications are enabled or no new video available
-        if (lastFeedCheckMillis == 0L || videoFeed.none { it.uploaded > lastFeedCheckMillis }) return true
+        // LUMEN: what counts as new is what this check had never seen. The date of the last feed used before was also moved by
+        // opening the app, so whoever opened it often never got a notice
+        val known = PreferenceHelper.getString(KNOWN, "").split(',').filter { it.isNotEmpty() }
+        PreferenceHelper.putString(KNOWN, (videoFeed.mapNotNull { it.url?.toID() } + known).distinct().take(1500).joinToString(","))
+        com.github.libretube.music.VNotice.checked()
+        // the first look only learns what is already out
+        if (known.isEmpty()) return true
+        val old = known.toSet(); val since = System.currentTimeMillis() - 2 * 86_400_000L
 
         val channelsToIgnore = PreferenceHelper.getIgnorableNotificationChannels()
         val enableShortsNotification =
@@ -100,16 +104,13 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
 
         val channelGroups = videoFeed.asSequence()
             // filter the new videos until the last seen video in the feed
-            .filter { it.uploaded > lastFeedCheckMillis }
+            .filter { it.url?.toID() !in old && it.uploaded > since }
             // don't show notifications for shorts videos if not enabled
             .filter { enableShortsNotification || !it.isShort }
             // hide for notifications unsubscribed channels
             .filter { it.uploaderUrl!!.toID() !in channelsToIgnore }
             // group the new streams by the uploader
             .groupBy { it.uploaderUrl!!.toID() }
-
-        // update the last feed check time in order to not show the same notification again
-        PreferenceHelper.updateLastFeedWatchedTime(videoFeed.first().uploaded, seenByUser = false)
 
         // return if the previous video didn't get found or all the channels have notifications disabled
         if (channelGroups.isEmpty()) return true
@@ -209,7 +210,7 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
     }
 
     private suspend fun downloadImage(url: String?): Bitmap? {
-        return if (PreferenceHelper.getBoolean(PreferenceKeys.DATA_SAVER_MODE, false)) {
+        return if (!PreferenceHelper.getBoolean(PreferenceKeys.DATA_SAVER_MODE, false)) {
             ImageHelper.getImage(applicationContext, url)
         } else {
             null
@@ -226,7 +227,7 @@ class NotificationWorker(appContext: Context, parameters: WorkerParameters) :
     }
 
     companion object {
-        private const val INTENT_FLAGS = Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        private const val KNOWN = "vibe_feed_known"
+        private const val INTENT_FLAGS = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
     }
 }

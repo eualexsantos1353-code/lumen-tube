@@ -172,7 +172,7 @@ class VideoOptionsBottomSheet : DialogFragment() {
             group("Não quer ver isso?", true) {
                 opt("ban", "Não tenho interesse", danger = true) {
                     val a = requireActivity(); dismiss()
-                    TubioHidden.hideVideo(vid); TubioAccount.sendFeedback(vid, channel = false)
+                    TubioHidden.hideVideo(item); TubioAccount.sendFeedback(vid, channel = false)
                     a.tToast("Vamos mostrar menos vídeos assim")
                 }
                 opt("userX", "Não recomendar o canal", danger = true) {

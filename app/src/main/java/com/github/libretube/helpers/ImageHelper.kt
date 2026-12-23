@@ -14,6 +14,7 @@ import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.dispose
 import coil3.load
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
@@ -89,10 +90,12 @@ object ImageHelper {
      * load an image from a url into an imageView
      */
     fun loadImage(url: String?, target: ImageView, whiteBackground: Boolean = false) {
-        if (url.isNullOrEmpty()) return
-
+        // a recycled card may still be waiting for the picture of the item it showed before: that request must die first,
+        // otherwise it lands on this one
+        target.dispose()
         // clear image to avoid loading issues at fast scrolling
         target.setImageBitmap(null)
+        if (url.isNullOrEmpty()) return
 
         // only load online images if the data saver mode is disabled
         if (DataSaverMode.isEnabled(target.context)) {

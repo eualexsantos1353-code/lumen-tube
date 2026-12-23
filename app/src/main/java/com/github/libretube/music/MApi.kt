@@ -241,6 +241,18 @@ object MApi {
             shelf?.let { objs(it.optJSONObject("bottomEndpoint"), "browseEndpoint").firstOrNull()?.optString("browseId") ?: objs(it.optJSONObject("title"), "browseEndpoint").firstOrNull()?.optString("browseId") }?.ifEmpty { null })
     }
 
+    /** what a link of YouTube is, as YouTube Music sees it: "song", "podcast" or "video" (clips included), with its name and author */
+    suspend fun whatIs(id: String): Pair<String, Song>? {
+        if (TDemo.on) return MDemo.all.firstOrNull { it.id == id }?.let { "song" to it }
+        val n = yt("next", JSONObject().put("videoId", id).put("isAudioOnly", false))
+        val v = objs(n, "playlistPanelVideoRenderer").firstOrNull { it.optString("videoId") == id } ?: return null
+        val by = runList(v.optJSONObject("longBylineText")); val a = by.filter { page(it)?.second == "MUSIC_PAGE_TYPE_ARTIST" }; val al = by.firstOrNull { page(it)?.second == "MUSIC_PAGE_TYPE_ALBUM" }
+        val t = all(v, "musicVideoType").firstOrNull()?.toString().orEmpty()
+        val kind = when { "PODCAST" in t -> "podcast"; t.endsWith("_ATV") -> "song"; else -> "video" }
+        return kind to Song(id, text(v.optJSONObject("title")), a.joinToString(", ") { it.optString("text") }.ifEmpty { text(v.optJSONObject("longBylineText")).substringBefore(" • ") }, a.firstOrNull()?.let { page(it)?.first },
+            al?.optString("text"), al?.let { page(it)?.first }, secs(text(v.optJSONObject("lengthText"))), art(v.optJSONObject("thumbnail")), video = kind != "song")
+    }
+
     /** songs like [s]; only when the user asks (mixes, "Continuar com parecidas") */
     suspend fun radio(s: Song): List<Song> {
         if (TDemo.on) return MDemo.radio(s)

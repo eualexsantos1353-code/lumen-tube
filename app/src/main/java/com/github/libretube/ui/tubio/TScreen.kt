@@ -56,20 +56,24 @@ abstract class TScreen : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        list?.spot = spots.remove(place)
         build()
         list?.requestApplyInsets()
         list?.screenIn()
     }
 
-    override fun onDestroyView() { list = null; refresh = null; super.onDestroyView() }
+    /** each screen comes back at the height where it was left */
+    private val place get() = javaClass.name + arguments?.toString().orEmpty()
+    override fun onDestroyView() { list?.where()?.let { spots[place] = it }; list = null; refresh = null; super.onDestroyView() }
 
     protected fun tvButton() = ctx.roundIcon("tv", "Mandar pra TV") { TubioCast.openMenu(requireActivity()) }
 
     protected fun subtitle(text: String): TextView = ctx.tText(text, 14f, 500, T.MUT, lineHeight = 1.5f).apply { padDp(20, 8, 20, 8) }
 
     fun goTab(id: Int) {
-        activity?.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottomNav)?.selectedItemId = id
+        (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.tab(id)
     }
 
     fun scrollToTop() { list?.smoothScrollToPosition(0) }
+    private companion object { val spots = HashMap<String, Pair<Int, Int>>() }
 }

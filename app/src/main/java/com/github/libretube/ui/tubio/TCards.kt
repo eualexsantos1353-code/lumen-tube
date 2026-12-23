@@ -65,17 +65,18 @@ class TAvatar(c: Context, private val letterSize: Float = 16f, letterColor: Int 
     }
     fun set(url: String?, name: String?, channelId: String? = null) {
         letter.text = name?.trim()?.firstOrNull()?.uppercase().orEmpty()
-        img.setImageDrawable(null)
-        val u = url?.takeIf { it.isNotEmpty() } ?: channelId?.let { TAvatars.of(it) }
-        if (u != null) ImageHelper.loadImage(u, img)
+        // never the picture of someone else: without one of this very channel only the initial stays
+        ImageHelper.loadImage(url?.takeIf { it.isNotEmpty() } ?: channelId?.let { TAvatars.of(it, name) }, img)
     }
 }
 
 /** pictures of the channels the user follows (the account's cards come without them) */
 object TAvatars {
-    private val map = java.util.concurrent.ConcurrentHashMap<String, String>()
-    fun of(channelUrl: String): String? = map[channelUrl.toID()]
-    fun learn(url: String?, avatar: String?) { if (!url.isNullOrEmpty() && !avatar.isNullOrEmpty()) map[url.toID()] = avatar }
+    private val map = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private fun norm(n: String?) = n.orEmpty().trim().lowercase()
+    /** the id read from a card can belong to another channel mentioned in it: the name has to agree too */
+    fun of(channelUrl: String, name: String? = null): String? = map[channelUrl.toID()]?.takeIf { (_, n) -> n.isEmpty() || name.isNullOrBlank() || n == norm(name) }?.first
+    fun learn(url: String?, avatar: String?, name: String? = null) { if (!url.isNullOrEmpty() && !avatar.isNullOrEmpty()) map[url.toID()] = avatar to norm(name) }
 }
 
 private fun Context.seal(size: Float = 13f, bg: Int = T.BLACK85, weight: Int = 700, radius: Float = 7f, h: Int = 8, v: Int = 3) =
@@ -107,6 +108,7 @@ class TBigCard(c: Context) : LinearLayout(c) {
     private val av = TAvatar(c)
     private val title = c.tText("", 16.5f, 700, lines = 2, lineHeight = 1.32f)
     private val meta = c.tText("", 13.5f, 500, T.MUT, 2, 1.4f)
+    private val dl = com.github.libretube.music.VDl(c, size = 22f)
     private var item: StreamItem? = null
     var onOpen: ((StreamItem) -> Unit)? = null
 
@@ -118,10 +120,11 @@ class TBigCard(c: Context) : LinearLayout(c) {
             gravity = Gravity.TOP
             put(av, 42, 42, r = 12)
             put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, weight = 1f)
+            put(dl, 44, 48, t = -10, l = 2)
             put(c.tIcon("dots", 22f, T.MUT).apply {
                 contentDescription = "Opções do vídeo"
                 tap { item?.let { c.openVideoMenu(it) } }
-            }, 48, 48, t = -10, r = -12)
+            }, 44, 48, t = -10, r = -12)
         }, MATCH, l = 2, t = 14, r = 2)
         setOnClickListener { item?.let { i -> onOpen?.invoke(i) ?: c.openVideo(i) } }
         holdForMenu { item?.let { c.openVideoMenu(it) } }
@@ -131,7 +134,7 @@ class TBigCard(c: Context) : LinearLayout(c) {
     fun bind(i: StreamItem) {
         item = i
         ImageHelper.loadImage(i.thumbnail, thumb.image)
-        seals.bind(i)
+        seals.bind(i); dl.bind(i)
         av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl)
         title.text = i.title
         meta.text = TFmt.line(i)
@@ -151,12 +154,17 @@ class TWideCard(c: Context, private val cont: Boolean) : LinearLayout(c) {
     private val title = c.tText("", if (cont) 15.5f else 15f, 700, lines = 2, lineHeight = 1.32f)
     private val meta = c.tText("", if (cont) 13.5f else 13f, 500, T.MUT, 2, 1.4f)
     private var item: StreamItem? = null
+    private val dl = com.github.libretube.music.VDl(c, over = true, size = 18f)
+    private val what = c.seal(bg = T.RED, weight = 800, h = 9)
+    private var go: (() -> Unit)? = null
 
     init {
         orientation = VERTICAL
         isClickable = true
         put(thumb, MATCH)
+        thumb.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 9, r = 9)
         if (cont) {
+            thumb.put(what, l = 10, t = 12)
             thumb.put(left, g = Gravity.BOTTOM or Gravity.START, l = 10, b = 14)
             track.addView(fill, FrameLayout.LayoutParams(MATCH, MATCH))
             thumb.put(track, MATCH, 4, Gravity.BOTTOM)
@@ -167,12 +175,19 @@ class TWideCard(c: Context, private val cont: Boolean) : LinearLayout(c) {
             put(av, s, s, r = 12)
             put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, weight = 1f)
         }, MATCH, l = 2, t = 12, r = 2)
-        setOnClickListener { item?.let { c.openVideo(it) } }
-        holdForMenu { item?.let { c.openVideoMenu(it) } }
+        setOnClickListener { go?.invoke() ?: item?.let { c.openVideo(it) } }
+        holdForMenu { go?.invoke() ?: item?.let { c.openVideoMenu(it) } }
+    }
+
+    /** a card of "Continuar": what isn't a video says so and opens in its own player */
+    fun bind(x: TContinue) {
+        bind(x.item, x.sub, x.positionSec)
+        go = x.open; what.text = x.kind.orEmpty(); what.visibility = if (x.kind == null) View.GONE else View.VISIBLE
+        av.visibility = if (x.kind == null) View.VISIBLE else View.GONE; dl.visibility = if (x.kind == null) View.VISIBLE else View.GONE
     }
 
     fun bind(i: StreamItem, sub: String? = null, positionSec: Long = 0) {
-        item = i
+        item = i; dl.bind(i)
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl)
         title.text = i.title
@@ -193,9 +208,11 @@ class TShortCard(c: Context) : FrameLayout(c) {
     private val title = c.dText("", 14.5f, 800, lines = 3, lineHeight = 1.28f)
     private val meta = c.tText("", 13f, 600, 0xFFDCDCE2.toInt(), 2, 1.35f)
     private var item: StreamItem? = null
+    private val dl = com.github.libretube.music.VDl(c, over = true, size = 18f)
     init {
         isClickable = true
         addView(thumb, LayoutParams(MATCH, WRAP))
+        thumb.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 9, r = 9)
         thumb.addView(View(c).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE0000000.toInt(), 0x66000000, 0, 0))
         }, LayoutParams(MATCH, MATCH))
@@ -204,7 +221,7 @@ class TShortCard(c: Context) : FrameLayout(c) {
         holdForMenu { item?.let { c.openVideoMenu(it) } }
     }
     fun bind(i: StreamItem, sub: String) {
-        item = i
+        item = i; dl.bind(i); dl.bringToFront()
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         title.text = i.title; meta.text = sub
         meta.visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
@@ -221,19 +238,23 @@ class TNextItem(c: Context) : LinearLayout(c) {
     private val meta = c.tText("", 13f, 500, T.MUT, 2, 1.45f)
     private var item: StreamItem? = null
     private var open: (StreamItem) -> Unit = { c.openVideo(it) }
+    private val dl = com.github.libretube.music.VDl(c)
     init {
         orientation = HORIZONTAL; gravity = Gravity.TOP
         isClickable = true
         padDp(20, 10, 12, 10)
         put(thumb, 148, r = 12)
         put(c.col { put(title, MATCH); put(meta, MATCH, t = 5) }, weight = 1f)
-        put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 48, l = 2)
+        put(c.col {
+            put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 42)
+            put(dl, 48, 42)
+        }, 48, l = 2)
         setOnClickListener { item?.let { open(it) } }
         holdForMenu { item?.let { c.openVideoMenu(it) } }
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
     }
     fun bind(i: StreamItem, sub: String = TFmt.short(i), onOpen: ((StreamItem) -> Unit)? = null) {
-        item = i
+        item = i; dl.bind(i)
         open = onOpen ?: { context.openVideo(it) }
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         seals.bind(i, showNew = false)
@@ -358,13 +379,20 @@ class TList(c: Context) : RecyclerView(c) {
     }
 
     /** the activity keeps the insets to itself, so the list asks for them when it gets on screen */
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); room(); post { room() } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); room(); post { room() }; com.github.libretube.music.MHost.up.observeForever(up) }
+    override fun onDetachedFromWindow() { com.github.libretube.music.MHost.up.removeObserver(up); super.onDetachedFromWindow() }
+    private val up = androidx.lifecycle.Observer<Boolean> { room() }
+
+    /** first visible row and how much of it is hidden; used when the screen is built again */
+    var spot: Pair<Int, Int>? = null
+    fun where(): Pair<Int, Int>? { val m = layoutManager as LinearLayoutManager; val p = m.findFirstVisibleItemPosition(); val v = m.findViewByPosition(p) ?: return null; return if (p == 0 && v.top >= paddingTop) null else p to v.top - paddingTop }
+    override fun onScrollStateChanged(state: Int) { if (state == SCROLL_STATE_DRAGGING) spot = null }
     /** profile and album pages: the picture goes up to the top edge and two fixed buttons stay at the bottom */
     var bleed = false
     /** Música and Podcast keep a taller mini player over the bar */
     var tall = false
     private fun room() {
-        val t = if (bleed) 0 else statusInset(); val b = navInset() + dp(if (bleed) 210 else if (tall) 176 else 124)
+        val t = if (bleed) 0 else statusInset(); val b = navInset() + dp(if (bleed) 210 else if (com.github.libretube.music.MHost.up.value == true) 178 else 112)
         if (paddingTop != t || paddingBottom != b) setPadding(0, t, 0, b)
     }
 
@@ -382,6 +410,7 @@ class TList(c: Context) : RecyclerView(c) {
         if (both > 0) ad.notifyItemRangeChanged(same, both)
         if (now > before) ad.notifyItemRangeInserted(same + both, now - before)
         if (before > now) ad.notifyItemRangeRemoved(same + both, before - now)
+        spot?.let { (p, y) -> if (p < list.size) { spot = null; (layoutManager as LinearLayoutManager).scrollToPositionWithOffset(p, y) } }
     }
 }
 
@@ -422,7 +451,7 @@ class TSkeleton(c: Context, private val big: Boolean = false) : View(c) {
 }
 
 /** "Continuar assistindo" with the saved position of each video */
-class TContinue(val item: StreamItem, val positionSec: Long, val sub: String)
+class TContinue(val item: StreamItem, val positionSec: Long, val sub: String, /** null = video */ val kind: String? = null, val at: Long = 0, val open: (() -> Unit)? = null)
 
 suspend fun continueList(local: List<StreamItem>, account: List<StreamItem>): List<TContinue> = withContext(Dispatchers.IO) {
     val ids = local.mapNotNull { it.url?.toID() }.toSet()
@@ -431,7 +460,7 @@ suspend fun continueList(local: List<StreamItem>, account: List<StreamItem>): Li
         if (total <= 0) return null
         val pos = (DatabaseHelper.getWatchPosition(i.url!!.toID()) ?: 0L) / 1000
         if (pos <= 5 || pos >= total * 0.95) return null
-        return TContinue(i, pos, listOf(TFmt.channel(i), where).filter { it.isNotEmpty() }.joinToString(" · "))
+        return TContinue(i, pos, listOf(TFmt.channel(i), where).filter { it.isNotEmpty() }.joinToString(" · "), at = com.github.libretube.helpers.VTaste.at(i.url!!.toID()))
     }
     local.mapNotNull { of(it, "neste celular") } + account.filter { it.url?.toID() !in ids }.mapNotNull { of(it, "em outro aparelho") }
 }

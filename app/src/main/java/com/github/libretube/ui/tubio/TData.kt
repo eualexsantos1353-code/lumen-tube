@@ -28,8 +28,9 @@ object TData {
 
     /** "Notícias" only shows up when YouTube really answered with news */
     private fun withNews(l: List<Cat>) = if (cached("Notícias").isNotEmpty()) l + newsCat else l
-    fun homeCats() = listOf(Cat("Tudo", "all")) + withNews(base) + Cat("Novos pra você", "newForYou")
-    fun exploreCats() = listOf(Cat("Em alta", "trending")) + withNews(base)
+    /** a chart that came back empty has no button: "Em alta" reads them all, so by then it is known */
+    fun exploreCats() = listOf(Cat("Em alta", "trending")) + withNews(base.filter { it.label !in empty })
+    private val empty = java.util.Collections.synchronizedSet(HashSet<String>())
 
     fun cached(label: String): List<StreamItem> = cache[label]?.second.orEmpty()
     private fun fresh(label: String) = cache[label]?.let { System.currentTimeMillis() - it.first < KEEP && it.second.isNotEmpty() } == true
@@ -43,7 +44,7 @@ object TData {
             label == "Em alta" -> topInCountry(region)
             else -> trending[label]?.let { MediaServiceRepository.instance.getTrending(region, it) }.orEmpty()
         }
-        if (l.isNotEmpty()) cache[label] = System.currentTimeMillis() to l
+        if (l.isNotEmpty()) { cache[label] = System.currentTimeMillis() to l; empty -= label } else empty += label
         TubioHidden.filter(l)
     }
 
@@ -53,17 +54,6 @@ object TData {
         val out = LinkedHashMap<String, StreamItem>()
         for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { l -> l.getOrNull(i)?.let { v -> v.url?.toID()?.let { out.putIfAbsent(it, v) } } }
         out.values.take(43)
-    }
-
-    /** recommendations of the account posted in the last days + what the followed channels just posted */
-    fun newForYou(recs: List<StreamItem>, feed: List<StreamItem>): List<StreamItem> {
-        val recent = Regex("há (\\d+) (minuto|hora|dia)")
-        val fromRecs = recs.filter { i ->
-            if (i.uploaded > 0) System.currentTimeMillis() - i.uploaded < 3 * 86_400_000L
-            else recent.find(i.uploaderName.orEmpty())?.let { it.groupValues[2] != "dia" || it.groupValues[1].toInt() <= 3 } == true
-        }
-        val fromFeed = feed.filter { !it.isShort && !it.isUpcoming && System.currentTimeMillis() - it.uploaded < 2 * 86_400_000L }
-        return TubioHidden.filter((fromFeed + fromRecs).distinctBy { it.url?.toID() })
     }
 
     suspend fun recommendations(force: Boolean): List<StreamItem> =

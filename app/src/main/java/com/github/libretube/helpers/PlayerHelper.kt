@@ -836,6 +836,7 @@ object PlayerHelper {
             return
         }
 
+        VTaste.watched(videoId, player.currentPosition, player.duration)
         val watchHistoryEntry = WatchHistoryEntryMetadata(
             videoId = videoId,
             finished = DatabaseHelper.isVideoWatched(

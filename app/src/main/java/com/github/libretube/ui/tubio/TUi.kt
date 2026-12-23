@@ -43,9 +43,9 @@ object T {
         val on: Int, val onT: Int, val veil: Int, val soft: Int, val sheet: Int, val pill: Int, val track: Int, val icon: Int)
     private fun c(v: Long) = v.toInt()
     private val amoled = P(c(0xFF000000), c(0xFF171717), c(0xFF232323), c(0xFF2A2A2A), c(0xFFFFFFFF), c(0xFFA6A6A6), c(0xFF8A8A8A), c(0xFFFF453A), c(0xFFFF6B61), c(0xFF262626),
-        c(0xFFFFFFFF), c(0xFF000000), 0x14FFFFFF, c(0xFFECECEC), c(0xFF121214), c(0xF0111114), c(0xFF333333), c(0xFFC9C9D1))
+        c(0xFFFFFFFF), c(0xFF000000), 0x14FFFFFF, c(0xFFECECEC), c(0xFF121214), c(0xFF111114), c(0xFF333333), c(0xFFC9C9D1))
     private val branca = P(c(0xFFF7F8FA), c(0xFFFFFFFF), c(0xFFEDEFF3), c(0xFFE2E6EC), c(0xFF16222E), c(0xFF5B6F82), c(0xFF75899C), c(0xFFD81E10), c(0xFFB30F08), c(0xFFE5E9EF),
-        c(0xFF16222E), c(0xFFFFFFFF), 0x1216222E, c(0xFF1D3348), c(0xFFFFFFFF), c(0xF2FFFFFF), c(0xFFD8DDE5), c(0xFF64798C))
+        c(0xFF16222E), c(0xFFFFFFFF), 0x1216222E, c(0xFF1D3348), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFFD8DDE5), c(0xFF64798C))
     private var p = amoled
     val light get() = p === branca
     fun load() { p = if (com.github.libretube.helpers.PreferenceHelper.getString("vibe_theme", "amoled") == "branca") branca else amoled }

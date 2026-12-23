@@ -72,6 +72,8 @@ class MusicHomeFragment : MScreen() {
     private lateinit var top: View; private lateinit var bell: View; private lateinit var panel: LinearLayout; private lateinit var hero: FrameLayout; private lateinit var chips: TChips
     private val moods = listOf("Tudo" to "", "Positividade" to "Clima alegre", "Relax" to "Músicas para relaxar", "Festa" to "Festa", "Energia" to "Energia", "Foco" to "Foco", "Romance" to "Romance")
     private var mood = 0; private var moodJob: Job? = null
+    private var stopped: List<TContinue> = emptyList()
+    override fun onResume() { super.onResume(); viewLifecycleOwner.lifecycleScope.launch { stopped = VGo.videos(); draw() } }
     private var rec: List<Song> = emptyList(); private var mix: List<Song> = emptyList(); private var ex = MApi.Explore(); private var tops: List<Song> = emptyList()
 
     override fun onBack() { activity?.moveTaskToBack(true) }
@@ -146,12 +148,13 @@ class MusicHomeFragment : MScreen() {
         news(); (mix.ifEmpty { tops }).let { l -> val k = l.firstOrNull()?.id.orEmpty() + mix.size; if (k != heroOf || hero.childCount == 0) { heroOf = k; drawHero() } }
         val acc = MApi.account
         val out = mutableListOf<TItem>(TItem.Block(top), TItem.Block(keep("panel") { pad(panel, 16) }), TItem.Block(hero))
+        VGo.mix(cx, stopped).take(12).let { g -> if (g.isNotEmpty()) out += shelf("go", "Continuar de onde parou", null, 262, g.size, { TWideCard(cx, true) }) { v, i -> v.bind(g[i]) } }
         val mine = if (TDemo.on && !TDemo.empty) MDemo.recent else MLib.recent
         val (seal, l) = acc.recentRow?.second?.takeIf { it.isNotEmpty() && mine.size < 4 || TDemo.on && it.isNotEmpty() }?.let { FROM_ACCOUNT to it } ?: (FROM_PHONE to mine)
         if (l.isNotEmpty()) { out += head("Recentes", seal); val x = l.take(5); x.forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(l, i, "Recentes") } } }
         if (rec.isNotEmpty()) {
             out += TItem.Block(chips); val r = rec
-            out += shelf("rec", "Recomendados", null, 232, r.size, { VBig(cx) }, top = 14) { v, i -> v.bind(if (mood == 0) "Parecida com o que você ouve" else moods[mood].first, r[i].title, r[i].artist, r[i].art) { host?.play(r, i, "Recomendados") }; v.setOnLongClickListener { MSheets.song(cx, r[i]); true } }
+            out += shelf("rec", "Recomendados", null, 232, r.size, { VBig(cx) }, top = 14) { v, i -> v.bind(if (mood == 0) "Parecida com o que você ouve" else moods[mood].first, r[i].title, r[i].artist, r[i].art) { host?.play(r, i, "Recomendados") }; v.setOnLongClickListener { MSheets.song(cx, r[i]); true }; v.dl.bind(r[i]) }
         }
         val e = ex
         if (e.albums.isNotEmpty()) { val x = e.albums.take(14); out += shelf("alb", "Álbuns e singles", null, 136, x.size, { VCard(cx) }) { v, i -> v.bind(x[i].title, x[i].sub, x[i].art) { open(x[i]) } } }
@@ -159,7 +162,7 @@ class MusicHomeFragment : MScreen() {
         if (clips.isNotEmpty()) { val x = clips.take(14); out += shelf("clips", "Vídeos de música", if (own.isNotEmpty()) FROM_ACCOUNT else null, 232, x.size, { VClipCard(cx) }) { v, i -> v.bind(x[i]) { host?.play(x, i, "Vídeos de música", clip = true) } } }
         if (tops.isNotEmpty()) { out += head("Top músicas", "paradas do Brasil", { host?.all("top") }); tops.take(5).forEachIndexed { i, s -> out += TItem.Track(s, i + 1) { host?.play(tops, i, "Top músicas") } } }
         if (e.hot.isNotEmpty()) { out += head("Em alta", "paradas do Brasil"); e.hot.take(5).forEachIndexed { i, s -> out += TItem.Track(s, i + 1) { host?.play(e.hot, i, "Em alta") } } }
-        if (out.size <= 3) out += TItem.Block(if (job?.isActive == true) keep("wait") { TSkeleton(ctx) } else keep("none") { ctx.emptyBlock("Nada carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { load(true) } })
+        if (out.size <= 3 || out.size == 4 && l.isEmpty() && e.albums.isEmpty() && tops.isEmpty() && rec.isEmpty()) out += TItem.Block(if (job?.isActive == true) keep("wait") { TSkeleton(ctx) } else keep("none") { ctx.emptyBlock("Nada carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { load(true) } })
         else out += TItem.Block(keep("foot") { ctx.vNote("Playlists e artistas moram na Biblioteca.") })
         list?.show(out)
     }
@@ -175,17 +178,17 @@ class MusicExploreFragment : MScreen() {
 
 // ---------------------------------------------------------------- Pesquisar
 class MusicSearchFragment : MScreen() {
-    private val cats = listOf("Tudo", "Músicas", "Álbuns", "Artistas", "Playlists")
-    private var cat = "Tudo"; private var q = ""
+    private val cats = listOf("Tudo", "Músicas", "Álbuns", "Artistas", "Playlists", "Vídeos", "Podcasts")
+    private var cat = "Tudo"; private var q = ""; private lateinit var more: VFind
     private var found: MFound? = null; private var failed = false; private var busy = false
     private lateinit var header: LinearLayout; private lateinit var field: MField; private lateinit var chips: TChips
     private var hot: List<Song> = emptyList()
 
     override fun build() {
-        field = MField(ctx, "Buscar qualquer música") { if (it != q) { q = it; look(450) } }
-        chips = TChips(ctx, round = true) { i -> cat = cats[i]; look(0) }
+        more = VFind(ctx) { draw() }; field = MField(ctx, "Música, vídeo ou podcast") { if (it != q) { q = it; last = it; look(450) } }
+        chips = TChips(ctx, round = true) { i -> val had = more.videos != null || more.shows != null; cat = cats[i]; if (cat in others && had) { list?.scrollToPosition(0); draw() } else look(0) }
         header = ctx.col { put(ctx.vTop("Pesquisar", null, true, ctx.themeButton()), MATCH); put(field, MATCH, 58, l = 18, t = 14, r = 18); put(chips, MATCH) }
-        chips.set(cats, emptyList(), cats.indexOf(cat)); if (q.isNotEmpty()) field.input.setText(q)
+        chips.set(cats, emptyList(), cats.indexOf(cat)); (pending ?: last).let { if (it.isNotEmpty()) field.input.setText(it) }
         pending?.let { field.input.setText(it); pending = null }
         PLib.changed.observe(viewLifecycleOwner) { if (q.length < 2) draw() }
         viewLifecycleOwner.lifecycleScope.launch { tTry { MApi.explore() }.getOrNull()?.let { hot = it.hot.ifEmpty { tTry { MApi.top() }.getOrNull().orEmpty() }; if (q.length < 2) draw() } }
@@ -194,10 +197,12 @@ class MusicSearchFragment : MScreen() {
     }
     private fun look(ms: Long) {
         job?.cancel()
-        if (q.length < 2) { found = null; busy = false; draw(); return }
+        if (q.length < 2) { found = null; more.clear(); busy = false; draw(); return }
         busy = true; failed = false; draw()
         job = viewLifecycleOwner.lifecycleScope.launch {
-            delay(ms); val r = tTry { MApi.search(q, cat) }
+            delay(ms); if (cat == "Tudo" || cat in others) more.ask(this, q, song = false)
+            if (cat in others) { busy = false; found = null; draw(); return@launch }
+            val r = tTry { MApi.search(q, cat) }
             busy = false; failed = r.isFailure; found = r.getOrNull(); draw()
         }
     }
@@ -214,18 +219,21 @@ class MusicSearchFragment : MScreen() {
                 if (names.isNotEmpty()) { out += head("Sugestões pra você", FROM_PHONE); out += TItem.Block(TFlow(ctx, 9).apply { padDp(18, 0, 18, 0); names.forEach { n -> addView(ctx.vChip(n, false) { field.input.setText(n) }) } }) }
                 if (hot.isNotEmpty()) { out += head("Em alta", "paradas do Brasil"); hot.take(8).forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(hot, i, "Em alta") } } }
             }
+            cat in others -> { out += if (cat == "Vídeos") more.videoRows(true, null) else more.podRows(true, null)
+                if (out.size == 1) out += TItem.Block(if (busy || more.busy) keep("wait") { TSkeleton(ctx) } else pad(ctx.vEmpty("search", "Nada com \"$q\"", if (more.failed > 0) "Uma das buscas não respondeu. Tenta de novo daqui a pouco." else "Confere se escreveu certo."), 16)) }
             busy -> out += TItem.Block(keep("wait") { TSkeleton(ctx) })
-            failed -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
-            f == null || f.empty -> out += TItem.Block(pad(ctx.vEmpty("search", "Nada com \"$q\"", "Confere se escreveu certo ou tenta só o nome do artista."), 16))
+            failed && (!whole || more.nothing) -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
+            (f == null || f.empty) && (!whole || more.nothing) -> out += TItem.Block(pad(ctx.vEmpty("search", "Nada com \"$q\"", "Confere se escreveu certo ou tenta só o nome do artista."), 16))
             else -> {
-                if (f.songs.isNotEmpty()) { if (whole) out += head("Músicas"); f.songs.forEach { s -> out += TItem.Track(s) { used(); host?.play(listOf(s), 0, "Pesquisar") } } }
+                if (f != null && f.songs.isNotEmpty()) { if (whole) out += head("Músicas"); f.songs.forEach { s -> out += TItem.Track(s) { used(); host?.play(listOf(s), 0, "Pesquisar") } } }
                 fun cards(t: String, l: List<MCard>) { if (l.isNotEmpty()) { if (whole) out += head(t); l.forEach { c -> out += TItem.Lib(c.title, c.sub, c.art, c.kind == "artist") { used(); open(c) } } } }
-                cards("Artistas", f.artists); cards("Álbuns", f.albums); cards("Playlists", f.lists)
+                if (f != null) { cards("Artistas", f.artists); cards("Álbuns", f.albums); cards("Playlists", f.lists) }
+                if (whole) { fun to(k: String): () -> Unit = { cat = k; chips.select(cats.indexOf(k)); draw(); list?.scrollToPosition(0) }; out += more.videoRows(false, to("Vídeos")); out += more.podRows(false, to("Podcasts")) }
             }
         }
         list?.show(out)
     }
-    companion object { var pending: String? = null
+    companion object { var pending: String? = null; private var last = ""; private val others = listOf("Vídeos", "Podcasts")
         fun recents(c: android.content.Context, l: List<String>, pod: Boolean, pick: (String) -> Unit): View = c.col { padDp(18, 0, 10, 0)
             l.forEach { w -> put(c.row { put(c.row { padDp(0, 7, 0, 7); put(c.tIcon("clock", 19f, T.MUT).apply { background = oval(T.PANEL, dp(1), T.LINE) }, 40, 40, r = 12); put(c.tText(w, 14.5f, 700, lines = 1), weight = 1f); contentDescription = "Buscar $w de novo"; tap { pick(w) } }, weight = 1f)
                 put(c.tIcon("close", 17f, T.MUT2).apply { contentDescription = "Apagar $w das buscas recentes"; tap { PLib.forget(pod, w) } }, 44, 44) }, MATCH) } }
@@ -353,7 +361,7 @@ class MusicPageFragment : MScreen() {
         if (seal != null) under.put(ctx.vBadge(seal), t = 10)
         if (artist) {
             val on = MLib.follows(c.id)
-            under.put(ctx.vLine(null, if (on) "Seguindo" else "Seguir", on) { MLib.toggleFollow(ctx, c); if (MLib.follows(c.id)) { VNews.schedule(ctx); host?.askNotices() } }, MATCH, 52, t = 12)
+            under.put(ctx.vLine(null, if (on) "Seguindo" else "Seguir", on) { MLib.toggleFollow(ctx, c); if (MLib.follows(c.id)) { VNews.schedule(ctx, first = "m" + c.id); host?.askNotices() } }, MATCH, 52, t = 12)
             if (on) under.put(ctx.vOptCard {
                 vSwitch("Avisar de lançamento novo", "Notificação no celular quando sair álbum ou single novo", V.noticeMusic) { V.noticeMusic = it }
                 put(ctx.tText("Vale pra todos os artistas que você segue no Vibe. O app confere de tempos em tempos em segundo plano, então o aviso pode atrasar um pouco.", 12.5f, 600, T.MUT, lineHeight = 1.55f), MATCH, b = 8) }, MATCH, t = 12)

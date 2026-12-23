@@ -43,7 +43,7 @@ class SubscriptionsFragment : TScreen() {
         skeleton = TSkeleton(ctx, big = true)
         vm.subscriptions.observe(viewLifecycleOwner) { l ->
             if (l != null) {
-                l.forEach { TAvatars.learn(it.url, it.avatar) }
+                l.forEach { TAvatars.learn(it.url, it.avatar, it.name) }
                 val ids = l.map { it.url.toID() }.toSet()
                 channels = (l + channels.filter { it.url.toID() !in ids }).sortedBy { it.name.lowercase() }
             }
