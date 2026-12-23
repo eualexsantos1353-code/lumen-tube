@@ -179,6 +179,7 @@ class SabrClient private constructor(
 
     /** LUMEN TUBIO: stream came from the signed-in TV answer -> introduce ourselves as the TV app, no web token */
     private val tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
+    private var tubioTokenTried = false
 
     init {
         if (!tubioTv) poTokenGenerator.getCachedWebClientPoToken()?.let {
@@ -403,6 +404,17 @@ class SabrClient private constructor(
             .setLastManualSelectedResolution(max(videoFormat?.stream?.height ?: 0, 360))
             .setVisibility(1)
             .build()
+
+        // LUMEN TUBIO: the SABR server wants a poToken ("prova de app de verdade") or it stops after ~60 s
+        // (ATTESTATION_PENDING). Generate one bound to this video via the WebView BotGuard, once.
+        if (tubioTv && poToken == null && !tubioTokenTried && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            tubioTokenTried = true
+            runCatching { poTokenGenerator.getWebClientPoToken(videoId)?.streamingDataPoToken }.getOrNull()?.let { t ->
+                val bytes = runCatching { android.util.Base64.decode(t, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING) }
+                    .getOrNull() ?: t.toByteArray()
+                poToken = ByteString.copyFrom(bytes)
+            }
+        }
 
         val playbackRequest = VideoPlaybackAbrRequest.newBuilder().setClientAbrState(clientState)
             .setPlayerTimeMs(playerTimeMs)

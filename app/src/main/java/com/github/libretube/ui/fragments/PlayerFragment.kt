@@ -337,7 +337,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             with (playerBackgroundBinding.errorNoticeLayout) {
                 root.isVisible = true
                 error.message?.also {
-                    errorNoticeMessageText.text = it
+                    // LUMEN TUBIO: add the real cause ("Source error" alone says nothing)
+                    val causes = generateSequence(error.cause) { c -> c.cause?.takeIf { it !== c } }
+                        .mapNotNull { it.message?.take(120) }.distinct().take(3).toList()
+                    val sabr = if (com.github.libretube.helpers.TubioAccount.sabrTvVideos.isNotEmpty()) " [SABR/conta]" else ""
+                    errorNoticeMessageText.text = if (causes.isEmpty()) it else "$it$sabr\n" + causes.joinToString("\n")
                 }
                 errorNoticeRetryButton.isVisible =
                     error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
