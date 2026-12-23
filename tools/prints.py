@@ -1,5 +1,10 @@
 """LUMEN TUBIO: takes the parity screenshots on an emulator (example content, no account). Run by .github/workflows/prints.yml"""
 import re, subprocess, sys, time, os, html
+_run = subprocess.run
+def _safe(*a, **k):
+    k.setdefault("timeout", 40)
+    return _run(*a, **k)
+subprocess.run = _safe  # nothing may hang the whole round
 PKG = "app.lumen.tube.debug"
 OUT = "prints"; os.makedirs(OUT, exist_ok=True)
 log = open(f"{OUT}/log.txt", "w")
@@ -152,7 +157,9 @@ def final():
     tap("Ajustes"); shot("20-final-ajustes"); tap("Avançado", wait=3); shot("20-final-avancado"); back()
     tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…"); sh("input text musica"); time.sleep(8); shot("20-final-busca")
     say("processo vivo:", sh(f"pidof {P}").strip() or "NAO")
+ONLY = os.environ.get("PASSOS", "").split()
 for f in steps:
+    if ONLY and f.__name__ not in ONLY: continue
     try: say("==", f.__name__); f()
     except Exception as e: say("ERRO", f.__name__, repr(e))
     crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
