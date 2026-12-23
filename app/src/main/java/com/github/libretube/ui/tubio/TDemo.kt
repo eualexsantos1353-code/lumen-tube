@@ -21,6 +21,7 @@ import com.github.libretube.repo.UserDataRepositoryHelper
  */
 object TDemo {
     @JvmField var enabled = false
+    @JvmField var empty = false
     val on: Boolean get() = BuildConfig.DEBUG && enabled
 
     private const val H = 3_600_000L
@@ -62,6 +63,7 @@ object TDemo {
     fun recs() = listOf(0, 1, 2, 3, 4, 5, 6, 7).map(::item)
     fun category(label: String) = when (label) {
         "Em alta" -> listOf(2, 4, 3, 5, 6, 7, 9, 10, 11, 1, 0).map(::item)
+        "Podcasts" -> if (empty) emptyList() else videos.filter { v[it].cat == label }.map(::item)
         else -> videos.filter { v[it].cat == label }.map(::item)
     }
     fun search(q: String): List<ContentItem> = videos.filter { q.lowercase() in (v[it].t + " " + ch[v[it].c].first).lowercase() }.map { item(it) }.map {
@@ -76,7 +78,7 @@ object TDemo {
             title = x.title!!, description = "Clipe oficial, com Rito Riba. Toque em baixar para assistir sem internet.\n\n0:00 Começo\n1:10 Refrão\n2:20 Final\n\nMais em https://example.com",
             uploaded = x.uploaded, uploader = x.uploaderName!!, uploaderUrl = x.uploaderUrl, uploaderAvatar = x.uploaderAvatar, thumbnailUrl = x.thumbnail!!,
             category = "", uploaderVerified = true, duration = x.duration!!, views = x.views!!, likes = 628_000, uploaderSubscriberCount = ch[v[i].c].second,
-            hls = "asset:///demo/none.m3u8", relatedStreams = listOf(5, 6, 2, 3, 4, 7, 9).filter { it != i }.map(::item)
+            hls = "asset:///demo/none.m3u8", chapters = listOf("Começo" to 0L, "Refrão" to 70L, "Final" to 140L).map { com.github.libretube.api.obj.ChapterSegment(it.first, x.thumbnail!!, it.second) }, relatedStreams = listOf(5, 6, 2, 3, 4, 7, 9).filter { it != i }.map(::item)
         )
     }
 
@@ -85,7 +87,7 @@ object TDemo {
         Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0)
     ), commentCount = 1284)
 
-    fun feed(): List<StreamItem> = v.indices.map(::item).sortedByDescending { it.uploaded }
+    fun feed(): List<StreamItem> = if (empty) emptyList() else v.indices.map(::item).sortedByDescending { it.uploaded }
 
     /** fills the test phone's database once */
     suspend fun seed(c: Context, withLibrary: Boolean) {
@@ -93,7 +95,7 @@ object TDemo {
         PreferenceHelper.putLong("tubio_bell_seen", System.currentTimeMillis() - 6 * H)
         ch.forEachIndexed { i, (n, s) ->
             runCatching { Database.localSubscriptionDao().insert(LocalSubscription(cid(i), n, img("a", i), true)) }
-            TSubs.learn(cid(i), s)
+            if (i != 4 && i != 6) TSubs.learn(cid(i), s) // these two show what is known without the count
         }
         val repo = UserDataRepositoryHelper.userDataRepository
         listOf(6 to .24, 1 to .48, 3 to .35).reversed().forEachIndexed { k, (i, f) ->
@@ -104,7 +106,17 @@ object TDemo {
             }
         }
         TubioStats.addSeconds(8040)
+        // one channel without a known count, to show "Último vídeo há X"
+        empty = !withLibrary
         if (withLibrary) {
+            runCatching {
+                val f = java.io.File(c.filesDir, "demo.mp4")
+                if (!f.exists()) c.assets.open("demo/v.mp4").use { i -> f.outputStream().use { i.copyTo(it) } }
+                val x = item(3)
+                Database.downloadDao().insertDownload(com.github.libretube.db.obj.Download(x.url!!, x.title!!, "", x.uploaderName!!, x.duration, null, null, x.uploaderUrl, x.views!!))
+                if (Database.downloadDao().findById(x.url!!)?.downloadItems.isNullOrEmpty()) Database.downloadDao().insertDownloadItem(
+                    com.github.libretube.db.obj.DownloadItem(type = com.github.libretube.enums.FileType.VIDEO, videoId = x.url!!, fileName = "demo.mp4", path = f.toPath(), format = "MP4", quality = "720p", downloadSize = f.length()))
+            }
             runCatching {
                 listOf(5, 9).forEach { com.github.libretube.helpers.TubioWatchLater.add(c, item(it)) }
                 TState.likedId(true)?.let { com.github.libretube.api.PlaylistsHelper.addToPlaylist(it, item(1)) }

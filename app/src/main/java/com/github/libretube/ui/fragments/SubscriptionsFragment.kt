@@ -88,7 +88,7 @@ class SubscriptionsFragment : TScreen() {
         if (channels.isNotEmpty()) {
             out += TItem.Block(ctx.sectionTitle("Canais que você segue", size = 23f))
             val key = channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size
-            if (rows == null || key != rowsKey) { rows = channelList(feed); rowsKey = key }
+            if (rows == null || key != rowsKey) { rows = channelList(); rowsKey = key }
             out += TItem.Block(rows!!)
         }
         l.show(out)
@@ -133,9 +133,15 @@ class SubscriptionsFragment : TScreen() {
             }
     }
 
-    private fun channelList(feed: List<com.github.libretube.api.obj.StreamItem>): View = ctx.col {
+    private fun channelList(): View = ctx.col {
+        // "Último vídeo há X" only with a list checked in the last 24 h, counting everything the channel posted
+        // (Shorts too); without a known date nothing is written
         val last = HashMap<String, Long>()
-        feed.forEach { i -> i.uploaderUrl?.toID()?.let { id -> last.putIfAbsent(id, i.uploaded) } }
+        val now = System.currentTimeMillis()
+        val checked = PreferenceHelper.getLong(com.github.libretube.constants.PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, 0L)
+        if (TDemo.on || now - checked < 86_400_000L) vm.videoFeed.value.orEmpty().filter { !it.isUpcoming && it.uploaded in 1..now }.forEach { i ->
+            i.uploaderUrl?.toID()?.let { id -> last[id] = maxOf(last[id] ?: 0L, i.uploaded) }
+        }
         channels.forEach { s ->
             val id = s.url.toID()
             val on = TState.isSubscribed(id)

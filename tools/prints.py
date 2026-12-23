@@ -47,6 +47,8 @@ def vazio():
     tap("Downloads"); shot("12-baixados-vazio")
     tap("Eu"); shot("11-eu-sem-dados")
     tap("Vídeos curtidos"); shot("11-curtidos-vazio"); back()
+    tap("Inscrições", wait=3); shot("30-inscricoes-vazia")
+    tap("Explorar", wait=3); sh("input swipe 900 640 200 640 400"); time.sleep(1); tap("Podcasts", wait=3); shot("30-explorar-vazio")
 @step
 def inicio():
     start("cheio", 7); shot("02-inicio")
@@ -78,13 +80,53 @@ def telas():
     for i in range(12): swipe(1700, y=2000)
     shot("07-inscricoes-canais"); tap("Inscrito", n=1); shot("07-inscricoes-cancelar")
     tap("Explorar", wait=3); shot("08-explorar"); swipe(1300); swipe(900); shot("08-explorar-2"); swipe(-3000, y=400); swipe(-3000, y=400)
-    tap("Jogos", wait=.1); shot("08-explorar-esqueleto"); time.sleep(1.5); shot("08-explorar-jogos"); tap("Em alta", wait=2)
+    tap("Jogos", wait=.1); shot("08-explorar-esqueleto"); time.sleep(4); shot("08-explorar-jogos"); tap("Em alta", wait=2)
     b = find("Pesquisar no Lumen…")
     if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1); sh("input text dai"); time.sleep(3); shot("08-busca"); sh("input text xyzw"); time.sleep(3); shot("08-busca-vazia"); back(); tap("Limpar e ver em alta", wait=2)
     tap("Eu", wait=2); shot("09-eu"); tap("Histórico", wait=2); shot("09-historico"); back()
     tap("Suas playlists", wait=2); shot("09-playlists"); back(); tap("Seu tempo de tela", wait=2); shot("09-tempo"); back()
     swipe(500); tap("Ajustes", wait=1.5); shot("11-ajustes"); tap("Qualidade do vídeo", wait=.8); shot("11-ajustes-toast"); back()
     tap("Início", wait=2); tap("Notificações", wait=1.5); shot("11-notificacoes"); back(); shot("11-sino-lido")
+@step
+def provas():
+    start("cheio", 8)
+    for i in range(3): swipe(1300)
+    for i in range(6):
+        b = find("Shorts")
+        if b and 300 < b[1] < 1300: break
+        swipe(-400 if not b or b[1] < 300 else 400, y=900)
+    shot("31-shorts-titulo")
+    for i in range(12): swipe(1800, y=2050)
+    shot("31-fim-inicio")
+    tap("Explorar", wait=3)
+    for i in range(9): swipe(1800, y=2050)
+    shot("31-fim-explorar")
+    tap("Inscrições", wait=3)
+    for i in range(12): swipe(1800, y=2050)
+    shot("31-fim-inscricoes")
+    tap("Downloads", wait=3); shot("32-baixados-item")
+    tap("Eu", wait=2); tap("Vídeos curtidos", wait=2); shot("32-curtidos"); back()
+    # busca com historico
+    tap("Explorar", wait=2); tap("Pesquisar no Lumen…", wait=1); sh("input text gameplay"); time.sleep(2); sh("input keyevent 66"); time.sleep(3); shot("33-busca-lista")
+    tap("Limpar busca", wait=2); shot("33-busca-historico"); back(); time.sleep(1)
+    # video
+    tap("Início", wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); shot("34-tempo")
+    tap("…mais", exact=False, wait=1.5); shot("34-descricao-aberta"); tap("Mostrar menos", exact=False)
+    for i in range(6): swipe(1300, y=2050)
+    shot("34-comentarios-fim")
+    for i in range(6): swipe(-1200, y=1000)
+    sh("input tap 540 420"); time.sleep(.5); tap("Começo", exact=False, n=-1, wait=2); shot("35-capitulos"); back()
+    if find("Ajustes do vídeo") is None: say("saiu do video?")
+    tap("Ajustes do vídeo", wait=1.5); tap("Velocidade", wait=2); shot("35-velocidade"); back()
+    # gestos em tela cheia (gravado)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord --size 1200x540 --bit-rate 2500000 --time-limit 40 /sdcard/f.mp4"]); time.sleep(1)
+    sh("input tap 540 420"); time.sleep(.5); sh("input tap 972 604"); time.sleep(4); shot("36-tela-cheia")
+    sh("(input tap 1900 540 &); sleep 0.15; input tap 1900 540"); time.sleep(.5); shot("36-dois-toques"); time.sleep(2)
+    sh("input swipe 500 800 500 350 900 &"); time.sleep(.9); shot("36-brilho"); time.sleep(1.5)
+    sh("input swipe 1900 800 1900 350 900 &"); time.sleep(.9); shot("36-volume"); time.sleep(2)
+    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/f.mp4", f"{OUT}/tela-cheia.mp4"])
+    back(); time.sleep(3); shot("36-voltou")
+    tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
 @step
 def gestos():
     start("cheio", 8); swipe(700)
@@ -100,10 +142,10 @@ def gestos():
 def final():
     """the shrunk version, with real public content (no account)"""
     P = "app.lumen.tube"
+    sh(f"am force-stop {PKG}")
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
     say("abrindo", act, sh(f"am start -n {act}")); time.sleep(8); shot("20-final-0")
-    for t in ("OK", "Okay", "Ok"):
-        if find(t): tap(t, wait=10); break
+    sh("input tap 930 2300"); time.sleep(12)
     time.sleep(8); shot("20-final-inicio")
     if tap("Assistir ", exact=False, wait=12): shot("20-final-capa"); tap("Assistir", wait=10); shot("20-final-video"); back()
     for t in ("Inscrições", "Downloads", "Explorar", "Eu"): tap(t, wait=5); shot("20-final-" + t.lower().replace("ç", "c").replace("õ", "o"))

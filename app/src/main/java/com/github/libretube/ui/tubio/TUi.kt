@@ -273,11 +273,13 @@ class TToggle(c: Context) : View(c) {
 object TToast {
     private var host: ViewGroup? = null
     private var hosts = mutableListOf<ViewGroup>()
+    /** sheet panel of each host: the message then shows just above it, never over its rows */
+    private val anchors = java.util.WeakHashMap<ViewGroup, View>()
     private var view: TextView? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var insetBottom = 0
 
-    fun push(h: ViewGroup) { hosts.remove(h); hosts.add(h); host = h }
+    fun push(h: ViewGroup, sheet: View? = null) { if (sheet != null) anchors[h] = sheet; hosts.remove(h); hosts.add(h); host = h }
     fun pop(h: ViewGroup) { hosts.remove(h); host = hosts.lastOrNull(); if (view?.parent === h) { view = null } }
 
     /** @return false when no screen of the app is visible (the caller then uses the system toast) */
@@ -299,7 +301,8 @@ object TToast {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val lp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        lp.bottomMargin = c.dp(96) + insetBottom
+        val sheet = anchors[h]
+        lp.bottomMargin = if (sheet != null && sheet.height > 0) h.height - sheet.top + c.dp(10) else c.dp(96) + insetBottom
         h.addView(t, lp)
         view = t
         t.animate().alpha(1f).translationY(0f).setDuration(250).start()

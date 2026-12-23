@@ -84,7 +84,7 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
 
     override fun show() {
         super.show()
-        TToast.push(root)
+        TToast.push(root, panel)
         val d = if (T.reduceMotion(context)) 0L else 320L
         dim.animate().alpha(1f).setDuration(minOf(d, 250)).start()
         panel.alpha = 0.4f; panel.translationY = context.dp(60).toFloat()

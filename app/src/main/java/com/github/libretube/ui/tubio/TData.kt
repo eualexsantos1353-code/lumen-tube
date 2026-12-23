@@ -40,7 +40,7 @@ object TData {
         if (!force && fresh(label)) return@withContext TubioHidden.filter(cached(label))
         val region = PreferenceHelper.getTrendingRegion(LibreTubeApp.instance)
         val l = when {
-            TDemo.on -> TDemo.category(label)
+            TDemo.on -> { if (label == "Jogos") kotlinx.coroutines.delay(2500); TDemo.category(label) } // slow on purpose: shows the skeleton
             label == "Notícias" -> TubioAccount.news()
             label == "Em alta" -> topInCountry(region)
             else -> trending[label]?.let { MediaServiceRepository.instance.getTrending(region, it) }.orEmpty()

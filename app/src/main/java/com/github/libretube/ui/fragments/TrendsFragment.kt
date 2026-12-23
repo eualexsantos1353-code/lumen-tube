@@ -226,7 +226,7 @@ class TrendsFragment : TScreen() {
             })
             searching -> {
                 channels.mapTo(out) { TItem.Block(it) }
-                posters(data, out)
+                data.mapTo(out) { TItem.Next(it, TFmt.line(it)) }
             }
             cat == "Em alta" -> {
                 out += TItem.Block(sec("Em alta no Brasil", 24))
