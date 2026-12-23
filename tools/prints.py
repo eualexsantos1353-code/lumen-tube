@@ -229,12 +229,6 @@ def shorts():
     b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
     sh("input tap 976 1302"); time.sleep(.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000"); time.sleep(.5)
     open("prints/shorts-log.txt", "w").close(); lg = subprocess.Popen("adb logcat -v time > prints/shorts-log.txt", shell=True); time.sleep(1)
-    def alive(t):
-        try: say("VIVO", t, sh("uptime; free -m | head -2").replace("\n", " ")[:200])
-        except Exception as e: say("TRAVOU em", t); lg.kill(); raise
-    alive("antes")
-    for n, y in (("DOWN", 1700), ("MOVE", 1690), ("MOVE", 1650), ("MOVE", 1600), ("MOVE", 1400), ("MOVE", 1000), ("UP", 1000)): sh(f"input motionevent {n} 500 {y}"); time.sleep(.6); alive(f"{n} {y}")
-    time.sleep(3); alive("depois"); shot("70-shorts-passo")
     for i in range(2): sh("input swipe 500 1700 500 900 300"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
     sh("input swipe 500 700 500 1500 300"); time.sleep(3); shot("70-shorts-voltou")
     for i in range(5): sh("input swipe 500 1700 500 700 250"); time.sleep(1.5)
@@ -277,6 +271,12 @@ def abasfinal():
     sh(f"am start -n {act}"); time.sleep(8); sh("input tap 930 2300"); time.sleep(4)
     run_tabs(P); shot("41-abas-final"); run_monkey(P); shot("41-macaco-final")
 
+@step
+def proxima():
+    start("cheio", 8)
+    if not find("Início da Música"): pill(-320); time.sleep(3)
+    tap("Rito Riba — sessão acústica", wait=4); tap("Próxima", wait=3); shot("95-proxima"); sh("input tap 640 230"); time.sleep(1.5); shot("95-clipe"); sh("input tap 965 2085"); time.sleep(3); shot("95-deitado"); back(); time.sleep(2); shot("95-em-pe")
+    sh("input keyevent 4"); time.sleep(1.5); shot("95-mini"); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("95-notificacao"); sh("cmd statusbar collapse")
 @step
 def canal():
     start("cheio", 8)

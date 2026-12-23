@@ -228,7 +228,7 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
     val head: LinearLayout = c.col {
         clipChildren = false // the photo goes up over the picture
         put(FrameLayout(c).apply {
-            clipChildren = true; setBackgroundColor(T.THUMB)
+            round(0f); setBackgroundColor(T.THUMB)
             put(hero, MATCH, MATCH)
             put(View(c).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x85050506.toInt(), 0x00050506, 0x00050506, 0x99050506.toInt(), T.BG)) }, MATCH, MATCH)
         }, MATCH, if (tall) 340 else 290)

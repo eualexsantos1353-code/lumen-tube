@@ -128,7 +128,7 @@ object Mus {
         val next = ready?.takeIf { readyFor == s.id && ms == 0L }
         if (next != null) { ready = null; readyFor = null; swap(next, true, if (auto) fadeFor() else 0L); after(s); bump(); save(); return }
         drop(ready); ready = null; readyFor = null
-        cur?.p?.pause(); loading = true; bump()
+        loading = true; cur?.p?.pause(); bump() // "loading" first: this pause is not the user's
         job = scope.launch {
             val d = try { deck(s, s.id, ms) } catch (e: CancellationException) { throw e } catch (e: Exception) { fail(e.message); return@launch }
             loading = false
