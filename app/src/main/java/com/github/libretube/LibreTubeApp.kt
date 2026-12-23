@@ -41,6 +41,8 @@ class LibreTubeApp : Application() {
         )
         // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
         com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
+        // Início always opens on "Tudo": a category picked days ago must not take the place of the recommendations
+        PreferenceHelper.putString("tubio_home_tab", "")
         // get the TV player script ready in the background, so that playing with the account starts quickly
         com.github.libretube.helpers.TubioAccount.warmUpPlayback()
 

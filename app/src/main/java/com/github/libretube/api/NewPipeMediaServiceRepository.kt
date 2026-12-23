@@ -283,11 +283,23 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
         return info.relatedItems.filterIsInstance<StreamInfoItem>().map { it.toStreamItem() }
     }
 
+    /** LUMEN TUBIO: signed in -> the videos under the player are the account's own "A seguir", not the generic ones */
+    override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
+        val acc = com.github.libretube.helpers.TubioAccount
+        if (!acc.isLoggedIn) return@withContext playableStreams(videoId)
+        val related = acc.scope.async(Dispatchers.IO) { runCatching { acc.related(videoId) }.getOrDefault(emptyList()) }
+        val streams = playableStreams(videoId)
+        // usually ready before the video itself; never hold the video for long because of it
+        val list = kotlinx.coroutines.withTimeoutOrNull(4_000) { related.await() }.orEmpty()
+        if (list.isNotEmpty()) streams.relatedStreams = list
+        streams
+    }
+
     /**
      * LUMEN TUBIO: the anonymous way first (complete details, downloadable links); when YouTube blocks it and
      * "Tocar com a sua conta" is on, the video plays through the signed-in TV app instead.
      */
-    override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
+    private suspend fun playableStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
         if (!com.github.libretube.helpers.TubioAccount.authPlaybackEnabled) return@withContext getStreamsNewPipe(videoId)
         val blocked = System.currentTimeMillis() < tubioBlockedUntil
         // 1) the usual way: complete page details and links that can be downloaded

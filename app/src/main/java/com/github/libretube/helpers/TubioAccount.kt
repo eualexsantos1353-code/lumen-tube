@@ -102,6 +102,7 @@ object TubioAccount {
 
     fun logout() {
         cachedToken = null
+        recsCache = emptyList()
         store.edit().remove(KEY_REFRESH).remove(KEY_NAME).remove(KEY_AVATAR).remove(KEY_HANDLE).apply()
     }
 
@@ -342,44 +343,103 @@ object TubioAccount {
 
     // ---------------- recommendations ("Pra você") ----------------
 
-    /** The account's own YouTube home (what the TV app shows), already ranked by YouTube for this account */
-    suspend fun homeRecommendations(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
-        val token = accessToken()
-        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
-        var res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "default")), token)
-        collectVideos(res, out)
-        // one more page if the first one is short
-        var pages = 0
-        while (out.size < 60 && pages < 4) {
-            val c = findContinuation(res) ?: break
-            res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("continuation", c)), token)
-            val before = out.size
-            collectVideos(res, out)
-            if (out.size == before) break
-            pages++
-        }
-        rankByTaste(out.values.toList())
-    }
+    private class Shelf(val title: String, val items: Map<String, com.github.libretube.api.obj.StreamItem>, val more: String?)
+
+    @Volatile private var recsCache: List<com.github.libretube.api.obj.StreamItem> = emptyList()
+    @Volatile private var recsAt = 0L
 
     /**
-     * Puts first what is closest to the user: channels they subscribe to and channels they actually watched
-     * (watch history on this phone). Inside each group YouTube's own order is kept.
+     * The account's own YouTube home, in YouTube's order (it is already ranked for this account): the
+     * "Recomendados" shelf with its continuation, then the topic shelves YouTube made for the account
+     * ("Grand Theft Auto", "Ciências e mais"…) taking turns, so that no single topic takes over.
+     * Kept for a while, so that going back to Início neither flashes nor asks again.
      */
-    private suspend fun rankByTaste(items: List<com.github.libretube.api.obj.StreamItem>): List<com.github.libretube.api.obj.StreamItem> {
-        val db = com.github.libretube.db.DatabaseHolder.Database
-        val subs = runCatching { db.localSubscriptionDao().getAll().map { it.channelId }.toSet() }.getOrDefault(emptySet())
-        val watched = runCatching {
-            db.watchHistoryDao().getAll().mapNotNull { it.uploaderUrl?.substringAfterLast("/") }.groupingBy { it }.eachCount()
-        }.getOrDefault(emptyMap())
-        if (subs.isEmpty() && watched.isEmpty()) return items
-        fun score(i: com.github.libretube.api.obj.StreamItem): Int {
-            val ch = i.uploaderUrl?.substringAfterLast("/").orEmpty()
-            var sc = 0
-            if (ch in subs) sc += 3
-            sc += minOf(watched[ch] ?: 0, 3)
-            return sc
+    suspend fun homeRecommendations(force: Boolean = false): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        if (!force && recsCache.isNotEmpty() && System.currentTimeMillis() - recsAt < 20 * 60_000L) return@withContext recsCache
+        val token = accessToken()
+        fun browse(key: String, value: String) =
+            post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put(key, value)), token)
+
+        val home = browse("browseId", "default")
+        val shelves = mutableListOf<Shelf>()
+        collectShelves(home, shelves)
+        // the next page of the whole home (not the "see more" of a single shelf)
+        sectionContinuation(home)?.let { c -> runCatching { collectShelves(browse("continuation", c), shelves) } }
+
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        if (shelves.isEmpty()) {
+            collectVideos(home, out)
+        } else {
+            val first = shelves.firstOrNull { it.title.contains("recomendad", true) && !it.title.contains("rie", true) } ?: shelves.first()
+            out.putAll(first.items)
+            var next = first.more
+            var pages = 0
+            while (next != null && out.size < 30 && pages < 3) {
+                val res = runCatching { browse("continuation", next!!) }.getOrNull() ?: break
+                val before = out.size
+                collectVideos(res, out)
+                if (out.size == before) break
+                next = findContinuation(res)
+                pages++
+            }
+            // shelves the user already has elsewhere in the app, or that aren't recommendations
+            val skip = Regex("(?i)(assistir mais tarde|watch later|playlist|shorts|s[ée]ries recomend|assistir novamente|watch it again)")
+            val topics = shelves.filter { it !== first && !skip.containsMatchIn(it.title) }.map { it.items.entries.toList() }
+            for (i in 0 until (topics.maxOfOrNull { it.size } ?: 0)) {
+                topics.forEach { t -> t.getOrNull(i)?.let { (k, v) -> out.putIfAbsent(k, v) } }
+            }
         }
-        return items.sortedByDescending { score(it).coerceAtMost(4) }
+        out.values.filter { !it.isShort }.also { if (it.isNotEmpty()) { recsCache = it; recsAt = System.currentTimeMillis() } }
+    }
+
+    /** "A seguir" for this account (same list the TV app shows next to the video) */
+    suspend fun related(videoId: String): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        collectVideos(post("https://www.youtube.com/youtubei/v1/next", tvBody(JSONObject().put("videoId", videoId)), accessToken()), out)
+        out.remove("/watch?v=$videoId")
+        TubioHidden.filter(out.values.filter { !it.isShort }).take(30)
+    }
+
+    private fun collectShelves(node: Any?, out: MutableList<Shelf>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("shelfRenderer")?.let { shelf ->
+                    val items = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+                    collectVideos(shelf, items)
+                    val row = shelf.optJSONObject("content")?.optJSONObject("horizontalListRenderer")
+                    if (items.isNotEmpty()) out += Shelf(shelfTitle(shelf), items, findContinuation(row?.optJSONArray("continuations") ?: shelf))
+                }
+                node.keys().forEach { if (it != "shelfRenderer") collectShelves(node.opt(it), out) }
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectShelves(node.opt(i), out)
+        }
+    }
+
+    private fun sectionContinuation(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("sectionListRenderer")?.optJSONArray("continuations")?.let { c -> findContinuation(c)?.let { return it } }
+                for (k in node.keys()) sectionContinuation(node.opt(k))?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) sectionContinuation(node.opt(i))?.let { return it }
+        }
+        return null
+    }
+
+    /** first non-empty "title" inside the shelf's header (its place changes between versions) */
+    private fun shelfTitle(shelf: JSONObject): String {
+        fun find(node: Any?): String? {
+            when (node) {
+                is JSONObject -> {
+                    text(node.optJSONObject("title")).ifEmpty { node.opt("title") as? String ?: "" }
+                        .trim().takeIf { it.isNotEmpty() }?.let { return it }
+                    for (k in node.keys()) find(node.opt(k))?.let { return it }
+                }
+                is JSONArray -> for (i in 0 until node.length()) find(node.opt(i))?.let { return it }
+            }
+            return null
+        }
+        return find(shelf.opt("headerRenderer") ?: shelf.opt("header")) ?: text(shelf.optJSONObject("title"))
     }
 
     private fun parseDuration(text: String): Long? {
@@ -388,30 +448,12 @@ object TubioAccount {
         return parts.fold(0L) { acc, p -> acc * 60 + p }
     }
 
-    /**
-     * Shelves on the TV home that are the same for everybody (trending, news, Shorts, live now…) — their videos
-     * are what made "Pra você" feel random, so they are skipped; the personal shelves stay.
-     */
-    private val GENERIC_SHELF = Regex(
-        "(?i)(em alta|trending|populares|mais assistid|shorts|ao vivo agora|live now|not[ií]cias|news|" +
-            "esportes|sports|filmes|movies|jogos em alta|gaming|lan[cç]amentos|novidades do youtube|destaques)"
-    )
-
-    private fun shelfTitle(shelf: JSONObject): String =
-        text(shelf.optJSONObject("headerRenderer")?.optJSONObject("shelfHeaderRenderer")?.optJSONObject("title"))
-            .ifEmpty { text(shelf.optJSONObject("title")) }
-
     private fun collectVideos(node: Any?, out: MutableMap<String, com.github.libretube.api.obj.StreamItem>) {
         when (node) {
             is JSONObject -> {
-                node.optJSONObject("shelfRenderer")?.let { shelf ->
-                    val title = shelfTitle(shelf)
-                    if (title.isNotEmpty() && GENERIC_SHELF.containsMatchIn(title)) return@let // skip this shelf
-                    collectVideos(shelf, out)
-                }
                 node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, tile) } } }
                 node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, l) } } }
-                node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel" && it != "shelfRenderer") collectVideos(node.opt(it), out) }
+                node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel") collectVideos(node.opt(it), out) }
             }
             is JSONArray -> for (i in 0 until node.length()) collectVideos(node.opt(i), out)
         }

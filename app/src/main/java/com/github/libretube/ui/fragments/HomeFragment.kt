@@ -62,6 +62,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     )
     private val heroHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var accountRecsShown = false
+    private var accountRecsFailed = false
     private var accountRecs: List<StreamItem> = emptyList()
     private val heroAutoScroll = object : Runnable {
         override fun run() {
@@ -157,6 +158,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.refresh.setOnRefreshListener {
             binding.refresh.isRefreshing = true
             fetchHomeFeed()
+            loadAccountRecommendations(force = true) // puxar pra baixo pede recomendações novas
         }
 
         binding.trendingRegion.setOnClickListener {
@@ -259,6 +261,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             TrendsViewModel.TrendingStreams(region, trendingStreams.streams)
         )
 
+        // LUMEN TUBIO: signed in + "Tudo" -> never fill the screen with what is trending for everybody
+        if (awaitingAccountRecs()) return
         makeVisible(binding.trendingRV, binding.trendingTV)
         // LUMEN TUBIO: signed in + "Tudo" -> the account's recommendations stay here; a category tab shows its trending
         val tab = PreferenceHelper.getString("tubio_home_tab", "")
@@ -277,6 +281,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         if (streamItems == null) return
         updateChannelBubbles()
 
+        if (awaitingAccountRecs()) return
         makeVisible(binding.featuredRV, binding.featuredTV)
         val feedVideos = streamItems.take(FOR_YOU_COUNT)
 
@@ -285,7 +290,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         showHero(streamItems)
     }
 
-    /** "Recomendados" = the rest of the account's recommendations (after the 12 in "Pra você") */
+    /** "Recomendados" = the rest of the account's recommendations (after the first ones in "Pra você") */
     private fun showAccountRecommendedRow() {
         val b = _binding ?: return
         val rest = accountRecs.drop(FOR_YOU_COUNT).ifEmpty { accountRecs }
@@ -296,11 +301,14 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     /** LUMEN TUBIO: when signed in, "Pra você" and the banner come from the account's YouTube home */
-    private fun loadAccountRecommendations() {
+    private fun awaitingAccountRecs() = com.github.libretube.helpers.TubioAccount.isLoggedIn && !accountRecsShown &&
+        !accountRecsFailed && PreferenceHelper.getString("tubio_home_tab", "").isEmpty()
+
+    private fun loadAccountRecommendations(force: Boolean = false) {
         if (!com.github.libretube.helpers.TubioAccount.isLoggedIn) return
         viewLifecycleOwner.lifecycleScope.launch {
             var reason = ""
-            val recs = runCatching { com.github.libretube.helpers.TubioAccount.homeRecommendations() }
+            val recs = runCatching { com.github.libretube.helpers.TubioAccount.homeRecommendations(force) }
                 .onFailure { reason = it.javaClass.simpleName + ": " + (it.message ?: "").take(50) }
                 .getOrNull().orEmpty()
                 .filter { !it.isShort }
@@ -309,9 +317,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 // tell the user why "Pra você" is still the generic list, so it can be fixed
                 android.widget.Toast.makeText(requireContext(),
                     getString(R.string.tubio_recs_failed, reason.ifEmpty { "0" }), android.widget.Toast.LENGTH_LONG).show()
+                accountRecsFailed = true
+                showFeed(homeViewModel.feed.value)
+                showTrending(homeViewModel.trending.value)
                 return@launch
             }
             accountRecsShown = true
+            accountRecsFailed = false
             accountRecs = recs
             makeVisible(b.featuredRV, b.featuredTV)
             feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(recs).take(FOR_YOU_COUNT))
