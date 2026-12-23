@@ -7,7 +7,7 @@
     android:background="@drawable/tubio_chip_pill"
     android:drawablePadding="8dp"
     android:duplicateParentState="true"
-    android:fontFamily="@font/archivo"
+    android:fontFamily="@font/nunito"
     android:gravity="center"
     android:paddingStart="16dp"
     android:paddingEnd="18dp"

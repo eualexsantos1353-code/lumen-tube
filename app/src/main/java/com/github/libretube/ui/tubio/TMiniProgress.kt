@@ -14,7 +14,7 @@ class TMiniProgress @JvmOverloads constructor(c: Context, attrs: AttributeSet? =
     var fraction = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
     override fun onDraw(cv: Canvas) {
-        p.color = 0x29FFFFFF; cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
+        p.color = T.TRACK; cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
         p.color = T.RED; cv.drawRect(0f, 0f, width * fraction, height.toFloat(), p)
     }
 }
@@ -31,7 +31,7 @@ class TSeek(c: Context, private val onSeek: (Float) -> Unit) : View(c) {
         val y = dp(24).toFloat(); val h = dp(2).toFloat()
         val f = if (dragging) drag else fraction
         val x = x0 + (x1 - x0) * f
-        p.color = 0x38FFFFFF; cv.drawRoundRect(x0, y - h, x1, y + h, h, h, p)
+        p.color = T.TRACK; cv.drawRoundRect(x0, y - h, x1, y + h, h, h, p)
         p.color = T.RED; cv.drawRoundRect(x0, y - h, x, y + h, h, h, p)
         cv.drawCircle(x, y, dp(if (dragging) 9 else 7).toFloat(), p)
     }

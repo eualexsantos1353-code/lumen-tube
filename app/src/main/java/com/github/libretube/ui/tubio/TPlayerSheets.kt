@@ -30,7 +30,7 @@ class TChaptersSheet(c: Context, chapters: List<ChapterSegment>, durationSec: Lo
                 if (ch.highlightDrawable != null) th.image.setImageDrawable(ch.highlightDrawable) else ImageHelper.loadImage(ch.image, th.image)
                 put(th, 104, r = 14)
                 put(c.col {
-                    put(c.tText(ch.title, 15.5f, if (i == now) 800 else 700, if (i == now) 0xFFFF5A52.toInt() else T.TXT, 2, 1.3f), MATCH)
+                    put(c.tText(ch.title, 15.5f, if (i == now) 800 else 700, if (i == now) T.ACC else T.TXT, 2, 1.3f), MATCH)
                     put(c.tText(if (end > ch.start) "Dura " + TFmt.time(end - ch.start) else "", 13f, 500, T.MUT, 1), MATCH, t = 3)
                 }, weight = 1f)
                 put(c.tText(TFmt.time(ch.start), 14f, 700, T.MUT, 1), l = 12)
@@ -60,8 +60,8 @@ class TSpeedSheet(c: Context, private val player: MediaController) : TSheet(c) {
         val strip = c.row { padDp(20, 0, 11, 0) }
         speeds.forEach { s ->
             val on = kotlin.math.abs(s - speed) < 0.01f
-            strip.put(c.tText(label(s), 14f, 700, if (on) 0xFF000000.toInt() else T.TXT, 1).apply {
-                gravity = Gravity.CENTER; padDp(17, 0, 17, 0); background = shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL2, dp(12).toFloat()); tap { set(s, tone) }
+            strip.put(c.tText(label(s), 14f, 700, if (on) T.ONT else T.TXT, 1).apply {
+                gravity = Gravity.CENTER; padDp(17, 0, 17, 0); background = shape(if (on) T.ON else T.PANEL2, dp(12).toFloat()); tap { set(s, tone) }
             }, WRAP, 46, r = 9)
         }
         body.put(HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; overScrollMode = android.view.View.OVER_SCROLL_NEVER; addView(strip) }, MATCH, t = 14)

@@ -28,13 +28,13 @@ class BottomSheetAdapter(
             removeAllViews()
             item.drawable?.let { id ->
                 put(ImageView(c).apply {
-                    setImageResource(id); imageTintList = ColorStateList.valueOf(0xFFE8E8EC.toInt())
-                    background = oval(0x12FFFFFF); padDp(10, 10, 10, 10)
+                    setImageResource(id); imageTintList = ColorStateList.valueOf(T.SOFT)
+                    background = oval(T.VEIL); padDp(10, 10, 10, 10)
                 }, 42, 42, r = 14)
             }
             put(c.tText(item.title.getText(c), 15.5f, if (item.isSelected) 800 else 600, lines = 2), weight = 1f)
             item.getCurrent()?.getText(c)?.let { put(c.tText(it, 14f, 700, T.MUT, 1).apply { maxWidth = dp(150) }, l = 12) }
-            if (item.isSelected) put(c.tIcon("check", 15f, 0xFF000000.toInt(), 2.6f).apply { background = oval(0xFFFFFFFF.toInt()) }, 26, 26, l = 12)
+            if (item.isSelected) put(c.tIcon("check", 15f, T.ONT, 2.6f).apply { background = oval(T.ON) }, 26, 26, l = 12)
             isSelected = item.isSelected
             tap { item.onClick.invoke(); listener.invoke(holder.bindingAdapterPosition.coerceAtLeast(0)) }
         }

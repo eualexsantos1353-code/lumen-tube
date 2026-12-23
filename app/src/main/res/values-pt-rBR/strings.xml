@@ -543,7 +543,7 @@
     <string name="courses">Cursos</string>
     <string name="comment_verified">Verificado</string>
     <string name="comment_pinned">Fixado</string>
-    <string name="welcome">Bem-vindo ao Lumen Tubio! Para começar, selecione um modo de sincronização abaixo para decidir se deseja sincronizar seus dados de usuário entre dispositivos.</string>
+    <string name="welcome">Bem-vindo ao Vibe! Para começar, selecione um modo de sincronização abaixo para decidir se deseja sincronizar seus dados de usuário entre dispositivos.</string>
     <string name="choose_instance">Por favor, escolha uma instância primeiro!</string>
     <string name="choose_instance_long">Escolha uma instância do Piped na lista abaixo. A instância do Piped atuará como intermediária entre você e o YouTube. Essas instâncias estão localizadas em diferentes lugares físicos, indicados pelas respectivas bandeiras dos países. Instâncias fisicamente mais próximas de você provavelmente serão mais rápidas do que aquelas que estão mais distantes. Você pode alterar a instância utilizada nas configurações a qualquer momento.</string>
     <string name="load_data_from">Carregar dados do YouTube de</string>
@@ -636,7 +636,7 @@
     <string name="tubio_minutes_left">faltam %1$d min</string>
     <string name="tubio_stat_hours">Assistido</string>
     <string name="tubio_hours_short">%1$d h</string>
-    <string name="tubio_search_lumen">Pesquisar no Lumen…</string>
+    <string name="tubio_search_lumen">Pesquisar no Vibe…</string>
     <string name="tubio_downloaded">Baixados</string>
     <string name="tubio_new">Novo</string>
     <string name="tubio_live_badge">AO VIVO</string>

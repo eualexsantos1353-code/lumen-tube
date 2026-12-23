@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vb_bg">#F7F8FA</color>
+    <color name="vb_panel">#FFFFFF</color>
+    <color name="vb_panel2">#EDEFF3</color>
+    <color name="vb_txt">#16222E</color>
+    <color name="vb_mut">#5B6F82</color>
+    <color name="vb_line">#E2E6EC</color>
+    <color name="vb_red">#D81E10</color>
+    <color name="vb_sheet">#FFFFFF</color>
+    <bool name="vb_light">true</bool>
+</resources>

@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="@string/tubio_login_wait"
-        android:textColor="#C9C9CF"
+        android:textColor="@color/vb_mut"
         android:textSize="14.5sp" />
 
     <TextView
@@ -27,7 +27,7 @@
         android:paddingHorizontal="22dp"
         android:paddingVertical="12dp"
         android:text="······"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/vb_txt"
         android:textIsSelectable="true"
         android:textSize="30sp"
         android:textStyle="bold" />
@@ -49,7 +49,7 @@
         android:layout_marginTop="12dp"
         android:gravity="center"
         android:text="@string/tubio_login_note"
-        android:textColor="#8E8E95"
+        android:textColor="@color/vb_mut"
         android:textSize="12.5sp" />
 
 </LinearLayout>

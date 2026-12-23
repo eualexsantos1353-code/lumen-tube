@@ -49,7 +49,7 @@ abstract class TScreen : Fragment() {
                 override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), statusInset() + dp(6))
             }.apply {
                 background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+                    intArrayOf(T.bg(0xF5), T.bg(0xE6), T.bg(0xB0), T.bg(0)))
             }, FrameLayout.LayoutParams(MATCH, WRAP))
         }
     }

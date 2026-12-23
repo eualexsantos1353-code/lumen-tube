@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/vw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/vw_bg" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+    <ImageView android:id="@+id/vw_art" android:layout_width="54dp" android:layout_height="54dp" android:contentDescription="Abrir o Vibe" android:scaleType="fitCenter" android:src="@drawable/vibe_sphere" />
+    <LinearLayout android:id="@+id/vw_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.09" android:text="VIBE" android:textColor="#FFB3AB" android:textSize="10sp" android:textStyle="bold" />
+        <TextView android:id="@+id/vw_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="2" android:text="Toca uma música" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+        <TextView android:id="@+id/vw_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="Abre o Vibe pra começar" android:textColor="#BFFFFFFF" android:textSize="12sp" />
+    </LinearLayout>
+    <ImageButton android:id="@+id/vw_prev" android:layout_width="40dp" android:layout_height="48dp" android:background="@null" android:contentDescription="Anterior" android:scaleType="center" android:src="@drawable/vw_prev" />
+    <ImageButton android:id="@+id/vw_play" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/vw_white" android:contentDescription="Tocar" android:scaleType="center" android:src="@drawable/vw_play" />
+    <ImageButton android:id="@+id/vw_next" android:layout_width="40dp" android:layout_height="48dp" android:background="@null" android:contentDescription="Próxima" android:scaleType="center" android:src="@drawable/vw_next" />
+</LinearLayout>

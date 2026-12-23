@@ -33,17 +33,17 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
     private val dockColor = 0xEB101013.toInt()
 
     private val face = TAvatar(c, 12f)
-    private val channel = c.tText("", 13.5f, 600, 0xFFE8E8EC.toInt(), 1)
+    private val channel = c.dText("", 13.5f, 600, 0xFFE8E8EC.toInt(), 1)
     private val titleBox: LinearLayout
-    private val tv = c.tIcon("tv", 22f)
-    private val speed = c.tText("1x", 14f, 800, lines = 1)
+    private val tv = c.dIcon("tv", 22f)
+    private val speed = c.dText("1x", 14f, 800, lines = 1)
     private val dock: LinearLayout
     private val top: LinearLayout
     private val row: LinearLayout
     private var full = false
     private var locked = false
 
-    private fun ImageView.icon(name: String, size: Float, color: Int = T.TXT, text: String? = null) {
+    private fun ImageView.icon(name: String, size: Float, color: Int = TD.TXT, text: String? = null) {
         imageTintList = null
         scaleType = ImageView.ScaleType.CENTER
         scaleX = 1f; scaleY = 1f
@@ -91,7 +91,7 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         }
         seek(b.seekButtonRewind.rewindBTN, b.seekButtonRewind.rewindIV, b.seekButtonRewind.rewindTV, "back10", "Voltar $sec segundos")
         seek(b.seekButtonForward.forwardBTN, b.seekButtonForward.forwardIV, b.seekButtonForward.forwardTV, "fwd10", "Avançar $sec segundos")
-        b.playPauseBTN.free().look(T.RED)
+        b.playPauseBTN.free().look(TD.RED)
         b.exoCenterControls.apply {
             setPadding(0, 0, 0, 0); removeAllViews()
             put(b.seekButtonRewind.rewindBTN, 62, 62); put(b.playPauseBTN, 84, 84, l = 40, r = 40); put(b.seekButtonForward.forwardBTN, 62, 62)
@@ -109,11 +109,11 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         b.chapterName.free().apply {
             typeface = T.font(c, 700); sizePx(13.5f); background = shape(glass, dp(99).toFloat()); padDp(14, 0, 8, 0)
             gravity = Gravity.CENTER_VERTICAL; maxWidth = dp(230)
-            compoundDrawableTintList = ColorStateList.valueOf(T.TXT)
+            compoundDrawableTintList = ColorStateList.valueOf(TD.TXT)
         }
         for (i in 0 until b.exoTime.childCount) (b.exoTime.getChildAt(i) as? TextView)?.apply {
             typeface = T.font(c, 700); sizePx(14.5f); includeFontPadding = false
-            if (id == View.NO_ID) { text = " / "; setTextColor(T.MUT) } else if (id == R.id.duration) setTextColor(T.MUT)
+            if (id == View.NO_ID) { text = " / "; setTextColor(TD.MUT) } else if (id == R.id.duration) setTextColor(TD.MUT)
         }
         b.exoTime.apply { free(); gravity = Gravity.CENTER_VERTICAL; background = shape(glass, dp(99).toFloat()); padDp(13, 0, 13, 0) }
         b.fullscreen.free()
@@ -123,7 +123,7 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
             put(dock, WRAP, 56, l = 10); put(b.fullscreen, 56, 56, l = 10)
         }
         b.exoProgress.apply {
-            setPlayedColor(T.RED); setScrubberColor(T.RED)
+            setPlayedColor(TD.RED); setScrubberColor(TD.RED)
             setBufferedColor(0x73FFFFFF); setUnplayedColor(0x40FFFFFF)
         }
         speedLabel(v.player)
@@ -190,3 +190,7 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         else -> "play"
     }, if (full) 38f else 31f)
 }
+
+/** what stands over a video keeps the dark look in the two themes */
+internal object TD { const val BG = 0xFF000000.toInt(); const val PANEL = 0xFF171717.toInt(); const val PANEL2 = 0xFF232323.toInt(); const val LINE = 0x24FFFFFF; const val TXT = 0xFFFFFFFF.toInt()
+    const val MUT = 0xFFB9B9C0.toInt(); const val MUT2 = 0xFF8E8E96.toInt(); const val RED = 0xFFFF453A.toInt(); const val THUMB = 0xFF16161A.toInt() }

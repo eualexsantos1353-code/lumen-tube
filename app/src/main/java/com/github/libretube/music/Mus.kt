@@ -58,7 +58,7 @@ object Mus {
     private val handler = Handler(Looper.getMainLooper())
     /** something other than the position changed */
     val changed = MutableLiveData(0)
-    private fun bump() { changed.value = (changed.value ?: 0) + 1; service?.refresh() }
+    private fun bump() { changed.value = (changed.value ?: 0) + 1; Now.bump(); if (!Now.pod) service?.refresh() }
 
     // ---------------- what is playing ----------------
     var queue: List<Song> = emptyList(); private set
@@ -99,16 +99,41 @@ object Mus {
     val active get() = song != null && (cur != null || loading)
 
     @SuppressLint("StaticFieldLeak") internal var service: MusicService? = null
-    internal val player: ExoPlayer? get() = cur?.p
+    internal val player: ExoPlayer? get() = if (Now.pod) Pod.p else cur?.p
 
     /** the video side pauses when music starts, and the other way around */
     var onStart: () -> Unit = {}
+    private fun starting() { Now.pod = false; Pod.yieldTo(); onStart() }
+    /** the podcast started: only one thing plays at a time */
+    fun yieldTo() { onStart(); if (wanted) pause() }
+    fun wakeService() { service ?: startService() }
+
+    /** songs that "Fila inteligente" put at the end of the queue by itself */
+    var similar: Set<String> = emptySet(); private set
+    private var similarJob: Job? = null
+    private fun keepGoing(s: Song) {
+        if (!V.smart || repeat != 0 || offline || s.local || index < queue.size - 1 || similarJob?.isActive == true) return
+        similarJob = scope.launch {
+            val more = try { MApi.radio(s) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            if (song?.id != s.id || index < queue.size - 1 || !V.smart) return@launch
+            val new = more.filter { m -> queue.none { it.id == m.id } }.take(25)
+            if (new.isEmpty()) return@launch
+            similar = similar + new.map { it.id }; queue = queue + new; if (!shuffle) plain = queue; save(); bump()
+            if (atEnd) next()
+        }
+    }
+    fun setSmart(on: Boolean) {
+        V.smart = on
+        if (on) song?.let { keepGoing(it) }
+        else { val q = queue.filterIndexed { i, x -> i <= index || x.id !in similar }; if (q.size != queue.size) { queue = q; if (!shuffle) plain = q; drop(ready); ready = null; readyFor = null; save() } }
+        bump()
+    }
 
     // ---------------- commands ----------------
     fun play(songs: List<Song>, at: Int = 0, from: String = "", ordered: Boolean = false, ms: Long = 0, shuffled: Boolean = false) {
         if (songs.isEmpty()) return
-        if (offline && songs.none { MLib.downloaded(it.id) }) { app.tToast("Sem internet: essa música não está baixada"); return }
-        plain = songs; origin = from; inOrder = ordered && !shuffled; shuffle = shuffled
+        if (offline && songs.none { MLib.downloaded(it.id) || it.local }) { app.tToast("Sem internet: essa música não está baixada"); return }
+        similar = emptySet(); similarJob?.cancel(); similarJob = null; plain = songs; origin = from; inOrder = ordered && !shuffled; shuffle = shuffled
         queue = if (shuffled) songs.shuffled() else songs
         go(if (shuffled) 0 else at.coerceIn(songs.indices), ms)
     }
@@ -116,7 +141,7 @@ object Mus {
     private fun go(i: Int, ms: Long = 0, auto: Boolean = false, keepClip: Boolean = clipMode) {
         var k = i
         // without internet only what is downloaded plays
-        if (offline) { while (k < queue.size && !MLib.downloaded(queue[k].id)) k++; if (k >= queue.size) { if (!auto) app.tToast("Sem internet: só o que está baixado toca"); stopAtEnd(); return } }
+        if (offline) { while (k < queue.size && !MLib.downloaded(queue[k].id) && !queue[k].local) k++; if (k >= queue.size) { if (!auto) app.tToast("Sem internet: só o que está baixado toca"); stopAtEnd(); return } }
         val s = queue.getOrNull(k) ?: return
         val same = s.id == song?.id && cur?.song?.id == s.id
         index = k; atEnd = false; error = null; wanted = true
@@ -124,7 +149,7 @@ object Mus {
         clipSound = false; clipMode = keepClip && clipMode; startMs = ms
         side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel()
         if (!same) image.release()
-        onStart(); service ?: startService()
+        starting(); service ?: startService()
         val next = ready?.takeIf { readyFor == s.id && ms == 0L }
         if (next != null) { ready = null; readyFor = null; swap(next, true, if (auto) fadeFor() else 0L); after(s); bump(); save(); return }
         drop(ready); ready = null; readyFor = null
@@ -151,7 +176,7 @@ object Mus {
         val c = cur
         if (song == null) return
         if (c == null || error != null) { go(index, startMs); return }
-        wanted = true; onStart(); service ?: startService()
+        wanted = true; starting(); service ?: startService(); service?.attach()
         if (atEnd) { atEnd = false; c.p.seekTo(0) }
         c.p.play(); image.follow(); tick(); bump()
     }
@@ -161,6 +186,7 @@ object Mus {
     fun next(auto: Boolean = false) {
         if (index < queue.size - 1) go(index + 1, auto = auto)
         else if (repeat == 1 && queue.isNotEmpty()) go(0, auto = auto)
+        else if (V.smart && song?.local == false && !offline) { if (auto) stopAtEnd() else app.tToast("Buscando parecidas…"); continueWithSimilar(!auto) }
         else if (!auto) { app.tToast("A fila acabou"); openEnd?.invoke() } else stopAtEnd()
     }
     /** shows the end of the queue, where "Continuar com parecidas" is */
@@ -199,15 +225,15 @@ object Mus {
     private fun edit(q: List<Song>) { queue = q; if (!shuffle) plain = q; inOrder = false; atEnd = false.also { if (atEnd) wanted = false }; drop(ready); ready = null; readyFor = null; save(); bump() }
 
     /** only when the user asks */
-    fun continueWithSimilar() {
-        val s = song ?: return
+    fun continueWithSimilar(jump: Boolean = false) {
+        song ?: return
         val ended = atEnd
         scope.launch {
             val more = try { MApi.radio(queue.last()) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
             val new = more.filter { m -> queue.none { it.id == m.id } }
             if (new.isEmpty()) { app.tToast("Não achei parecidas agora"); return@launch }
-            edit(queue + new); app.tToast("${new.size} parecidas com ${s.artist} na fila")
-            if (ended) next()
+            similar = similar + new.map { it.id }; edit(queue + new)
+            if (ended || jump || atEnd) next()
         }
     }
 
@@ -216,7 +242,7 @@ object Mus {
     var sleepAt = 0L; private set
     fun sleep(min: Int) {
         sleepAt = when (min) { 0 -> 0L; -1 -> -1L; else -> SystemClock.elapsedRealtime() + min * 60_000L }
-        app.tToast(when (min) { 0 -> "Sleep timer desligado"; -1 -> "Para quando essa música acabar"; else -> "Para em $min min" }); bump()
+        app.tToast(when (min) { 0 -> "Dormir desligado"; -1 -> "Para quando essa música acabar"; else -> "Para em $min min" }); bump()
     }
     fun sleepLabel() = when { sleepAt == 0L -> "Desligado"; sleepAt < 0 -> "Fim da música"; else -> "faltam ${maxOf(1, (sleepAt - SystemClock.elapsedRealtime() + 59_999) / 60_000)} min" }
 
@@ -239,14 +265,16 @@ object Mus {
 
     private fun build(video: Boolean): ExoPlayer {
         val sel = DefaultTrackSelector(app)
-        val metered = NetworkHelper.isNetworkMetered(app)
-        sel.setParameters(sel.buildUponParameters().setMaxVideoSize(1280, 720).setMaxAudioBitrate(MLib.maxBitrate(if (metered) MLib.qualityData else MLib.qualityWifi))
+        sel.setParameters(sel.buildUponParameters().setMaxVideoSize(1280, 720).setMaxAudioBitrate(MLib.maxBitrate(MLib.playQuality))
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !video).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, video).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
         val load = if (video) DefaultLoadControl.Builder().setBufferDurationsMs(12_000, 16_000, 800, 1200).setBackBuffer(14_000, true).build()
             else DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 1000, 2000).setBackBuffer(30_000, true).build()
         return ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app))).setTrackSelector(sel).setLoadControl(load)
-            .setHandleAudioBecomingNoisy(!video).setWakeMode(if (video) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK).build().apply { setAudioAttributes(attrs(), false); if (video) volume = 0f }
+            .setHandleAudioBecomingNoisy(!video).setWakeMode(if (video) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK).build().apply { setAudioAttributes(attrs(), false); if (video) volume = 0f else if (Sound.session != 0) setAudioSessionId(Sound.session) }
     }
+
+    /** the sound of a video for the podcast player */
+    internal suspend fun sourceOf(p: ExoPlayer, id: String, meta: MediaMetadata) { val f = MLib.soundFile(id); p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build(); p.source(id, if (f != null) null else load(id), f, meta) }
 
     private fun ExoPlayer.source(id: String, s: Streams?, file: String?, meta: MediaMetadata) {
         fun item(uri: android.net.Uri, mime: String?) = MediaItem.Builder().setMediaId(id).setUri(uri).setMimeType(mime).setMediaMetadata(meta).build()
@@ -265,7 +293,7 @@ object Mus {
     private fun meta(s: Song) = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setArtworkUri(MLib.cover(s)?.toUri()).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
 
     private suspend fun deck(s: Song, source: String, ms: Long): Deck {
-        val file = if (TDemo.on) null else MLib.soundFile(source)
+        val file = if (TDemo.on) null else if (s.local) VLocal.uri(s.id).toString() else MLib.soundFile(source)
         val st = if (file != null || TDemo.on) null else load(source)
         val p = build(false)
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
@@ -287,6 +315,7 @@ object Mus {
             if (old.p.isPlaying) { fading += old to SystemClock.elapsedRealtime(); if (fade > 0) d.p.volume = 0f } else drop(old)
         }
         if (play) d.p.play()
+        Sound.apply()
         service?.attach()
         tick()
     }
@@ -302,7 +331,7 @@ object Mus {
         }
         override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) {
             // a call or another app took the sound, the headphones came out, or the notification was used
-            if (wanted != on && !loading) { wanted = on; if (on) { onStart(); image.follow() } else image.pause(); bump() }
+            if (wanted != on && !loading) { wanted = on; if (on) { starting(); image.follow() } else image.pause(); bump() }
         }
         override fun onPlayerError(e: PlaybackException) {
             val s = song ?: return
@@ -314,13 +343,13 @@ object Mus {
 
     private fun ended() {
         if (cur?.p?.playbackState != Player.STATE_ENDED) return
-        if (sleepAt < 0) { sleepAt = 0; stopAtEnd(); app.tToast("Sleep timer: música pausada"); return }
+        if (sleepAt < 0) { sleepAt = 0; stopAtEnd(); app.tToast("Dormir: música pausada"); return }
         if (repeat == 2) { cur?.p?.seekTo(0); cur?.p?.play(); return }
         next(auto = true)
     }
 
     /** crossfade stays off inside the clip and in an album played in order, where one song runs into the next */
-    private fun fadeFor() = if (clipMode || inOrder || repeat == 2 || sleepAt < 0) 0L else MLib.crossfade * 1000L
+    private fun fadeFor() = if (clipMode || inOrder || repeat == 2 || sleepAt < 0) 0L else V.crossfade * 1000L
 
     private fun upcoming(): Song? = when { repeat == 2 -> null; index < queue.size - 1 -> queue[index + 1]; repeat == 1 && queue.size > 1 -> queue[0]; else -> null }
 
@@ -328,10 +357,13 @@ object Mus {
     private var countedFor: String? = null
     private fun after(s: Song) {
         startMs = 0
+        keepGoing(s)
         side = scope.launch {
+            if (s.local) { clip = null; clipMode = false; image.follow(); bump(); return@launch }
             launch {
                 val c = clips[s.id] ?: try { Box(if (offline) null else MApi.clip(s)).also { clips[s.id] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { Box(null) }
                 clip = c.v
+                if (clip != null && clipWanted == s.id) { clipWanted = null; clipMode = true }
                 if (clip == null) clipMode = false // no clip: back to the music side without a word
                 else if (clipMode) enterClip()
                 image.follow(); bump()
@@ -356,15 +388,16 @@ object Mus {
                     if (f >= 1f) { fading.removeAll { it.first === d }; drop(d); c.p.volume = 1f }
                 }
             } else if (c.p.volume < 1f) c.p.volume = 1f
-            if (sleepAt > 0 && now >= sleepAt) { sleepAt = 0; pause(); app.tToast("Sleep timer: música pausada") }
+            if (sleepAt > 0 && now >= sleepAt) { sleepAt = 0; pause(); app.tToast("Dormir: música pausada") }
             val pos = c.p.currentPosition; val dur = c.p.duration
             if (c.p.isPlaying) {
-                if (countedFor != c.song.id && pos > 20_000) { countedFor = c.song.id; MLib.played(c.song) }
-                if (pos > 30_000 && dur > 0 && !TDemo.on) TubioAccount.reportWatched(c.song.id, pos / 1000, dur / 1000, MLib.history)
+                VStats.tick()
+                if (countedFor != c.song.id && pos > 20_000) { countedFor = c.song.id; MLib.played(c.song); VStats.played(c.song) }
+                if (pos > 30_000 && dur > 0 && !TDemo.on && !c.song.local) TubioAccount.reportWatched(c.song.id, pos / 1000, dur / 1000, MLib.history)
                 if (dur > 0 && !TDemo.on) {
                     val left = dur - pos; val fade = fadeFor()
                     val n = upcoming()
-                    if (n != null && left < 40_000 + fade && readyFor != n.id && prep?.isActive != true && !(offline && !MLib.downloaded(n.id))) {
+                    if (n != null && left < 40_000 + fade && readyFor != n.id && prep?.isActive != true && !(offline && !MLib.downloaded(n.id) && !n.local)) {
                         prep = scope.launch { try { val d = deck(n, n.id, 0); drop(ready); ready = d; readyFor = n.id } catch (e: CancellationException) { throw e } catch (e: Exception) { delay(8000) } }
                     }
                     if (n != null && readyFor == n.id && ready?.p?.playbackState == Player.STATE_READY && sleepAt >= 0 && left <= maxOf(fade, 60L)) next(auto = true)
@@ -392,6 +425,9 @@ object Mus {
         image.follow(); bump()
     }
 
+    /** opened from a list of clips: it goes to the Clipe side as soon as the clip is known */
+    fun wantClip() { if (clip != null) setClip(true) else clipWanted = song?.id }
+    private var clipWanted: String? = null
     private var syncJob: Job? = null
     /** the clip has scenes the song doesn't: its own sound takes over at the same point and stays on both sides */
     private fun enterClip() {
@@ -430,7 +466,7 @@ object Mus {
         fun release() { job?.cancel(); p?.release(); p = null; id = null; if (shown) { shown = false; bump() } }
         fun pause() { p?.pause() }
 
-        private fun allowed(): Boolean = clip != null && view != null && !offline && (clipMode || !NetworkHelper.isNetworkMetered(app) || MLib.loopOnData)
+        private fun allowed(): Boolean = clip != null && view != null && !offline && (clipMode || V.loop && !NetworkHelper.isNetworkMetered(app))
 
         /** brings the picture to where it should be; called whenever the song, the side, the point or play/pause change */
         fun follow() {
@@ -491,7 +527,8 @@ object Mus {
         job?.cancel(); side?.cancel(); prep?.cancel(); syncJob?.cancel(); image.release(); endFades()
         drop(ready); ready = null; readyFor = null; drop(cur); cur = null
         queue = emptyList(); plain = emptyList(); index = 0; clip = null; lyrics = null; clipMode = false; error = null; atEnd = false
-        service?.let { it.detach(); it.stopSelf() }
+        similar = emptySet()
+        service?.let { if (Now.pod) it.attach() else { it.detach(); it.stopSelf() } }
         bump()
     }
 }

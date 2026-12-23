@@ -17,7 +17,7 @@
         android:id="@+id/player_scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="#050506"
+        android:background="@color/vb_bg"
         android:overScrollMode="never"
         android:scrollbars="none"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -99,10 +99,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:fontFamily="@font/archivo_700"
+            android:fontFamily="@font/nunito_700"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/vb_txt"
             android:textSize="15sp" />
 
         <TextView
@@ -111,10 +111,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:fontFamily="@font/archivo_500"
+            android:fontFamily="@font/nunito_500"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="#B9B9C0"
+            android:textColor="@color/vb_mut"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -134,7 +134,7 @@
         android:id="@+id/tubio_cover_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#050506"
+        android:background="@color/vb_bg"
         android:elevation="2dp"
         android:overScrollMode="never"
         android:scrollbars="none"

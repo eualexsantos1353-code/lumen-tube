@@ -3,7 +3,7 @@
     <item>
         <inset android:insetLeft="3dp" android:insetRight="3dp" android:insetTop="4dp" android:insetBottom="4dp">
             <shape android:shape="oval">
-                <solid android:color="#1F1F22" />
+                <solid android:color="@color/vb_panel2" />
             </shape>
         </inset>
     </item>

@@ -40,9 +40,9 @@
                         android:padding="3dp"
                         android:scaleType="centerCrop"
                         android:src="@drawable/ic_person"
-                        android:background="#1D1D20"
+                        android:background="@color/vb_panel2"
                         app:shapeAppearanceOverlay="@style/CircleImageView"
-                        app:strokeColor="#FF1F1F"
+                        app:strokeColor="@color/vb_red"
                         app:strokeWidth="2.5dp" />
 
                     <LinearLayout
@@ -57,11 +57,11 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
-                            android:fontFamily="@font/archivo"
+                            android:fontFamily="@font/nunito"
                             android:textFontWeight="900"
                             android:maxLines="1"
                             android:text="@string/tubio_sign_in"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/vb_txt"
                             android:textSize="24sp" />
 
                         <TextView
@@ -72,7 +72,7 @@
                             android:ellipsize="end"
                             android:maxLines="2"
                             android:text="@string/tubio_sign_in_hint"
-                            android:textColor="#A7A7AE"
+                            android:textColor="@color/vb_mut"
                             android:textSize="13.5sp" />
                     </LinearLayout>
 
@@ -81,7 +81,7 @@
                         android:layout_height="26dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_arrow_right"
-                        app:tint="#FFFFFF" />
+                        app:tint="@color/vb_txt" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -106,7 +106,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-black"
                             android:text="–"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/vb_txt"
                             android:textSize="24sp" />
 
                         <TextView
@@ -114,7 +114,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/tubio_stat_watched"
-                            android:textColor="#A7A7AE"
+                            android:textColor="@color/vb_mut"
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
@@ -132,7 +132,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-black"
                             android:text="–"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/vb_txt"
                             android:textSize="24sp" />
 
                         <TextView
@@ -140,7 +140,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/tubio_stat_subs"
-                            android:textColor="#A7A7AE"
+                            android:textColor="@color/vb_mut"
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
@@ -158,7 +158,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-black"
                             android:text="–"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/vb_txt"
                             android:textSize="24sp" />
 
                         <TextView
@@ -166,7 +166,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/tubio_stat_hours"
-                            android:textColor="#A7A7AE"
+                            android:textColor="@color/vb_mut"
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
@@ -217,7 +217,7 @@
                         android:layout_marginTop="14dp"
                         android:layout_marginBottom="8dp"
                         android:text="@string/tubio_52_weeks"
-                        android:textColor="#A7A7AE"
+                        android:textColor="@color/vb_mut"
                         android:textSize="12sp" />
 
                     <com.github.libretube.ui.views.TubioYearGrid

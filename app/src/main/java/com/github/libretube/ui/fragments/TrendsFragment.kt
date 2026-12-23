@@ -54,7 +54,7 @@ class TrendsFragment : TScreen() {
     override fun build() {
         input = EditText(ctx).apply {
             background = null
-            hint = "Pesquisar no Lumen…"
+            hint = "Pesquisar no Vibe…"
             setHintTextColor(T.MUT2); setTextColor(T.TXT)
             typeface = T.font(ctx, 500); sizePx(15.5f)
             setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT
@@ -65,7 +65,7 @@ class TrendsFragment : TScreen() {
             setOnFocusChangeListener { _, f -> if (f) suggest() else hideSuggestions() }
         }
         clear = ctx.tIcon("close", 19f, T.MUT).apply {
-            background = oval(0x14FFFFFF); contentDescription = "Limpar busca"; isVisible = false
+            background = oval(T.VEIL); contentDescription = "Limpar busca"; isVisible = false
             tap { input.setText(""); showKeyboard() }
         }
         chips = TChips(ctx) { i -> pick(cats[i].label) }
@@ -73,7 +73,7 @@ class TrendsFragment : TScreen() {
         header = ctx.col {
             put(ctx.screenHeader("Explorar", 24, 4, tvButton()), MATCH)
             put(ctx.row {
-                background = shape(0x12FFFFFF, dp(99).toFloat(), dp(1), T.LINE); padDp(20, 0, 4, 0)
+                background = shape(T.VEIL, dp(99).toFloat(), dp(1), T.LINE); padDp(20, 0, 4, 0)
                 put(ctx.tIcon("search", 22f, T.MUT), 22, 22, r = 11)
                 put(input, h = 56, weight = 1f)
                 put(clear, 48, 48, l = 4)

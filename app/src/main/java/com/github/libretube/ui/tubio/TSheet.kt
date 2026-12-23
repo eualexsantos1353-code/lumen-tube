@@ -38,10 +38,10 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
     init {
         panel.orientation = LinearLayout.VERTICAL
         val r = c.dp(30).toFloat()
-        panel.background = GradientDrawable().apply { setColor(0xFF101013.toInt()); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setStroke(c.dp(1), T.LINE) }
+        panel.background = GradientDrawable().apply { setColor(T.SHEET); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setStroke(c.dp(1), T.LINE) }
         panel.clipToOutline = true
         panel.isClickable = true
-        val grab = FrameLayout(c).apply { put(View(c).apply { background = shape(0xFF3D3D45.toInt(), c.dp(99).toFloat()) }, 44, 5, Gravity.CENTER) }
+        val grab = FrameLayout(c).apply { put(View(c).apply { background = shape(T.TRACK, c.dp(99).toFloat()) }, 44, 5, Gravity.CENTER) }
         panel.put(head, MATCH)
         head.put(grab, MATCH, 29)
         dragHandle(head)
@@ -72,7 +72,7 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
             if (android.os.Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             WindowCompat.setDecorFitsSystemWindows(this, false)
             statusBarColor = Color.TRANSPARENT; navigationBarColor = Color.TRANSPARENT
-            WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars = false
+            WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars = T.light
             // over a video in full screen the phone's bars stay hidden
             if (context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
                 WindowCompat.getInsetsController(this, decorView).hide(WindowInsetsCompat.Type.systemBars())
@@ -133,9 +133,9 @@ class TListSheet(c: Context, title: String, private var emptyTitle: String, priv
         body.removeAllViews()
         if (items.isEmpty()) body.put(context.emptyBlock(emptyTitle, emptyText), MATCH)
         if (inOrder && items.size > 1) body.put(context.row {
-            gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), dp(99).toFloat())
-            put(context.tIcon("play", 19f, 0xFF000000.toInt()), 20, 20, r = 9)
-            put(context.tText("Tocar tudo · ${items.size}", 16f, 800, 0xFF000000.toInt(), 1))
+            gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat())
+            put(context.tIcon("play", 19f, T.ONT), 20, 20, r = 9)
+            put(context.tText("Tocar tudo · ${items.size}", 16f, 800, T.ONT, 1))
             tap { dismiss(); context.openVideo(items.first(), autoStart = true, list = items) }
         }, MATCH, 52, l = 20, t = 2, r = 20, b = 12)
         items.forEach { i ->

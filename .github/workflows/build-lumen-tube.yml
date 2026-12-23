@@ -1,6 +1,6 @@
 # LUMEN TUBIO (celular): builds the signed APK and publishes the release the in-app updater reads
 # (ExternalApi -> releases/latest of this repo; the release name holds the version).
-name: Build Lumen Tubio (celular)
+name: Build Vibe (celular)
 
 on:
   workflow_dispatch:
@@ -58,6 +58,6 @@ jobs:
         run: |
           ls -la app/build/outputs/apk/release/
           APK=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
-          cp "$APK" "$RUNNER_TEMP/LumenTubio-celular.apk"
-          gh release create "$TAG" "$RUNNER_TEMP/LumenTubio-celular.apk" \
-            --title "Lumen Tubio $VNAME" --notes "${{ github.event.inputs.changelog }}" --latest
+          cp "$APK" "$RUNNER_TEMP/Vibe-celular.apk"
+          gh release create "$TAG" "$RUNNER_TEMP/Vibe-celular.apk" \
+            --title "Vibe $VNAME" --notes "${{ github.event.inputs.changelog }}" --latest

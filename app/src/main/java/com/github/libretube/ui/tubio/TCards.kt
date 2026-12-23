@@ -54,8 +54,8 @@ class TThumb(c: Context, private val ratio: Float, radius: Float) : FrameLayout(
 }
 
 /** round channel picture; the channel's initial while there is no picture */
-class TAvatar(c: Context, private val letterSize: Float = 16f) : FrameLayout(c) {
-    private val letter = c.tText("", letterSize, 800, 0xFFE8E8EC.toInt(), 1).apply { gravity = Gravity.CENTER }
+class TAvatar(c: Context, private val letterSize: Float = 16f, letterColor: Int = T.SOFT) : FrameLayout(c) {
+    private val letter = c.tText("", letterSize, 800, letterColor, 1).apply { gravity = Gravity.CENTER }
     private val img = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     init {
         background = oval(T.PANEL2)
@@ -79,7 +79,7 @@ object TAvatars {
 }
 
 private fun Context.seal(size: Float = 13f, bg: Int = T.BLACK85, weight: Int = 700, radius: Float = 7f, h: Int = 8, v: Int = 3) =
-    tText("", size, weight, lines = 1).apply { background = shape(bg, dp(radius).toFloat()); padDp(h, v, h, v) }
+    dText("", size, weight, lines = 1).apply { background = shape(bg, dp(radius).toFloat()); padDp(h, v, h, v) }
 
 /** duration on the right, AO VIVO / Novo on the left */
 private class Seals(c: Context, f: FrameLayout, small: Boolean = false) {
@@ -190,7 +190,7 @@ class TWideCard(c: Context, private val cont: Boolean) : LinearLayout(c) {
 @SuppressLint("ViewConstructor")
 class TShortCard(c: Context) : FrameLayout(c) {
     private val thumb = TThumb(c, 15f / 9f, 20f)
-    private val title = c.tText("", 14.5f, 800, lines = 3, lineHeight = 1.28f)
+    private val title = c.dText("", 14.5f, 800, lines = 3, lineHeight = 1.28f)
     private val meta = c.tText("", 13f, 600, 0xFFDCDCE2.toInt(), 2, 1.35f)
     private var item: StreamItem? = null
     init {
@@ -244,7 +244,7 @@ class TNextItem(c: Context) : LinearLayout(c) {
 }
 
 /** a horizontal row that never leaves the first card glued to the edge (snap keeps the 20 dp margin) */
-class TRow<V : View>(c: Context, private val widthDp: Int, gapDp: Int = 16, snap: Boolean = true, private val make: () -> V, private val bind: (V, Int) -> Unit) : RecyclerView(c) {
+class TRow<V : View>(c: Context, private val widthDp: Int, gapDp: Int = 16, snap: Boolean = true, private val pad: Int = 20, private val make: () -> V, private val bind: (V, Int) -> Unit) : RecyclerView(c) {
     private var count = 0
     private val ad = object : Adapter<ViewHolder>() {
         override fun getItemCount() = count
@@ -259,7 +259,7 @@ class TRow<V : View>(c: Context, private val widthDp: Int, gapDp: Int = 16, snap
         adapter = ad
         clipToPadding = false
         overScrollMode = OVER_SCROLL_NEVER
-        padDp(20, 2, 4, 8)
+        padDp(pad, 2, 4, 8)
         isNestedScrollingEnabled = false
         itemAnimator = null
         if (snap) StartSnap().attachToRecyclerView(this)
@@ -287,6 +287,7 @@ sealed class TItem {
     class Posters(val a: StreamItem, val b: StreamItem?) : TItem()
     class Track(val song: com.github.libretube.music.Song, val rank: Int = 0, val sub: String? = null, val more: (() -> Unit)? = null, val open: () -> Unit) : TItem()
     class Lib(val title: String, val sub: String, val art: String?, val round: Boolean = false, val hold: (() -> Unit)? = null, val open: () -> Unit) : TItem()
+    class Ep(val ep: com.github.libretube.music.Episode, val from: String, val rank: Int = 0) : TItem()
 }
 
 class TList(c: Context) : RecyclerView(c) {
@@ -302,6 +303,7 @@ class TList(c: Context) : RecyclerView(c) {
             is TItem.Posters -> 3
             is TItem.Track -> 4
             is TItem.Lib -> 5
+            is TItem.Ep -> 6
             is TItem.Block -> blocks.getOrPut(i.view) { (100 + blocks.size).also { byType[it] = i.view } }
         }
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -310,6 +312,7 @@ class TList(c: Context) : RecyclerView(c) {
                 2 -> TNextItem(parent.context)
                 4 -> com.github.libretube.music.MTrackRow(parent.context)
                 5 -> com.github.libretube.music.MLibRow(parent.context)
+                6 -> com.github.libretube.music.VEpRow(parent.context)
                 3 -> parent.context.row {
                     gravity = Gravity.TOP
                     layoutParams = LayoutParams(MATCH, WRAP)
@@ -326,6 +329,7 @@ class TList(c: Context) : RecyclerView(c) {
                 is TItem.Next -> (holder.itemView as TNextItem).bind(i.item, i.sub ?: TFmt.short(i.item), i.open)
                 is TItem.Track -> (holder.itemView as com.github.libretube.music.MTrackRow).bind(i)
                 is TItem.Lib -> (holder.itemView as com.github.libretube.music.MLibRow).bind(i)
+                is TItem.Ep -> (holder.itemView as com.github.libretube.music.VEpRow).bind(i.ep, i.from, i.rank)
                 is TItem.Posters -> (holder.itemView as LinearLayout).let { row ->
                     (row.getChildAt(0) as TShortCard).bind(i.a, sub(i.a))
                     (row.getChildAt(1) as TShortCard).let { p -> p.visibility = if (i.b == null) View.INVISIBLE else View.VISIBLE; i.b?.let { p.bind(it, sub(it)) } }
@@ -357,8 +361,10 @@ class TList(c: Context) : RecyclerView(c) {
     override fun onAttachedToWindow() { super.onAttachedToWindow(); room(); post { room() } }
     /** profile and album pages: the picture goes up to the top edge and two fixed buttons stay at the bottom */
     var bleed = false
+    /** Música and Podcast keep a taller mini player over the bar */
+    var tall = false
     private fun room() {
-        val t = if (bleed) 0 else statusInset(); val b = navInset() + dp(if (bleed) 210 else 124)
+        val t = if (bleed) 0 else statusInset(); val b = navInset() + dp(if (bleed) 210 else if (tall) 176 else 124)
         if (paddingTop != t || paddingBottom != b) setPadding(0, t, 0, b)
     }
 
@@ -385,8 +391,8 @@ fun Context.emptyBlock(title: String, text: String, button: String? = null, onTa
     padDp(34, 52, 34, 52)
     put(tText(title, 18f, 800).apply { gravity = Gravity.CENTER })
     put(tText(text, 15f, 500, T.MUT, lineHeight = 1.6f).apply { gravity = Gravity.CENTER }, t = 6)
-    if (button != null) put(tText(button, 14f, 800, 0xFF000000.toInt()).apply {
-        background = shape(0xFFFFFFFF.toInt(), dp(99).toFloat()); gravity = Gravity.CENTER; padDp(22, 0, 22, 0); tap { onTap() }
+    if (button != null) put(tText(button, 14f, 800, T.ONT).apply {
+        background = shape(T.ON, dp(99).toFloat()); gravity = Gravity.CENTER; padDp(22, 0, 22, 0); tap { onTap() }
     }, WRAP, 48, t = 16)
 }
 
@@ -403,7 +409,7 @@ class TSkeleton(c: Context, private val big: Boolean = false) : View(c) {
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
     override fun onDraw(cv: android.graphics.Canvas) {
         val w = width.toFloat()
-        p.shader = android.graphics.LinearGradient(w * x, 0f, w * (x + .6f), 0f, intArrayOf(0xFF141417.toInt(), 0xFF222228.toInt(), 0xFF141417.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        p.shader = android.graphics.LinearGradient(w * x, 0f, w * (x + .6f), 0f, intArrayOf(T.PANEL, T.PANEL2, T.PANEL), null, android.graphics.Shader.TileMode.CLAMP)
         val r = dp(20).toFloat(); val m = dp(20).toFloat(); val g = dp(14)
         if (big) {
             val hh = (w - 2 * m) * 9 / 16

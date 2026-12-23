@@ -537,7 +537,7 @@ class DownloadService : LifecycleService() {
         notificationManager = getSystemService()!!
 
         summaryNotificationBuilder = Builder(this, DOWNLOAD_CHANNEL_NAME)
-            .setSmallIcon(R.drawable.ic_launcher_lockscreen)
+            .setSmallIcon(R.drawable.vibe_status)
             .setContentTitle(getString(R.string.downloading))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setGroup(DOWNLOAD_NOTIFICATION_GROUP)

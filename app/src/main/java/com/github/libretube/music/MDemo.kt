@@ -27,5 +27,6 @@ object MDemo {
     fun clip(s: Song) = if (s.id == all[4].id) null else Clip(s.id, s.sec)
     fun lyrics(s: Song, sec: Int) = if (s.id == all[5].id) null else listOf("(letra de exemplo)", "A noite cai devagar na cidade", "E o som atravessa a janela", "Cada nota conta uma saudade", "Que a gente guarda e revela", "Se o refrão voltar de novo", "Canta junto, sem pressa")
         .let { l -> Lyrics(l.mapIndexed { i, t -> LyricLine(i * 4000L, t) }, "Fonte: exemplo") }
+    fun explore() = MApi.Explore(albums, all.drop(2), all.take(5).map { it.copy(video = true) })
     val recent get() = listOf(0, 1, 3, 7, 2).map { all[it] }
 }

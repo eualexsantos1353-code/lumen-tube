@@ -115,7 +115,7 @@ class TSettingsSheet(c: Context, private val onAutoplay: () -> Unit = {}) : TShe
             context.tToast(if (PlayerHelper.autoPlayEnabled) "Reprodução automática ligada" else "Reprodução automática desligada")
         }
         extra?.invoke(this)
-        if (extra == null) line("Ajustes de música", "Qualidade, crossfade, clipe em loop e sleep timer", value("")) { dismiss(); com.github.libretube.music.MSheets.settingsSheet(context) }
+        if (extra == null) line("Configurações do Vibe", "Áudio, reprodução, podcast, downloads, avisos e tema", value("")) { dismiss(); com.github.libretube.music.MHost.of(context)?.page("config") }
         line("Avançado", "Player, conta, downloads, aparência e o resto", value("")) {
             dismiss(); context.startActivity(Intent(context, SettingsActivity::class.java))
         }
@@ -142,7 +142,7 @@ class TNextSheet(c: Context, private val queueAfter: (StreamItem) -> List<Stream
         body.put(th, MATCH, l = 20, r = 20)
         body.put(c.tText(i.title.orEmpty(), 19f, 800, lines = 3, lineHeight = 1.3f), MATCH, l = 22, t = 16, r = 22)
         body.put(c.tText(TFmt.line(i), 13.5f, 500, T.MUT, 2), MATCH, l = 22, t = 6, r = 22)
-        body.put(c.tText("Continuar", 16f, 800).apply { gravity = Gravity.CENTER; background = shape(T.RED, dp(99).toFloat()); tap { dismiss(); onPlay(i) } }, MATCH, 54, l = 20, t = 18, r = 20)
+        body.put(c.dText("Continuar", 16f, 800).apply { gravity = Gravity.CENTER; background = shape(T.RED, dp(99).toFloat()); tap { dismiss(); onPlay(i) } }, MATCH, 54, l = 20, t = 18, r = 20)
         body.put(c.tText("Cancelar", 15f, 700).apply { gravity = Gravity.CENTER; background = shape(T.PANEL2, dp(99).toFloat()); tap { dismiss() } }, MATCH, 52, l = 20, t = 10, r = 20)
         val q = queueAfter(i).take(3)
         if (q.isNotEmpty()) {

@@ -544,7 +544,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             binding.tubioCoverScrim.apply {
                 layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
                 background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+                    intArrayOf(T.bg(0xF5), T.bg(0xE6), T.bg(0xB0), T.bg(0)))
             }
             // the cover itself stays clean: it only shows up once the title is reaching the top
             binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
@@ -722,7 +722,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         val b = _binding ?: return
         if (miniStyle == small) return
         miniStyle = small
-        b.mainContainer.background = if (small) com.github.libretube.ui.tubio.shape(0xF518181C.toInt(), 20 * resources.displayMetrics.density, 1.coerceAtLeast(resources.displayMetrics.density.toInt()), 0x24FFFFFF)
+        b.mainContainer.background = if (small) com.github.libretube.ui.tubio.shape(T.PANEL, 20 * resources.displayMetrics.density, 1.coerceAtLeast(resources.displayMetrics.density.toInt()), T.LINE)
             else android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK)
         b.root.setBackgroundColor(if (small) android.graphics.Color.TRANSPARENT else T.BG)
         b.miniChannel.text = b.miniChannel.text.ifEmpty { com.github.libretube.ui.tubio.TFmt.channel(page.current ?: return) }

@@ -66,7 +66,7 @@ class TubioAutoDownloadWorker(context: Context, params: WorkerParameters) : Coro
             android.content.Intent(c, com.github.libretube.ui.activities.MainActivity::class.java).putExtra(com.github.libretube.constants.IntentData.videoId, videoId),
             android.app.PendingIntent.FLAG_UPDATE_CURRENT, false)
         val n = androidx.core.app.NotificationCompat.Builder(c, com.github.libretube.LibreTubeApp.PUSH_CHANNEL_NAME)
-            .setSmallIcon(com.github.libretube.R.drawable.ic_launcher_lockscreen)
+            .setSmallIcon(com.github.libretube.R.drawable.vibe_status)
             .setContentTitle("${item.uploaderName} postou vídeo novo")
             .setContentText("${item.name} · já está baixando")
             .setContentIntent(open).setAutoCancel(true).build()
