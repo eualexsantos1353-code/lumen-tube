@@ -346,8 +346,21 @@ class TList(c: Context) : RecyclerView(c) {
         if (paddingTop != t || paddingBottom != b) setPadding(0, t, 0, b)
     }
 
-    @SuppressLint("NotifyDataSetChanged")
-    fun show(list: List<TItem>) { items = list; ad.notifyDataSetChanged() }
+    /** the blocks that stay at the top are left alone: redrawing them would take the focus off the search field while typing */
+    fun show(list: List<TItem>) {
+        val old = items
+        items = list
+        var same = 0
+        while (same < old.size && same < list.size) {
+            val a = old[same]; val b = list[same]
+            if (a is TItem.Block && b is TItem.Block && a.view === b.view) same++ else break
+        }
+        val before = old.size - same; val now = list.size - same
+        val both = minOf(before, now)
+        if (both > 0) ad.notifyItemRangeChanged(same, both)
+        if (now > before) ad.notifyItemRangeInserted(same + both, now - before)
+        if (before > now) ad.notifyItemRangeRemoved(same + both, before - now)
+    }
 }
 
 /** "nothing here" text with its white button */

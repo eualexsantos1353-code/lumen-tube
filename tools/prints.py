@@ -111,9 +111,6 @@ def provas():
     shot("31-fim-inscricoes")
     tap("Downloads", n=-1, wait=3); shot("32-baixados-item")
     tap("Eu", n=-1, wait=2); tap("Vídeos curtidos", wait=2); shot("32-curtidos"); back()
-    # busca com historico
-    tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…", wait=1); sh("input text gameplay"); time.sleep(2); sh("input keyevent 66"); time.sleep(3); shot("33-busca-lista")
-    tap("Limpar busca", wait=2); shot("33-busca-historico"); back(); time.sleep(1)
     # video (parado enquanto procura os textos: com o video andando o Android nao entrega a lista)
     PAUSE = "input tap 260 1262"
     tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); shot("34-tempo"); sh(PAUSE); time.sleep(1)
@@ -123,15 +120,6 @@ def provas():
     for i in range(6): swipe(-1000, y=950)
     sh("input tap 250 260"); time.sleep(.7); shot("35-controles"); sh("input tap 420 604"); time.sleep(2); shot("35-capitulos"); back(); time.sleep(1)
     shot("35-depois"); tap("Ajustes do vídeo", wait=1.5); tap("Velocidade", wait=2); shot("35-velocidade"); back(); time.sleep(1)
-    sh(PAUSE); time.sleep(1)
-    rec = subprocess.Popen(["adb", "shell", "screenrecord --bit-rate 3000000 --time-limit 32 /sdcard/f.mp4"]); time.sleep(1)
-    sh("input tap 250 260"); time.sleep(.4); sh("input tap 972 604"); time.sleep(4); shot("36-tela-cheia")
-    sh("(input tap 1900 540 &); sleep 0.12; input tap 1900 540"); shot("36-dois-toques"); time.sleep(2)
-    subprocess.Popen(["adb", "shell", "input swipe 500 850 500 300 2500"]); time.sleep(1.6); shot("36-brilho"); time.sleep(3)
-    subprocess.Popen(["adb", "shell", "input swipe 1900 850 1900 300 2500"]); time.sleep(1.6); shot("36-volume"); time.sleep(3)
-    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/f.mp4", f"{OUT}/tela-cheia.mp4"])
-    back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
-    tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
 @step
 def gestos():
     start("cheio", 8); swipe(700)
@@ -157,6 +145,23 @@ def final():
     tap("Ajustes"); shot("20-final-ajustes"); tap("Avançado", wait=3); shot("20-final-avancado"); back()
     tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…"); sh("input text musica"); time.sleep(8); shot("20-final-busca")
     say("processo vivo:", sh(f"pidof {P}").strip() or "NAO")
+@step
+def provas2():
+    start("cheio"); PAUSE = "input tap 260 1262"
+    tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…", wait=1); sh("input text game"); time.sleep(3); sh("input text play"); time.sleep(3); shot("33-busca-digitando")
+    sh("input keyevent 66"); time.sleep(3); shot("33-busca-lista")
+    tap("Limpar busca", wait=2); shot("33-busca-historico"); back(); time.sleep(1)
+    tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4)
+    sh(PAUSE); time.sleep(1)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord --bit-rate 3000000 --time-limit 32 /sdcard/f.mp4"]); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.4); sh("input tap 972 604"); time.sleep(4); shot("36-tela-cheia")
+    sh("(input tap 1900 540 &); sleep 0.12; input tap 1900 540"); shot("36-dois-toques"); time.sleep(2)
+    subprocess.Popen(["adb", "shell", "input swipe 500 850 500 300 2500"]); time.sleep(1.6); shot("36-brilho"); time.sleep(3)
+    subprocess.Popen(["adb", "shell", "input swipe 1900 850 1900 300 2500"]); time.sleep(1.6); shot("36-volume"); time.sleep(3)
+    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/f.mp4", f"{OUT}/tela-cheia.mp4"])
+    back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
+    tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in steps:
     if ONLY and f.__name__ not in ONLY: continue

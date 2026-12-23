@@ -38,7 +38,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
-            PASSOS="vazio provas" timeout 720 python3 tools/prints.py
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            PASSOS="telas provas2" timeout 720 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |
