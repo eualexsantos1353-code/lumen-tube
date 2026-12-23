@@ -367,7 +367,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         val s = streams ?: return
         // collapsed: no empty lines, so that the three lines really say something
         val text = tr?.desc?.takeIf { !original } ?: s.description
-        val raw = if (descOpen) text else text.replace(Regex("\\n\\s*\\n+"), "\n")
+        val raw = if (descOpen) text else text.replace(Regex("\\n\\s*\\n+"), "\n").replace(Regex("(?:<br\\s*/?>\\s*){2,}"), "<br>")
         desc.text = when {
             raw.isBlank() -> "Sem descrição."
             raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { host.openLink(it) }))

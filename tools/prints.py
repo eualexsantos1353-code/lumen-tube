@@ -436,11 +436,10 @@ def pac6():
     """messy description in English and the live error with the hidden copy"""
     start("cheio", 10)
     lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(6))
-    lk("https://youtu.be/demo0000099"); time.sleep(60); shot("k1-traduzido"); swipe(700, y=1900); say([d or t for t, d, b in nodes()][:70]); shot("k1-desc"); tap("...mais", exact=False, wait=2); shot("k1-aberta"); say([d or t for t, d, b in nodes()][:70]); swipe(500, y=1900); shot("k1-aberta-2")
-    sh(f"am force-stop {PKG}"); time.sleep(1); sh(f"am start -n {PKG}/com.github.libretube.Default --es tubio_demo off"); time.sleep(8)
+    lk("https://youtu.be/demo0000099"); time.sleep(60); shot("k1-traduzido"); swipe(700, y=1900); shot("k1-desc"); sh("input tap 150 1690"); time.sleep(1.5); shot("k1-aberta"); sh("input tap 150 1750"); time.sleep(1.5); shot("k1-aberta-b"); swipe(600, y=1900); shot("k1-aberta-2")
+    sh(f"am force-stop {PKG}"); time.sleep(1); sh(f"am start -n {PKG}/com.github.libretube.ui.activities.MainActivity"); time.sleep(20)
     sh(f"am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=jNQXAC9IVRw' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(25); shot("k2-erro")
-    b = find("Retry") or find("Tentar novamente"); say("BOTAO", b)
-    if b: x, y = (b[0]+b[2])//2, (b[1]+b[3])//2; sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1); shot("k2-copiado")
+    sh("input swipe 540 560 540 560 1200"); time.sleep(1); shot("k2-copiado")
     vivo("pac6")
 
 ONLY = os.environ.get("PASSOS", "").split()
