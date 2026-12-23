@@ -465,6 +465,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         page.preview(videoIdOrNull(playerData), com.github.libretube.ui.tubio.TPlay.item)
         showCover(createNewSession && com.github.libretube.ui.tubio.TPlay.holding && playerData.videoId != null)
         handler.post(pageTick)
+        binding.playerMotionLayout.viewTreeObserver.addOnPreDrawListener(playerLayoutCheck)
 
         changeOrientationMode()
 
@@ -782,6 +783,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         val next = PlayingQueue.getNext() ?: page.queueAfter(null).firstOrNull { !it.isLive }?.url?.toID()
         if (next != null) playVideo(next)
     }
+
+    /** same reason as TScroll: the player's own buttons need their layout even when the MotionLayout ignores the request */
+    private fun layoutPlayerIfNeeded() {
+        val p = _binding?.player ?: return
+        if (p.isLayoutRequested && p.width > 0 && !p.isInLayout && p.parent === binding.playerMotionLayout) {
+            p.measure(View.MeasureSpec.makeMeasureSpec(p.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(p.height, View.MeasureSpec.EXACTLY))
+            p.layout(p.left, p.top, p.right, p.bottom)
+        }
+    }
+    private val playerLayoutCheck = android.view.ViewTreeObserver.OnPreDrawListener { layoutPlayerIfNeeded(); true }
 
     private val pageTick = object : Runnable {
         override fun run() {
@@ -1528,6 +1539,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     override fun onDestroyView() {
         nextSheet?.dismissNow(); nextSheet = null
+        binding.playerMotionLayout.viewTreeObserver.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
         super.onDestroyView()
         _binding = null
     }

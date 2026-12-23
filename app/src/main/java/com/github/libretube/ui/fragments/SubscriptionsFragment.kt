@@ -30,7 +30,7 @@ class SubscriptionsFragment : TScreen() {
     private var channels: List<Subscription> = emptyList()
 
     override fun build() {
-        avatars = ctx.row { gravity = Gravity.TOP; padDp(20, 14, 20, 20) }
+        avatars = ctx.row { gravity = Gravity.TOP; padDp(20, 14, 20, 20); clipToPadding = false; clipChildren = false }
         progress = ctx.tText("", 13f, 600, T.MUT2).apply { padDp(20, 0, 20, 8); visibility = View.GONE }
         header = ctx.col {
             put(ctx.screenHeader("Inscrições", 24, 4, tvButton(), ctx.roundIcon("search", "Buscar") {
@@ -45,7 +45,7 @@ class SubscriptionsFragment : TScreen() {
             if (l != null) {
                 l.forEach { TAvatars.learn(it.url, it.avatar) }
                 val ids = l.map { it.url.toID() }.toSet()
-                channels = l + channels.filter { it.url.toID() !in ids }
+                channels = (l + channels.filter { it.url.toID() !in ids }).sortedBy { it.name.lowercase() }
             }
             draw()
         }

@@ -15,7 +15,7 @@ object TFmt {
     }
 
     private fun dec(v: Double): String =
-        if (v >= 10) v.toLong().toString() else String.format(br, "%.1f", kotlin.math.floor(v * 10) / 10).removeSuffix(",0")
+        if (v >= 100) v.toLong().toString() else String.format(br, "%.1f", kotlin.math.floor(v * 10) / 10).removeSuffix(",0")
 
     fun views(n: Long): String = when {
         n == 1L -> "1 visualização"

@@ -32,7 +32,15 @@ abstract class TScreen : Fragment() {
             addView(l, ViewGroup.LayoutParams(MATCH, MATCH))
         }
         refresh = r
-        return FrameLayout(requireContext()).apply { setBackgroundColor(T.BG); addView(r, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        return FrameLayout(requireContext()).apply { setBackgroundColor(T.BG); addView(r, FrameLayout.LayoutParams(MATCH, MATCH))
+            // the list fades out under the clock instead of mixing with it
+            addView(object : View(context) {
+                override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), statusInset() + dp(6))
+            }.apply {
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+            }, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

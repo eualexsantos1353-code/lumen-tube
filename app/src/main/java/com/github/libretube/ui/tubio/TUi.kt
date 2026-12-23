@@ -109,7 +109,7 @@ fun <V : View> V.press(scale: Float = 0.97f): V = apply {
     }
 }
 
-fun <V : View> V.tap(action: (View) -> Unit): V = apply { isClickable = true; isFocusable = true; press(); setOnClickListener(action) }
+fun <V : View> V.tap(action: (View) -> Unit): V = apply { isClickable = true; isFocusable = true; defaultFocusHighlightEnabled = false; press(); setOnClickListener(action) }
 
 /** draws one of the prototype's icons */
 class TIconDrawable(c: Context, name: String, private val sizeDp: Float, color: Int, strokeDp: Float = 1.75f, filled: Boolean = false, private val text: String? = null) : Drawable() {
