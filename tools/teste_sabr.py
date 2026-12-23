@@ -216,4 +216,5 @@ def main():
     print("\nFIM - copie tudo a partir de 'players da TV'")
 
 
-main()
+if __name__ == "__main__":
+    main()
