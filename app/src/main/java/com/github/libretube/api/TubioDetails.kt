@@ -106,16 +106,23 @@ object TubioDetails {
         return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
     }
 
-    /** "1.2M subscribers", "12,345 views", "987" */
+    /** "1.2M subscribers", "12,345 views", "987"; also "7,1 mil", "2 mi", if YouTube answers in Portuguese */
     fun number(t: String): Long? {
+        Regex("([\\d.,]+)\\s*(mil|mi|bi)\\b", RegexOption.IGNORE_CASE).find(t)?.let { p ->
+            val v = p.groupValues[1].replace(".", "").replace(",", ".").toDoubleOrNull() ?: return null
+            return (v * when (p.groupValues[2].lowercase()) { "mil" -> 1e3; "mi" -> 1e6; else -> 1e9 }).toLong()
+        }
         val m = Regex("([\\d.,]+)\\s*([KMB])?\\b", RegexOption.IGNORE_CASE).find(t) ?: return null
         val unit = m.groupValues[2].uppercase()
         return if (unit.isEmpty()) m.groupValues[1].filter { it.isDigit() }.toLongOrNull()
         else (m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null).let { (it * when (unit) { "K" -> 1e3; "M" -> 1e6; else -> 1e9 }).toLong() }
     }
 
-    /** "Dec 12, 2024", also inside "Premiered Dec 12, 2024" */
+    /** "Dec 12, 2024", also inside "Premiered Dec 12, 2024"; "Premiered 3 hours ago" for what just came out */
     fun date(t: String): Long {
+        Regex("(\\d+) (minute|hour|day)s? ago").find(t)?.let { a ->
+            return System.currentTimeMillis() - a.groupValues[1].toLong() * when (a.groupValues[2]) { "minute" -> 60_000L; "hour" -> 3_600_000L; else -> 86_400_000L }
+        }
         val m = Regex("([A-Z][a-z]{2}) (\\d{1,2}), (\\d{4})").find(t) ?: return 0
         return runCatching {
             LocalDate.parse(m.value, DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

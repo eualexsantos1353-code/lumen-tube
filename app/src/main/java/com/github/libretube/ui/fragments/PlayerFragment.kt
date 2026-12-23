@@ -494,6 +494,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
         }
 
+        // the page already has the red progress bar and the time: the ones over the video are for full screen only
+        commonPlayerViewModel.isFullscreen.observe(viewLifecycleOwner) { full ->
+            val controls = playerControlsBinding
+            controls.progressBar.isVisible = full
+            controls.exoTime.isVisible = full
+            (controls.exoTime.parent as View).translationY = if (full) 0f else -14f * resources.displayMetrics.density
+        }
+
         chaptersViewModel.chaptersLiveData.observe(viewLifecycleOwner) {
             binding.player.setCurrentChapterName()
             playerControlsBinding.exoProgress.setChapters(it.orEmpty())

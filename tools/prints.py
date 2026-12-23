@@ -162,6 +162,10 @@ def provas2():
     back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
     tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
 
+@step
+def barra():
+    start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.7); shot("50-uma-barra"); sh("input tap 972 604"); time.sleep(3); shot("50-tela-cheia"); sh("input tap 1100 300"); time.sleep(.8); shot("50-tela-cheia-controles")
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
