@@ -402,9 +402,9 @@ def extras():
 
 @step
 def pac5():
-    sh(f"am force-stop {PKG}"); sh(f"am start -n {PKG}/com.github.libretube.ui.activities.MainActivity --es tubio_demo cheio")
-    for i in range(6): shot(f"h0-abre-{i}")
-    start("cheio", 8); shot("h1-video"); tap("Assistir ", exact=False, wait=3); shot("h1-tela"); tap("Assistir", wait=4); shot("h1-tocando"); tap("Capítulos", exact=False, wait=2.5); shot("h1-capitulos"); back(); back(); time.sleep(1.5)
+    start("cheio", 12); tap("Wait", wait=2); sh(f"am force-stop {PKG}"); time.sleep(2); subprocess.Popen(["adb", "shell", f"am start -n {PKG}/com.github.libretube.Default --es tubio_demo cheio"])
+    for i in range(8): shot(f"h0-abre-{i}")
+    start("cheio", 8); shot("h1-video"); tap("Assistir ", exact=False, wait=3); shot("h1-tela"); tap("Assistir", wait=4); shot("h1-tocando"); sh("input tap 540 300"); time.sleep(1); shot("h1-controles"); sh("input keyevent 127"); time.sleep(1); sh("input tap 540 300"); time.sleep(1); say([d or t for t, d, b in nodes()][:60]); tap("Começo", exact=False, wait=2.5); shot("h1-capitulos"); start("cheio", 8)
     tap("Eu, sua conta", wait=2)
     for i in range(6): swipe(1500, y=1900)
     shot("h2-eu-fim"); tap("Início", n=-1, wait=2)
