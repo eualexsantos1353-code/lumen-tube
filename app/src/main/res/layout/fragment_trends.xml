@@ -37,6 +37,7 @@
             android:layout_weight="1.0"
             android:requiresFadingEdge="horizontal"
             android:paddingStart="10dp"
+            android:background="@android:color/transparent"
             app:tabBackground="@android:color/transparent"
             app:tabIndicatorHeight="0dp"
             app:tabMinWidth="0dp"

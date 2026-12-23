@@ -16,6 +16,8 @@ fun TabLayout.Tab.tubioChip(text: CharSequence, icon: Int): TabLayout.Tab {
     tv.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
     TextViewCompat.setCompoundDrawableTintList(tv, ContextCompat.getColorStateList(tv.context, R.color.tubio_chip_text_sel))
     customView = tv
+    // TabLayout copies tab.text into the custom view's text1 (and hides it when empty)
+    setText(text)
     return this
 }
 
