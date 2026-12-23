@@ -170,7 +170,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private val desc = c.tText("", 15f, 500, T.SOFT, 3, 1.55f)
     private val descMore = c.tText("", 13.5f, 700, T.MUT, 2)
     private val descBox = c.col { put(desc, MATCH); put(descMore, MATCH, t = 8); isClickable = true; setOnClickListener { toggleDesc() } }
-    private val transNote = c.tText("", 12.5f, 700, T.MUT2, 2, 1.4f).apply { visibility = View.GONE; tap { swap() } }
+    private val transNote = c.tText("", 12.5f, 700, T.MUT2, 5, 1.4f).apply { visibility = View.GONE; tap { swap() } }
     private val auto = TToggle(c)
     private val nextChips = TChips(c) { i -> filter = i; renderNext() }.apply { topPadding(8) }
     private val nextList = c.col { padDp(0, 10, 0, 0) }

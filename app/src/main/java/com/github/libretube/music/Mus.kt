@@ -221,7 +221,7 @@ object Mus {
     /** a guest of the party: the song goes after the ones already asked for. false = it was there */
     fun guest(s: Song): Boolean {
         if (song == null) { play(listOf(s), 0, "Modo festa"); return true }
-        if (s.id == song?.id || queue.drop(index + 1).any { it.id == s.id && it.id !in similar }) return false
+        if (s.id == song?.id || queue.drop(index + 1).any { it.id == s.id && (it.id !in similar || it.id in added) }) return false
         val head = queue.take(index + 1); val rest = queue.drop(index + 1).filter { it.id != s.id }
         added = added + s.id; val mine = rest.takeWhile { it.id in added }
         edit(head + mine + s + rest.drop(mine.size)); return true
