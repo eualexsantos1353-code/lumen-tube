@@ -193,13 +193,13 @@ fun Long.vAgo(): String { if (this <= 0) return ""; val d = (System.currentTimeM
 class VEpRow(c: Context) : LinearLayout(c) {
     private val rank = c.tText("", 15f, 800, T.MUT2, 1).apply { gravity = Gravity.CENTER }
     private val cover = MCover(c, 14f); private val title = c.tText("", 14.5f, 700, lines = 2, lineHeight = 1.3f); private val sub = c.tText("", 12.5f, 600, T.MUT, 1)
-    private val bar = TMiniProgress(c); private val left = c.tText("", 11.5f, 800, T.ACC, 1)
+    private val bar = TMiniProgress(c); private val rest = c.tText("", 11.5f, 800, T.ACC, 1)
     private val play = c.tIcon("play", 18f, T.ACC); private val dl = c.tIcon("dlSimple", 20f, T.SOFT); private val q = c.tIcon("list", 20f, T.SOFT)
     private var ep: Episode? = null; private var from = ""
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; padDp(8, 10, 6, 10)
         put(rank, 22, r = 10); put(cover, 56, 56, r = 12)
-        put(c.col { put(title, MATCH); put(sub, MATCH, t = 2); put(bar, MATCH, 4, t = 8); put(left, MATCH, t = 5) }, weight = 1f, r = 8)
+        put(c.col { put(title, MATCH); put(sub, MATCH, t = 2); put(bar, MATCH, 4, t = 8); put(rest, MATCH, t = 5) }, weight = 1f, r = 8)
         put(c.col { put(play, 40, 40); put(dl, 40, 40, t = 2); put(q, 40, 40, t = 2) })
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), dp(1), dp(10), dp(1)) }
         tap { ep?.let { e -> VSheets.episode(c, e, from) } }
@@ -213,8 +213,8 @@ class VEpRow(c: Context) : LinearLayout(c) {
     fun mark() {
         val e = ep ?: return; val on = Pod.ep?.id == e.id && Now.pod
         val h = PLib.at(e.id)?.takeIf { !it.done && it.ms > 15_000 }; val sec = (if (e.sec > 0) e.sec else h?.ep?.sec ?: 0)
-        bar.visibility = if (h != null && sec > 0) VISIBLE else GONE; left.visibility = bar.visibility
-        if (h != null && sec > 0) { bar.fraction = h.ms / (sec * 1000f); left.text = "Faltam " + MApi.long((sec - (h.ms / 1000).toInt()).coerceAtLeast(60)) }
+        bar.visibility = if (h != null && sec > 0) VISIBLE else GONE; rest.visibility = bar.visibility
+        if (h != null && sec > 0) { bar.fraction = h.ms / (sec * 1000f); rest.text = "Faltam " + MApi.long((sec - (h.ms / 1000).toInt()).coerceAtLeast(60)) }
         title.setTextColor(if (on) T.RED else T.TXT); background = if (on) shape(T.PANEL, dp(18).toFloat(), dp(1), T.LINE) else null
         play.setTIcon(if (on && Pod.wanted) "pause" else "play", 18f, T.ACC); play.background = oval(T.red(0x29), dp(1.5f), T.red(0x73)); play.contentDescription = if (on && Pod.wanted) "Pausar" else "Ouvir ${e.title}"
         val d = e.id in PLib.downloads; dl.setTIcon(if (d) "check" else "dlSimple", 20f, if (d) T.RED else T.SOFT); dl.background = if (d) oval(T.red(0x29)) else null; dl.contentDescription = if (d) "Apagar o download" else "Baixar"

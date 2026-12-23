@@ -351,7 +351,7 @@ class MQueueView(a: BaseActivity, close: () -> Unit) : FrameLayout(a) {
 class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) : FrameLayout(a) {
     private val from = a.tText("", 13f, 700, lines = 1).apply { gravity = Gravity.CENTER }; private val cover = MCover(a, 28f)
     private val title = a.tText("", 21f, 900, lines = 4, lineHeight = 1.25f).apply { gravity = Gravity.CENTER }; private val show = a.tText("", 14.5f, 600, T.MUT, 2).apply { gravity = Gravity.CENTER; tap { goShow() } }
-    private val seek = MSeek(a, 8); private val gone = a.tText("0:00", 12f, 700, T.MUT2); private val left = a.tText("", 12f, 700, T.MUT2)
+    private val seek = MSeek(a, 8); private val gone = a.tText("0:00", 12f, 700, T.MUT2); private val rest = a.tText("", 12f, 700, T.MUT2)
     private val main = a.tIcon("play", 34f, T.ONT).apply { background = oval(T.ON); contentDescription = "Tocar ou pausar o episódio"; tap { Pod.toggle() } }
     private fun skip(icon: String, label: String, s: Int) = a.col { gravity = Gravity.CENTER; background = oval(T.PANEL, dp(1), T.LINE); put(a.tIcon(icon, 24f, stroke = 1.9f), 26, 26); put(a.tText("15", 11f, 900, lines = 1)); contentDescription = label; tap { Pod.seekBy(s) } }
     private val speeds = a.row { gravity = Gravity.CENTER }
@@ -365,7 +365,7 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         padDp(18, 12, 18, 26)
         put(a.row { put(a.tIcon("down", 24f, stroke = 2.2f).apply { contentDescription = "Fechar o player"; tap { close() } }, 44, 44); put(a.col { put(a.tText("Tocando de", 12f, 600, T.MUT, 1).apply { gravity = Gravity.CENTER }, MATCH); put(from, MATCH) }, weight = 1f); put(View(a), 44, 1) }, MATCH)
         put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 86 / 100, dp(322)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 22, g = Gravity.CENTER_HORIZONTAL)
-        put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(left) }, MATCH, t = -6)
+        put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(rest) }, MATCH, t = -6)
         put(a.row { gravity = Gravity.CENTER; put(skip("back15", "Voltar 15 segundos", -15), 60, 60); put(main, 76, 76, l = 24, r = 24); put(skip("fwd15", "Avançar 15 segundos", 15), 60, 60) }, MATCH, t = 14)
         put(speeds, MATCH, t = 18); put(a.row { gravity = Gravity.CENTER; put(chapBtn, 48, 48); put(moon, 48, 48, l = 44, r = 44); put(down, 48, 48) }, MATCH, t = 20); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 16); put(queue, MATCH, t = 18)
     }
@@ -384,7 +384,7 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     fun back(): Boolean { if (!opened) return false; close(); return true }
     fun close() { if (!opened) return; opened = false; ticks?.cancel(); Pod.changed.removeObserver(watch); PLib.changed.removeObserver(watch); TToast.pop(this); animate().translationY(height.toFloat()).setDuration(if (T.reduceMotion(context)) 0L else 240L).withEndAction { if (!opened) visibility = GONE }.start(); onClose() }
     private fun goShow() { val e = Pod.ep ?: return; close(); MHost.of(a)?.openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art, own = e.yt)) }
-    private fun time() { val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; left.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
+    private fun time() { val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; rest.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
         val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; if (s == null) asked = 0; mark() }
     private fun mark() { if (!chapOn) return; val now = Pod.marks.indexOfLast { it.sec * 1000L <= Pod.position + 300 }; for (i in 1 until chaps.childCount) { val on = i - 1 == now; chaps.getChildAt(i).background = if (on) shape(T.red(0x29), dp(14).toFloat()) else null } }
     private var sig = ""
