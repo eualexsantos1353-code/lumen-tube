@@ -51,6 +51,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         content.addView(mini, FrameLayout.LayoutParams(minOf(a.dp(420), a.resources.displayMetrics.widthPixels - a.dp(24)), WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         content.addView(notice, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         content.addView(full, FrameLayout.LayoutParams(MATCH, MATCH)); content.addView(pod, FrameLayout.LayoutParams(MATCH, MATCH)); content.addView(drive, FrameLayout.LayoutParams(MATCH, MATCH))
+        // the picture of each followed channel is known from the start, on any screen
+        TState.scope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().forEach { TAvatars.learn(it.channelId, it.avatar, it.name) } } } }
         a.onBackPressedDispatcher.addCallback(a, back)
         Now.changed.observe(a) { mini() }
         Mus.onStart = { if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
@@ -80,18 +82,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
 
     /** what scrolls disappears before reaching the bar and the mini player, so that nothing is ever read behind them */
-    private val veil = object : android.graphics.drawable.Drawable() {
-        private val p = android.graphics.Paint()
-        override fun draw(cv: android.graphics.Canvas) {
-            if (noBar(nav.currentDestination?.id)) return
-            val h = content.navInset() + a.dp(if (up.value == true) 146 else 78); val f = a.dp(30); val y = bounds.bottom - h
-            p.shader = android.graphics.LinearGradient(0f, (y - f).toFloat(), 0f, y.toFloat(), T.bg(0), T.BG, android.graphics.Shader.TileMode.CLAMP)
-            cv.drawRect(bounds.left.toFloat(), (y - f).toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), p)
-        }
-        override fun setAlpha(x: Int) {}
-        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
-        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-    }
+    private val veil by lazy { Veil(a.findViewById(R.id.fragment), { if (noBar(nav.currentDestination?.id)) 0 else if (up.value == true) 146 else 78 }) }
 
     // ---------------- mini ----------------
     private fun mini() {
@@ -212,4 +203,18 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         fun noBar(id: Int?) = id == R.id.channelFragment
         fun of(c: Context): MHost? = (c.act as? MainActivity)?.music
     }
+}
+
+/** solid from the bar down and fading right above it; over a page that scrolls it stays still on the screen */
+class Veil(private val v: View, private val room: () -> Int = { 78 }) : android.graphics.drawable.Drawable() {
+    private val p = android.graphics.Paint()
+    override fun draw(cv: android.graphics.Canvas) {
+        val r = room(); if (r == 0) return
+        val end = (v.scrollY + v.height).toFloat(); val y = end - v.navInset() - v.dp(r); val f = v.dp(30)
+        p.shader = android.graphics.LinearGradient(0f, y - f, 0f, y, T.bg(0), T.BG, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, y - f, v.width.toFloat(), end, p)
+    }
+    override fun setAlpha(x: Int) {}
+    override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

@@ -437,6 +437,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         super.onViewCreated(view, savedInstanceState)
 
         // LUMEN TUBIO: cover + details of the prototype
+        listOf(binding.playerScrollView, binding.tubioCoverScroll).forEach { it.foreground = com.github.libretube.music.Veil(it) }
         page = com.github.libretube.ui.tubio.TVideoScreen(requireContext(), viewLifecycleOwner.lifecycleScope, pageHost)
 
         // manually apply additional padding for edge-to-edge compatibility
