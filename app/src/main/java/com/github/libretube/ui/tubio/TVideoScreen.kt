@@ -93,8 +93,9 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         put(coverImg, MATCH, MATCH)
         put(View(c).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, null).apply {
-                val cs = intArrayOf(T.BG, T.BG, 0xB8050506.toInt(), 0x14050506, 0x57050506)
-                if (android.os.Build.VERSION.SDK_INT >= 29) setColors(cs, floatArrayOf(0f, .02f, .30f, .58f, 1f)) else colors = intArrayOf(T.BG, 0x99050506.toInt(), 0x14050506, 0x57050506)
+                val low = if (T.light) 0xF0050506.toInt() else T.BG // the title is white: it needs the dark under it in both themes
+                val cs = intArrayOf(low, low, 0xB8050506.toInt(), 0x14050506, 0x57050506)
+                if (android.os.Build.VERSION.SDK_INT >= 29) setColors(cs, floatArrayOf(0f, .02f, .30f, .58f, 1f)) else colors = intArrayOf(low, 0x99050506.toInt(), 0x14050506, 0x57050506)
             }
         }, MATCH, MATCH)
         put(c.col { put(coverTitle, MATCH); put(coverMeta.view, MATCH, t = 14) }, MATCH, WRAP, Gravity.BOTTOM, 20, 0, 20, 18)
@@ -303,7 +304,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         dislikeIcon.setImageDrawable(TIconDrawable(c, "like", 20f, if (dis) BLACK else T.TXT).apply { flip = true })
         val on = TState.isSubscribed(item?.uploaderUrl)
         sub.text = if (on) "Inscrito" else "Inscrever-se"
-        sub.background = shape(if (on) T.PANEL2 else T.RED, c.dp(99).toFloat())
+        sub.background = shape(if (on) T.PANEL2 else T.RED, c.dp(99).toFloat()); sub.setTextColor(if (on) T.TXT else T.W)
         sub.visibility = if (item?.uploaderUrl == null) View.GONE else View.VISIBLE
         auto.on = PlayerHelper.autoPlayEnabled
     }

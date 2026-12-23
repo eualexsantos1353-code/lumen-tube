@@ -98,11 +98,22 @@ object PApi {
 
     /** Apple's chart for Brazil, whole or of one category */
     suspend fun top(genre: Int? = null, n: Int = 24): List<Show> = if (TDemo.on) PDemo.shows else keep("top$genre", 180) {
+        // the chart in its two addresses and, if both fail, a plain search: one of them closing doesn't empty the screen
+        val l = runCatching { chart(genre, n) }.getOrDefault(emptyList()).ifEmpty { if (genre == null) runCatching { chart2(n) }.getOrDefault(emptyList()) else emptyList() }
+            .ifEmpty { search(if (genre == null) "podcast brasil" else cats.first { it.second == genre }.first) }
+        if (l.isEmpty()) error("sem parada")
+        l
+    }
+    private suspend fun byIds(ids: List<String>): List<Show> {
+        if (ids.isEmpty()) return emptyList()
+        val by = list(JSONObject(get("https://itunes.apple.com/lookup?country=BR&id=${ids.joinToString(",")}")).optJSONArray("results")).mapNotNull { show(it) }.associateBy { it.id }
+        return ids.mapNotNull { by[it] }
+    }
+    private suspend fun chart2(n: Int) = byIds(list(JSONObject(get("https://rss.marketingtools.apple.com/api/v2/br/podcasts/top/${if (n <= 10) 10 else 25}/podcasts.json")).optJSONObject("feed")?.optJSONArray("results")).map { it.optString("id") }.filter { it.isNotEmpty() })
+    private suspend fun chart(genre: Int?, n: Int): List<Show> {
         val r = JSONObject(get("https://itunes.apple.com/br/rss/toppodcasts/limit=$n${if (genre != null) "/genre=$genre" else ""}/json")).optJSONObject("feed")
         val ids = (r?.opt("entry").let { if (it is JSONArray) list(it) else listOfNotNull(it as? JSONObject) }).mapNotNull { it.optJSONObject("id")?.optJSONObject("attributes")?.optString("im:id")?.ifEmpty { null } }
-        if (ids.isEmpty()) error("sem parada")
-        val by = list(JSONObject(get("https://itunes.apple.com/lookup?country=BR&id=${ids.joinToString(",")}")).optJSONArray("results")).mapNotNull { show(it) }.associateBy { it.id }
-        ids.mapNotNull { by[it] }
+        return byIds(ids)
     }
     /** the newest episode of each program of the chart */
     suspend fun trending(genre: Int? = null, n: Int = 8): List<Episode> = if (TDemo.on) PDemo.all.take(6) else keep("ep$genre", 60) { latest(top(genre).take(n)) }

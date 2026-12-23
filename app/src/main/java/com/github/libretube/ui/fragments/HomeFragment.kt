@@ -58,7 +58,7 @@ class HomeFragment : TScreen() {
         bell = FrameLayout(ctx).apply {
             clipChildren = false
             put(ctx.roundIcon("bell", "Notificações") { TNotifs.open(requireActivity(), subs.videoFeed.value.orEmpty()); updateBell() }, 48, 48)
-            bellCount = ctx.tText("", 13f, 800, lines = 1).apply {
+            bellCount = ctx.dText("", 13f, 800, lines = 1).apply {
                 gravity = Gravity.CENTER; minWidth = dp(19); padDp(5, 0, 5, 0)
                 background = shape(T.RED, dp(99).toFloat(), dp(2), T.BG); isVisible = false
             }

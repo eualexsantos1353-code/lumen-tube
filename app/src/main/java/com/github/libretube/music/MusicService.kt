@@ -64,7 +64,7 @@ class MusicService : MediaLibraryService() {
         val real = Mus.player
         val p = real ?: idle ?: ExoPlayer.Builder(this).build().also { idle = it }
         val f = Face(p); val s = session
-        if (s != null) { s.player = f; if (real != null) { idle?.release(); idle = null }; return }
+        if (s != null) { s.player = f; if (real != null) { if (!isSessionAdded(s)) addSession(s); idle?.release(); idle = null }; return }
         val open = PendingIntent.getActivity(this, 7, Intent(this, MainActivity::class.java).putExtra(OPEN, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaLibrarySession.Builder(this, f, Car).setId("vibe").setSessionActivity(open).build()
         if (real != null) session?.let { addSession(it) }

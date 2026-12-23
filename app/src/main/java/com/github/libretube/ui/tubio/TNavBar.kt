@@ -22,7 +22,7 @@ import kotlin.math.abs
 class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null) : LinearLayout(c, attrs) {
     private class Tab(val id: Int, val disc: FrameLayout, val icon: ImageView, val name: String)
     private val tabs = mutableListOf<Tab>()
-    private val photo = TAvatar(c, 23f)
+    private val photo = TAvatar(c, 23f, T.W)
     private val ring = View(c)
     var onTab: (Int) -> Unit = {}
     /** +1 = the icons leave to the left, -1 = to the right */

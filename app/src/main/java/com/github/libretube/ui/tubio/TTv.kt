@@ -65,7 +65,7 @@ object TTv {
             val ready = d.length == 12 && job?.isActive != true
             button.text = if (job?.isActive == true) "Conectando…" else "Conectar"
             button.background = shape(if (d.length == 12) T.RED else T.PANEL2, c.dp(99).toFloat())
-            button.setTextColor(if (d.length == 12) T.TXT else T.MUT2)
+            button.setTextColor(if (d.length == 12) T.W else T.MUT2)
             button.isEnabled = ready
         }
         fun connect() {

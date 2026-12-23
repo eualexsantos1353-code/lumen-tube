@@ -26,7 +26,7 @@ def nodes_fast():
     return {(d or t): b for t, d, b in nodes() if d or t}
 def find(t, exact=True, n=0):
     l = [b for tx, d, b in nodes() if (t in (tx, d) if exact else t in tx or t in d)]
-    if len(l) <= n: (t != "Wait") and say("  NAO ACHEI:", t); return None
+    if not l or len(l) <= n: (t != "Wait") and say("  NAO ACHEI:", t); return None
     return l[n]
 def tap(t, exact=True, n=0, wait=1.5, hold=0):
     b = find(t, exact, n)
@@ -308,8 +308,7 @@ def telasmusica():
     pill(-320); time.sleep(3); shot("89-voltou-video"); pill(-320); time.sleep(3); shot("89-voltou-musica")
 @step
 def regressao():
-    start("cheio", 8); 
-    if find("Início da Música"): pill(-320); time.sleep(3)
+    start("cheio", 8); modo(0)
     shot("90-inicio"); swipe(900); tap("Assistir ", exact=False, wait=3); shot("90-video"); back(); time.sleep(1.5); tap("Eu", n=-1, wait=2); shot("90-eu")
     tap("Suas playlists", wait=3); shot("90-playlists"); tap("Assistir depois", n=0, wait=3); shot("90-assistir-depois"); back(); tap("Ajustes", wait=1.5); shot("90-ajustes"); tap("Configurações do Vibe", wait=2); shot("90-config"); back()
     tap("Downloads", n=-1, wait=2); shot("90-baixados")
@@ -343,7 +342,7 @@ def vplayer():
     tap("Mais opções do player", wait=1.5); tap("A seguir", wait=2); shot("b2-fila"); sh("input swipe 540 2000 540 1500 400"); time.sleep(1); shot("b2-fila-2"); back(); time.sleep(1)
     sh("input tap 540 700"); time.sleep(1); shot("b3-so-a-arte"); sh("input tap 540 700"); time.sleep(1)
     sh("input swipe 800 700 250 700 200"); time.sleep(3); shot("b4-deslizou"); tap("Curtir neste celular", wait=1); tap("Repetir: desligado", wait=1)
-    tap("Clipe", wait=2.5); shot("b5-clipe"); tap("Girar o clipe", wait=3); shot("b5-deitado"); back(); time.sleep(2); shot("b5-em-pe"); tap("Fechar o player", wait=2); shot("b6-mini")
+    tap("Clipe", wait=2.5); shot("b5-clipe"); tap("Girar o clipe", wait=3); shot("b5-deitado"); back(); time.sleep(2); shot("b5-em-pe"); tap("Tocar ou pausar", wait=1); tap("Fechar o player", wait=2); shot("b6-mini")
     sh("cmd statusbar expand-notifications"); time.sleep(2); shot("b6-notificacao"); sh("cmd statusbar collapse"); time.sleep(1)
     tap("Eu, sua conta", wait=2); shot("b7-conta"); tap("Configurações", n=-1, wait=2); shot("b8-config"); swipe(1300); shot("b8-config-2"); swipe(1300); shot("b8-config-3")
     for i in range(3): swipe(-1700, y=500)
@@ -357,7 +356,7 @@ def vpod():
     tap("Biblioteca", n=-1, wait=2.5); shot("c5-biblioteca"); swipe(1300); shot("c5-biblioteca-2"); tap("Pesquisar", n=-1, wait=2); shot("c6-pesquisar")
 @step
 def vbranca():
-    start("cheio", 8); modo(1); tap("Mudar para o tema branco", wait=7); shot("d1-inicio"); swipe(700); tap("Dilruba Dilnasheen", exact=False, wait=4); shot("d2-player"); tap("Mais opções do player", wait=1.5); shot("d2-menu"); back(); back(); time.sleep(1.5)
+    start("cheio", 8); modo(1); tap("Mudar para o tema branco", wait=7); shot("d1-inicio"); swipe(700); tap("Dilruba Dilnasheen", exact=False, wait=4); shot("d2-player"); tap("Tocar ou pausar", wait=1); tap("Mais opções do player", wait=1.5); shot("d2-menu"); back(); back(); time.sleep(1.5)
     tap("Biblioteca", n=-1, wait=2.5); shot("d3-biblioteca"); pill(-320); time.sleep(3); shot("d4-podcast"); pill(-320); time.sleep(3); shot("d5-video"); swipe(900); shot("d5-video-2"); tap("Assistir ", exact=False, wait=3); shot("d6-tela-video"); tap("Assistir", wait=4); shot("d6-tocando"); swipe(700, y=1900); shot("d6-tocando-2"); back(); time.sleep(1.5); shot("d7-mini"); tap("Eu, sua conta", wait=2); shot("d8-eu"); tap("Ajustes", wait=1.5); shot("d8-ajustes"); back(); tap("Downloads", n=-1, wait=2.5); shot("d9-downloads"); tap("Início", n=-1, wait=2); tap("Mudar para o tema AMOLED", wait=6); shot("d9-voltou")
 
 ONLY = os.environ.get("PASSOS", "").split()

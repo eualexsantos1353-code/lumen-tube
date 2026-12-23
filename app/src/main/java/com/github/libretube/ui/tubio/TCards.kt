@@ -54,8 +54,8 @@ class TThumb(c: Context, private val ratio: Float, radius: Float) : FrameLayout(
 }
 
 /** round channel picture; the channel's initial while there is no picture */
-class TAvatar(c: Context, private val letterSize: Float = 16f) : FrameLayout(c) {
-    private val letter = c.tText("", letterSize, 800, T.SOFT, 1).apply { gravity = Gravity.CENTER }
+class TAvatar(c: Context, private val letterSize: Float = 16f, letterColor: Int = T.SOFT) : FrameLayout(c) {
+    private val letter = c.tText("", letterSize, 800, letterColor, 1).apply { gravity = Gravity.CENTER }
     private val img = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     init {
         background = oval(T.PANEL2)

@@ -320,7 +320,7 @@ class MusicPageFragment : MScreen() {
     override fun onBack() { host?.pop() }
     override fun build() {
         face = VThisIs(ctx); under = ctx.col { padDp(18, 0, 18, 0) }
-        back = ctx.row { put(ctx.vBack { onBack() }, weight = 1f); put(ctx.tIcon("dotsH", 22f).apply { background = oval(T.PANEL, dp(1), T.LINE); contentDescription = "Mais opções"; tap { menu() } }, 42, 42, t = 12, r = 18) }
+        back = ctx.row { clipChildren = false; minimumHeight = dp(58); put(ctx.vBack { onBack() }, weight = 1f); put(ctx.tIcon("dotsH", 22f).apply { background = oval(T.PANEL, dp(1), T.LINE); contentDescription = "Mais opções"; tap { menu() } }, 42, 42, t = 8, r = 18) }
         MLib.changed.observe(viewLifecycleOwner) { if (phone) local(); draw() }
         if (card.kind == "mix" && card.id == "mix") page = page ?: ready
         if (phone) local() else if (page == null) load()

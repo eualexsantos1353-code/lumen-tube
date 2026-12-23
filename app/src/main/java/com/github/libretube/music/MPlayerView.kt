@@ -96,7 +96,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (android.os.Build.VERSION.SDK_INT >= 31) far.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(dp(24).toFloat(), dp(24).toFloat(), android.graphics.Shader.TileMode.CLAMP))
         addView(art, LayoutParams(MATCH, MATCH)); addView(shade, LayoutParams(MATCH, MATCH))
         body = a.col {
-            padDp(20, 20, 20, 14)
+            padDp(20, 20, 20, 14); clipToPadding = false; clipChildren = false
             put(title, MATCH); put(artist, MATCH, t = 6); put(albumRow, MATCH, t = 3)
             put(seek, MATCH, 36, l = -6, t = 6, r = -6); put(a.row { put(gone, weight = 1f); put(remain) }, MATCH, t = -4)
             put(a.row { gravity = Gravity.CENTER; put(step("vprev", "Anterior") { Mus.prev() }, 48, 48); put(main, 56, 56, l = 18, r = 18); put(step("vnext", "Próxima") { Mus.next() }, 48, 48) }, MATCH, t = 8)
@@ -152,7 +152,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (land && opened) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
         else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         if (land) { closeQueue(); wordsOn = false }
-        post { if (opened) { place(); draw(); stay() } }
+        // standing up again, everything that hid by itself comes back
+        full = false; removeCallbacks(hide); post { if (opened) { place(); bars(true, 0); draw() } }; postDelayed({ if (opened) place() }, 450)
     }
     /** floating window: only the clip */
     fun pip(on: Boolean) { pipOn = on; closeMenu(); listOf(top, card, shade).forEach { it.visibility = if (on) GONE else VISIBLE }; hint.visibility = GONE; if (!on) { full = false; bars(true, 0) }; post { fit() } }
@@ -209,7 +210,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private fun goArtist() { val s = Mus.song ?: return; val id = s.artistId ?: run { a.tToast("Essa música não diz qual é o artista no YouTube Music"); return }; close(); MHost.of(a)?.open(MCard(id, "artist", s.artist.substringBefore(","))) }
 
     // ---------------- one touch hides everything ----------------
-    private val hide = Runnable { if (land && Mus.playing && pop == null) { full = true; bars(false) } }
+    private val hide = Runnable { if (opened && land && Mus.playing && pop == null) { full = true; bars(false) } }
     private fun stay() { removeCallbacks(hide); if (land) postDelayed(hide, 3500) }
     private fun bars(on: Boolean, ms: Long = 350) {
         fun go(v: View, y: Float) { v.animate().cancel(); if (on) v.visibility = if (pipOn) GONE else VISIBLE; v.animate().alpha(if (on) 1f else 0f).translationY(if (on) 0f else y).setDuration(ms).withEndAction { if (!on) v.visibility = INVISIBLE }.start() }
@@ -265,7 +266,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         val v = android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; background = shape(G.menu, dp(22).toFloat(), dp(1), T.LINE); clipToOutline = true; elevation = dp(30).toFloat(); isClickable = true; addView(box) }
         pop = v; val room = height - statusInset() - navInset() - dp(170)
         v.measure(MeasureSpec.makeMeasureSpec(dp(300), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(maxOf(room, dp(200)), MeasureSpec.AT_MOST))
-        addView(v, LayoutParams(dp(300), v.measuredHeight, Gravity.BOTTOM or Gravity.END).apply { rightMargin = (width - card.width) / 2 + dp(14); bottomMargin = navInset() + dp(16 + 68) })
+        addView(v, LayoutParams(dp(300), v.measuredHeight, Gravity.BOTTOM or Gravity.END).apply { rightMargin = (this@MPlayerView.width - card.width) / 2 + dp(14); bottomMargin = navInset() + dp(16 + 68) })
         v.alpha = 0f; v.translationY = dp(14).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(180).start()
     }
     private fun closeMenu() { pop?.let { removeView(it) }; pop = null }
@@ -362,7 +363,7 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private var asked = 0; private var chapOn = false; private var ticks: Job? = null; var opened = false; private set
     private fun act(icon: String, label: String, f: () -> Unit) = a.tIcon(icon, 26f, T.SOFT, 1.9f).apply { contentDescription = label; tap { f() } }
     private val page = a.col {
-        padDp(18, 12, 18, 26)
+        padDp(18, 12, 18, 26); clipToPadding = false; clipChildren = false
         put(a.row { put(a.tIcon("down", 24f, stroke = 2.2f).apply { contentDescription = "Fechar o player"; tap { close() } }, 44, 44); put(a.col { put(a.tText("Tocando de", 12f, 600, T.MUT, 1).apply { gravity = Gravity.CENTER }, MATCH); put(from, MATCH) }, weight = 1f); put(View(a), 44, 1) }, MATCH)
         put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 86 / 100, dp(322)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 22, g = Gravity.CENTER_HORIZONTAL)
         put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(rest) }, MATCH, t = -6)
