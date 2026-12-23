@@ -58,7 +58,7 @@ object TLists {
 
     private var accountLists: List<TubioAccount.AccountPlaylist> = emptyList()
 
-    /** "Assistir depois" first (as in the prototype), then the playlists of the account (read now) and of this phone */
+    /** the list of playlists: "Assistir depois" is the first line, then the ones of the account (read now) and of this phone */
     fun playlists(a: Activity) {
         TState.scope.launch {
             val saved = runCatching { TState.savedVideos(a) }.getOrDefault(emptyList())
@@ -66,31 +66,22 @@ object TLists {
             val local = withContext(Dispatchers.IO) { runCatching { PlaylistsHelper.getPlaylists() }.getOrDefault(emptyList()) }
                 .filter { it.name != later && it.name != "Vídeos curtidos" }
             if (a.isFinishing || a.isDestroyed) return@launch
-            val sheet = TListSheet(a, "Assistir depois", "Nada aqui ainda", "Toca no + num vídeo pra salvar aqui.")
-            val box = a.col()
+            val sheet = TSheet(a); sheet.title("Suas playlists")
+            val online = TubioAccount.isLoggedIn || TDemo.on
             fun draw(account: List<TubioAccount.AccountPlaylist>, note: String) {
-                box.removeAllViews()
+                val box = sheet.body; box.removeAllViews()
+                box.put(row(a, "Assistir depois", if (online) "Deste celular e da sua conta" else if (saved.isEmpty()) "Nada salvo ainda" else "${saved.size} vídeo(s) · neste celular", saved.firstOrNull()?.thumbnail) { sheet.dismissNow(); laterList(a, saved) }, MATCH)
                 val names = account.map { it.title }.toSet()
-                val mine = local.filter { it.name !in names }
-                if (account.isEmpty() && mine.isEmpty() && note.isEmpty()) return
-                box.put(a.tText("Suas playlists", 18f, 900).apply { padDp(22, 24, 22, 8) }, MATCH)
                 account.forEach { p ->
-                    box.put(row(a, p.title, p.sub.ifEmpty { "Da sua conta" }, p.thumb) {
-                        sheet.dismissNow(); accountList(a, p, local.firstOrNull { it.name == p.title }?.id)
-                    }, MATCH)
+                    box.put(row(a, p.title, p.sub.ifEmpty { "Da sua conta" }, p.thumb) { sheet.dismissNow(); accountList(a, p, local.firstOrNull { it.name == p.title }?.id) }, MATCH)
                 }
-                mine.forEach { p ->
-                    box.put(row(a, p.name.orEmpty(), "${p.videos} vídeo(s) · neste celular", p.thumbnail) {
-                        sheet.dismissNow(); NavigationHelper.navigatePlaylist(a, p.id, PlaylistType.PRIVATE)
-                    }, MATCH)
+                local.filter { it.name !in names }.forEach { p ->
+                    box.put(row(a, p.name.orEmpty(), "${p.videos} vídeo(s) · neste celular", p.thumbnail) { sheet.dismissNow(); NavigationHelper.navigatePlaylist(a, p.id, PlaylistType.PRIVATE) }, MATCH)
                 }
                 if (note.isNotEmpty()) box.put(a.tText(note, 13.5f, 500, T.MUT).apply { padDp(22, 10, 22, 10) }, MATCH)
             }
-            val online = TubioAccount.isLoggedIn || TDemo.on
             draw(accountLists, if (online && accountLists.isEmpty()) "Buscando na sua conta…" else "")
-            val laterNote = a.tText("Buscando o Assistir depois da sua conta…", 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 8, 22, 0) }
-            sheet.inOrder = true
-            sheet.show(saved, if (online) listOf(laterNote, box) else listOf(box))
+            sheet.show()
             if (!online) return@launch
             val got = runCatching { if (TDemo.on) TDemo.playlists() else TubioAccount.accountPlaylists() }
             got.getOrNull()?.let { accountLists = it }
@@ -100,12 +91,21 @@ object TLists {
                 accountLists.isEmpty() -> "O YouTube não devolveu nenhuma playlist desta conta."
                 else -> ""
             })
-            // what was saved for later on the TV or in the official app
-            val later2 = runCatching { if (TDemo.on) TDemo.recs().takeLast(2) else TubioAccount.watchLater() }
+        }
+    }
+
+    /** what was saved here and, when signed in, on the TV or in the official app; closing it goes back to the list */
+    private fun laterList(a: Activity, saved: List<com.github.libretube.api.obj.StreamItem>) {
+        val sheet = TListSheet(a, "Assistir depois", "Nada aqui ainda", "Toca no + num vídeo pra salvar aqui.").apply { inOrder = true }
+        val online = TubioAccount.isLoggedIn || TDemo.on
+        val note = a.tText("Buscando o Assistir depois da sua conta…", 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 8, 22, 0) }
+        sheet.show(saved, if (online) listOf(note) else emptyList())
+        if (!online) return
+        TState.scope.launch {
+            val got = runCatching { if (TDemo.on) TDemo.recs().takeLast(2) else TubioAccount.watchLater() }
             if (!sheet.isShowing) return@launch
-            val account = later2.getOrDefault(emptyList())
-            if (account.isEmpty()) { laterNote.text = reason("o Assistir depois", later2.exceptionOrNull()); return@launch }
-            sheet.show((account + saved).distinctBy { it.url?.toID() }, listOf(box))
+            val account = got.getOrDefault(emptyList())
+            if (account.isEmpty()) note.text = reason("o Assistir depois", got.exceptionOrNull()) else sheet.show((account + saved).distinctBy { it.url?.toID() })
         }
     }
 

@@ -115,6 +115,7 @@ class TSettingsSheet(c: Context, private val onAutoplay: () -> Unit = {}) : TShe
             context.tToast(if (PlayerHelper.autoPlayEnabled) "Reprodução automática ligada" else "Reprodução automática desligada")
         }
         extra?.invoke(this)
+        if (extra == null) line("Ajustes de música", "Qualidade, crossfade, clipe em loop e sleep timer", value("")) { dismiss(); com.github.libretube.music.MSheets.settingsSheet(context) }
         line("Avançado", "Player, conta, downloads, aparência e o resto", value("")) {
             dismiss(); context.startActivity(Intent(context, SettingsActivity::class.java))
         }

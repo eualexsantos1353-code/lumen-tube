@@ -18,7 +18,7 @@ jobs:
           set -o pipefail
           # the shrunk version too, signed with a throwaway key: only to check that it opens, never published
           keytool -genkeypair -keystore "$RUNNER_TEMP/teste.jks" -storepass lumentubio -keypass lumentubio -alias lumentubio -keyalg RSA -validity 2 -dname CN=teste
-          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log
+          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee build.log
       - name: Erros de compilacao
         if: failure()
         run: |
@@ -38,16 +38,24 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
+            adb install -g $(ls app/build/outputs/apk/release/*.apk | head -1)
             python3 -m pip install -q pillow --break-system-packages || python3 -m pip install -q pillow
             adb shell settings put secure immersive_mode_confirmations confirmed
-            PASSOS="shorts folhas" timeout 1300 python3 tools/prints.py
+            PASSOS="abasfinal proxima shorts" timeout 1300 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |
           [ -d prints ] || exit 0
           cd prints
           python3 -m pip install -q pillow --break-system-packages || pip install -q pillow
-          python3 -c "import glob,os;from PIL import Image;[(Image.open(f).convert('RGB').resize((720,int(Image.open(f).height*720/Image.open(f).width))).save(f[:-4]+'.jpg',quality=85),os.remove(f)) for f in glob.glob('*.png')]"
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          for f in glob.glob('*.png'):
+              try: i = Image.open(f).convert('RGB'); i.resize((720, int(i.height * 720 / i.width))).save(f[:-4] + '.jpg', quality=85)
+              except Exception as e: print('sem imagem', f)
+              os.remove(f)
+          PY
           git init -q -b prints
           git add -A
           git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Prints de teste ${{ github.sha }}"

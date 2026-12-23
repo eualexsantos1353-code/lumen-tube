@@ -70,6 +70,8 @@ class HomeFragment : TScreen() {
             put(ctx.screenHeader("Lumen Tubio", 22, 6, tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
             put(chips, MATCH)
         }
+        // holding the title also switches to Música (the reserve of the gesture on the pill)
+        (activity as? com.github.libretube.ui.activities.MainActivity)?.let { m -> ((header as android.widget.LinearLayout).getChildAt(0) as android.widget.LinearLayout).getChildAt(0).holdForMenu(600) { m.music?.switchMode() } }
         drawChips()
         val c = ctx
         contRow = TRow(ctx, 300, make = { TWideCard(c, true) }) { v, i -> contShown.getOrNull(i)?.let { v.bind(it.item, it.sub, it.positionSec) } }

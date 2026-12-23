@@ -514,8 +514,8 @@ object TubioAccount {
      * Same reports the TV app sends while you watch, so the video lands in the account's history and the
      * recommendations learn from it. Called once per video, only after ~30s watched. Failures are silent.
      */
-    fun reportWatched(videoId: String, positionSec: Long, lengthSec: Long) {
-        if (!isLoggedIn || !historyEnabled || !reported.add(videoId)) return
+    fun reportWatched(videoId: String, positionSec: Long, lengthSec: Long, allowed: Boolean = historyEnabled) {
+        if (!isLoggedIn || !allowed || !reported.add(videoId)) return
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val token = accessToken()
@@ -894,6 +894,115 @@ object TubioAccount {
             if (found.size == before) break
         }
         found.values.toList()
+    }
+
+    // ---------------- Música: library and shelves of the account, only read ----------------
+    /** kind: song, album, artist or playlist; [id] is the video or the page that opens it */
+    class MusicTile(val kind: String, val id: String, val title: String, val lines: List<String>, val thumb: String?, val sec: Int)
+
+    private fun musicTile(tile: JSONObject): MusicTile? {
+        val select = tile.optJSONObject("onSelectCommand")
+        val page = select?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+        val list = playlistId(select)
+        val video = select?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty()
+        val content = tile.optString("contentId")
+        val (kind, id) = when {
+            page.startsWith("MPRE") -> "album" to page
+            page.startsWith("UC") -> "artist" to page
+            page.startsWith("MPLAUC") -> "artist" to page.removePrefix("MPLA")
+            list != null && list.startsWith("OLAK") -> "album" to "VL$list"
+            video.length == 11 && !tile.optString("contentType").contains("PLAYLIST") -> "song" to video
+            list != null && !list.startsWith("RD") && list != "WL" && list != "LM" && list != "LL" -> "playlist" to "VL$list"
+            content.startsWith("UC") -> "artist" to content
+            else -> return null
+        }
+        val m = tile.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")
+        val title = text(m?.optJSONObject("title")).ifEmpty { return null }
+        val lines = m?.optJSONArray("lines")?.let { l ->
+            (0 until l.length()).flatMap { i ->
+                val it2 = l.optJSONObject(i)?.optJSONObject("lineRenderer")?.optJSONArray("items")
+                if (it2 == null) emptyList() else (0 until it2.length()).map { j -> text(it2.optJSONObject(j)?.optJSONObject("lineItemRenderer")?.optJSONObject("text")).trim() }
+            }.filter { it.isNotEmpty() && it != "•" }
+        }.orEmpty()
+        val h = tile.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
+        var sec = 0
+        h?.optJSONArray("thumbnailOverlays")?.let { ov -> for (i in 0 until ov.length()) ov.optJSONObject(i)?.optJSONObject("thumbnailOverlayTimeStatusRenderer")?.let { t -> parseDuration(text(t.optJSONObject("text")))?.let { sec = it.toInt() } } }
+        return MusicTile(kind, id, title, lines, lastThumb(h?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))?.replace(Regex("=w\\d+-h\\d+"), "=w544-h544"), sec)
+    }
+
+    private fun musicTiles(node: Any?, out: MutableMap<String, MusicTile>) {
+        when (node) {
+            is JSONObject -> node.keys().forEach { k ->
+                val o = node.optJSONObject(k)
+                if (k == "tileRenderer" && o != null) musicTile(o)?.let { out.putIfAbsent(it.kind + it.id, it) } else musicTiles(node.opt(k), out)
+            }
+            is JSONArray -> for (i in 0 until node.length()) musicTiles(node.opt(i), out)
+        }
+    }
+
+    private fun nodes(node: Any?, key: String, out: MutableList<JSONObject> = mutableListOf()): List<JSONObject> {
+        when (node) {
+            is JSONObject -> node.keys().forEach { k -> node.optJSONObject(k)?.takeIf { k == key }?.let { out += it }; nodes(node.opt(k), key, out) }
+            is JSONArray -> for (i in 0 until node.length()) nodes(node.opt(i), key, out)
+        }
+        return out
+    }
+
+    /** "Clipes recomendados", "Reproduzida recentemente", "Seus artistas favoritos"… with YouTube's own names */
+    suspend fun musicShelves(): List<Pair<String, List<MusicTile>>> = withContext(Dispatchers.IO) {
+        nodes(browseOrThrow(JSONObject().put("browseId", "FEtopics_music"), accessToken()), "shelfRenderer").mapNotNull { s ->
+            val m = LinkedHashMap<String, MusicTile>().also { musicTiles(s, it) }
+            shelfTitle(s).takeIf { it.isNotEmpty() && m.isNotEmpty() }?.let { it to m.values.toList() }
+        }
+    }
+
+    /** tabs of the YouTube Music library (Playlists, Álbuns, Artistas…) -> what each one holds */
+    suspend fun musicLibrary(more: Int = 0): Map<String, List<MusicTile>> = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val res = browseOrThrow(JSONObject().put("browseId", "FEmusic_library_landing"), token)
+        val out = LinkedHashMap<String, List<MusicTile>>()
+        for (tab in nodes(res, "tabRenderer")) {
+            val name = tab.optString("title")
+            if (name !in setOf("Playlists", "Álbuns", "Artistas")) continue
+            val m = LinkedHashMap<String, MusicTile>().also { musicTiles(tab.opt("content"), it) }
+            var from: Any? = tab.opt("content")
+            if (m.isEmpty()) {
+                val e = nodes(tab.opt("endpoint"), "browseEndpoint").firstOrNull() ?: continue
+                val body = JSONObject().put("browseId", e.optString("browseId"))
+                e.optString("params").takeIf { it.isNotEmpty() }?.let { body.put("params", it) }
+                from = runCatching { browseOrThrow(body, token) }.getOrNull() ?: continue
+                musicTiles(from, m)
+            }
+            for (page in 0 until more) {
+                val before = m.size
+                val c = findContinuation(from) ?: break
+                from = runCatching { browseOrThrow(JSONObject().put("continuation", c), token) }.getOrNull() ?: break
+                musicTiles(from, m)
+                if (m.size == before) break
+            }
+            out[name] = m.values.toList()
+        }
+        if (out.isEmpty()) { // the answer came without tabs: sort by what each card is
+            val m = LinkedHashMap<String, MusicTile>().also { musicTiles(res, it) }
+            m.values.groupBy { it.kind }.forEach { (k, l) -> mapOf("playlist" to "Playlists", "album" to "Álbuns", "artist" to "Artistas")[k]?.let { out[it] = l } }
+        }
+        out
+    }
+
+    /** songs of an account page (a playlist, "Músicas que gostei"), even when a card comes without its length */
+    suspend fun musicSongs(browseId: String): List<MusicTile> = withContext(Dispatchers.IO) {
+        val token = accessToken()
+        val m = LinkedHashMap<String, MusicTile>()
+        var res = browseOrThrow(JSONObject().put("browseId", browseId), token)
+        musicTiles(res, m)
+        for (page in 0 until 10) {
+            val before = m.size
+            val c = findContinuation(res) ?: break
+            res = runCatching { browseOrThrow(JSONObject().put("continuation", c), token) }.getOrNull() ?: break
+            musicTiles(res, m)
+            if (m.size == before) break
+        }
+        m.values.filter { it.kind == "song" }
     }
 
     suspend fun playlistVideos(browseId: String) = withContext(Dispatchers.IO) { playlistItems(browseId.removePrefix("VL")) }

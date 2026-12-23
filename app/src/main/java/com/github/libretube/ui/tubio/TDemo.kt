@@ -82,6 +82,13 @@ object TDemo {
         )
     }
 
+    fun channel(id: com.github.libretube.obj.ChannelIdentifier): com.github.libretube.api.obj.Channel {
+        val i = Regex("UCdemo(\\d+)").find(id.toString())?.groupValues?.get(1)?.toInt() ?: 3
+        val l = v.indices.filter { v[it].c == i }.map(::item).ifEmpty { recs() }
+        return com.github.libretube.api.obj.Channel(cid(i), ch[i].first, img("a", i), img("t", i), "Clipes oficiais, sessões ao vivo e os maiores sucessos, um atrás do outro. Vídeo novo toda semana.", null, ch[i].second, true, l,
+            listOf(com.github.libretube.api.obj.ChannelTab("videos", "x"), com.github.libretube.api.obj.ChannelTab("shorts", "y")))
+    }
+
     fun comments() = CommentsPage(comments = listOf(
         Comment("@marina.souza", "1", "Esse refrão não sai da cabeça, já voltei umas cinco vezes.", "há 2 horas", commentorUrl = "", hearted = false, likeCount = 1200, pinned = false, thumbnail = img("a", 2), verified = false, replyCount = 12),
         Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0)

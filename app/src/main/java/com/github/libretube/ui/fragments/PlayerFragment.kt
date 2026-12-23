@@ -1221,6 +1221,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         _binding = null
     }
 
+    /** music started: only one thing plays at a time */
+    fun closeForMusic() { if (isAdded && !baseActivity.supportFragmentManager.isStateSaved) killPlayerFragment() }
+
     /**
      * Manually kill the player fragment - call instead of using onDestroy directly
      */

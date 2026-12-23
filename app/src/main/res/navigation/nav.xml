@@ -135,6 +135,27 @@
         android:label="@string/downloads"
         tools:layout="@layout/fragment_downloads" />
 
+    <fragment
+        android:id="@+id/musicHomeFragment"
+        android:name="com.github.libretube.music.MusicHomeFragment"
+        android:label="musicHomeFragment" />
+    <fragment
+        android:id="@+id/musicSearchFragment"
+        android:name="com.github.libretube.music.MusicSearchFragment"
+        android:label="musicSearchFragment" />
+    <fragment
+        android:id="@+id/musicLibraryFragment"
+        android:name="com.github.libretube.music.MusicLibraryFragment"
+        android:label="musicLibraryFragment" />
+    <fragment
+        android:id="@+id/musicPageFragment"
+        android:name="com.github.libretube.music.MusicPageFragment"
+        android:label="musicPageFragment">
+        <argument
+            android:name="card"
+            app:argType="string" />
+    </fragment>
+
     <action
         android:id="@+id/openChannel"
         app:destination="@id/channelFragment"
