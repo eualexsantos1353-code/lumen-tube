@@ -549,22 +549,74 @@ object TubioAccount {
      * Asks YouTube for the video as the signed-in TV app does. Returns the raw player answer (formats + details),
      * or throws when YouTube refuses. Stream URLs still need [deobfuscate] before playing.
      */
+    /**
+     * Player answer for [videoId], trying in order: the TV app with the account, the embedded TV player with the
+     * account, then the VR app (no account, but YouTube's bot check usually lets it through). An answer only counts
+     * if it has formats with links (not SABR-only). If all fail, the error lists why each one failed.
+     */
     fun tvPlayer(videoId: String): JSONObject {
-        val token = accessToken()
+        val token = runCatching { accessToken() }.getOrNull()
         val sts = runCatching {
             org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId)
         }.getOrNull()
-        val body = tvBody(JSONObject().put("videoId", videoId).put("racyCheckOk", true).put("contentCheckOk", true))
-        if (sts != null) {
-            body.put("playbackContext", JSONObject().put("contentPlaybackContext",
-                JSONObject().put("signatureTimestamp", sts).put("html5Preference", "HTML5_PREF_WANTS")))
+        val errors = mutableListOf<String>()
+
+        fun attempt(name: String, client: JSONObject, ua: String, auth: Boolean, extraCtx: JSONObject? = null, withSts: Boolean = true): JSONObject? {
+            if (auth && token == null) { errors += "$name: sem login"; return null }
+            val ctx = JSONObject().put("client", client)
+            extraCtx?.keys()?.forEach { ctx.put(it, extraCtx.get(it)) }
+            val body = JSONObject().put("context", ctx).put("videoId", videoId)
+                .put("racyCheckOk", true).put("contentCheckOk", true)
+            if (withSts && sts != null) {
+                body.put("playbackContext", JSONObject().put("contentPlaybackContext",
+                    JSONObject().put("signatureTimestamp", sts).put("html5Preference", "HTML5_PREF_WANTS")))
+            }
+            val res = runCatching { postAs(ua, "https://www.youtube.com/youtubei/v1/player", body, if (auth) token else null) }
+                .getOrElse { errors += "$name: ${it.javaClass.simpleName}"; return null }
+            val status = res.optJSONObject("playabilityStatus")
+            if (status?.optString("status") != "OK") {
+                errors += "$name: ${status?.optString("status")} ${status?.optString("reason")?.take(40).orEmpty()}".trim()
+                return null
+            }
+            val formats = res.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
+            val usable = formats != null && (0 until formats.length()).any { i ->
+                val fm = formats.optJSONObject(i)
+                fm != null && (fm.has("url") || fm.has("signatureCipher") || fm.has("cipher"))
+            }
+            if (!usable && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty()) {
+                errors += "$name: sem links (SABR)"
+                return null
+            }
+            return res.put("_tubioClient", name)
         }
-        val res = post("https://www.youtube.com/youtubei/v1/player", body, token)
-        val status = res.optJSONObject("playabilityStatus")
-        if (status?.optString("status") != "OK") {
-            error("${status?.optString("status")}: ${status?.optString("reason")?.take(80)}")
+
+        val tv = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
+            .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
+            .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
+        attempt("TV", tv, TV_UA, auth = true)?.let { return it }
+
+        val embedded = JSONObject().put("clientName", "TVHTML5_SIMPLY_EMBEDDED_PLAYER").put("clientVersion", "2.0")
+            .put("hl", "pt").put("gl", "BR").put("clientScreen", "EMBED")
+        attempt("TV embed", embedded, TV_UA, auth = true,
+            extraCtx = JSONObject().put("thirdParty", JSONObject().put("embedUrl", "https://www.youtube.com/")))?.let { return it }
+
+        val vrUa = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+        val vr = JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.62.27")
+            .put("deviceMake", "Oculus").put("deviceModel", "Quest 3").put("androidSdkVersion", 32)
+            .put("osName", "Android").put("osVersion", "12L").put("userAgent", vrUa).put("hl", "pt").put("gl", "BR")
+        attempt("VR", vr, vrUa, auth = false, withSts = false)?.let { return it }
+
+        error("conta: " + errors.joinToString(" | "))
+    }
+
+    private fun postAs(ua: String, url: String, body: JSONObject, token: String?): JSONObject {
+        val b = Request.Builder().url(url).header("User-Agent", ua)
+            .post(body.toString().toRequestBody(JSON))
+        token?.let { b.header("Authorization", "Bearer $it") }
+        http.newCall(b.build()).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            return runCatching { JSONObject(text) }.getOrElse { JSONObject().put("playabilityStatus", JSONObject().put("status", "HTTP ${r.code}")) }
         }
-        return res
     }
 
     /** signatureCipher + "n" throttling, same as NewPipe does for its own streams */
@@ -582,6 +634,7 @@ object TubioAccount {
                 .deobfuscateSignature(videoId, params["s"] ?: return null)
             url = base + "&" + (params["sp"] ?: "signature") + "=" + java.net.URLEncoder.encode(sig, "UTF-8")
         }
+        if (url.contains("c=ANDROID_VR")) return url // app links don't use the web "n" parameter
         return org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
             .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
     }

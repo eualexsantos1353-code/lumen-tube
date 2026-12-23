@@ -309,7 +309,13 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
             npStreams != null -> npStreams.also {
                 android.util.Log.w("TubioPlayback", "account route failed: ${acc.exceptionOrNull()?.message}")
             }
-            else -> throw np.exceptionOrNull() ?: acc.exceptionOrNull() ?: IllegalStateException("no streams")
+            // LUMEN TUBIO: show why the account route failed too (anonymous error alone hides it)
+            else -> {
+                val npErr = np.exceptionOrNull()
+                val accErr = acc.exceptionOrNull()?.message?.take(220)
+                if (npErr != null && accErr != null) throw Exception("${npErr.message?.take(160)}\n\n[Lumen] $accErr", npErr)
+                throw npErr ?: acc.exceptionOrNull() ?: IllegalStateException("no streams")
+            }
         }
     }
 
