@@ -89,7 +89,7 @@ class LibraryFragment : TScreen() {
         m.removeAllViews()
         fun n(k: Int, what: String) = if (k > 0) "$k $what" else ""
         item(m, "history", "Histórico") { TLists.history(requireActivity()) }
-        item(m, "download", "Downloads", n(TState.downloaded.size, "item(ns)")) { DownloadsFragment.filter = "Todos"; goTab(R.id.downloadsFragment) }
+        item(m, "download", "Downloads", n(TState.downloaded.size, if (TState.downloaded.size == 1) "item" else "itens")) { DownloadsFragment.filter = "Todos"; goTab(R.id.downloadsFragment) }
         item(m, "playlists", "Suas playlists", n(TState.saved.size, "salvo(s)")) { TLists.playlists(requireActivity()) }
         item(m, "like", "Vídeos curtidos", n(TState.liked.size, "vídeo(s)")) { TLists.liked(requireActivity()) }
         item(m, "clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(requireActivity()) }

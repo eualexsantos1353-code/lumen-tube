@@ -143,7 +143,7 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
     private val kinds = listOf("Todos", "Vídeos", "Músicas")
 
     override fun build() {
-        chips = TChips(ctx) { i -> filter = kinds[i]; draw() }
+        chips = TChips(ctx, round = true) { i -> filter = kinds[i]; draw() }
         count = subtitle("Salvos neste aparelho")
         header = ctx.col {
             put(ctx.screenHeader("Baixados", 24, 0, tvButton()), MATCH)

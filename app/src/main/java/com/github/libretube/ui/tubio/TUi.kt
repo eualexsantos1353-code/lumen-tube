@@ -221,7 +221,7 @@ fun Context.sectionTitle(title: String, more: String? = null, top: Int = 30, bot
 }
 
 /** horizontal chips; [icons] by name */
-class TChips(c: Context, private val onPick: (Int) -> Unit) : HorizontalScrollView(c) {
+class TChips(c: Context, private val round: Boolean = false, private val onPick: (Int) -> Unit) : HorizontalScrollView(c) {
     private val box = c.row { padDp(20, 16, 20, 4) }
     private var labels: List<String> = emptyList()
     private var icons: List<String?> = emptyList()
@@ -237,7 +237,7 @@ class TChips(c: Context, private val onPick: (Int) -> Unit) : HorizontalScrollVi
             val fg = if (on) 0xFF000000.toInt() else T.TXT
             box.put(context.row {
                 gravity = Gravity.CENTER
-                background = shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL2, dp(12).toFloat())
+                background = if (round) shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL2, dp(12).toFloat())
                 padDp(16, 0, 16, 0)
                 icons.getOrNull(i)?.let { put(context.tIcon(it, 17f, fg, 2f), 17, 17, r = 8) }
                 put(context.tText(label, 14f, 700, fg, 1))

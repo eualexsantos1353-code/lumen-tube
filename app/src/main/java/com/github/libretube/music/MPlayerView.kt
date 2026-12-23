@@ -113,7 +113,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         page.setPadding(0, statusInset(), 0, navInset() + dp(18))
         val d = if (T.reduceMotion(context)) 0L else 300L
         translationY = resources.displayMetrics.heightPixels.toFloat(); animate().translationY(0f).setDuration(d).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-        TToast.push(this)
+        TToast.push(this, info) // messages stay above the title, never over the buttons
         Mus.image.attach(clip); Mus.changed.observe(a, watch); MLib.changed.observe(a, watch)
         ticks = TState.scope.launch { while (true) { time(); delay(200) } }
     }

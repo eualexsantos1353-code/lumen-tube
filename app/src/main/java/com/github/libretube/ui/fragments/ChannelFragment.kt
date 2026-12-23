@@ -51,7 +51,7 @@ class ChannelFragment : Fragment() {
     override fun onCreateView(i: LayoutInflater, box: ViewGroup?, s: Bundle?): View {
         val l = TList(ctx).apply { bleed = true }
         list = l; p = MProfile(ctx, tall = true, roundPhoto = true)
-        chips = TChips(ctx) { k -> at = k; more(); draw() }; wait = TSkeleton(ctx); gallery = null
+        chips = TChips(ctx, round = true) { k -> at = k; more(); draw() }; wait = TSkeleton(ctx); gallery = null
         l.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(r: RecyclerView, dx: Int, dy: Int) { if (dy > 0 && (r.layoutManager as LinearLayoutManager).findLastVisibleItemPosition() >= (r.adapter?.itemCount ?: 0) - 6) more(next = true) }
         })

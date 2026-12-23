@@ -79,7 +79,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
 
     // ---------------- opening things ----------------
-    fun openPlayer() { if (Mus.song == null) return; back.isEnabled = true; full.open(); mini() }
+    fun openPlayer() { if (Mus.song == null) return; back.remove(); a.onBackPressedDispatcher.addCallback(a, back); back.isEnabled = true; full.open(); mini() }
     fun play(l: List<Song>, at: Int, from: String, ordered: Boolean = false, shuffled: Boolean = false) {
         if (!shuffled && Mus.song?.id == l.getOrNull(at)?.id && Mus.active) { if (!Mus.wanted) Mus.resume(); openPlayer(); return }
         Mus.play(l, at, from, ordered, shuffled = shuffled); openPlayer()

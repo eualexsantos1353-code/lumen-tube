@@ -90,7 +90,7 @@ class MusicHomeFragment : MScreen() {
             }
         }
         val mixes = if (TDemo.on && !TDemo.empty) MDemo.recent.take(4) else MLib.mixes()
-        if (mixes.size >= 2) out += row("mix", "Mixes do que você ouve", "montado aqui, a partir do que você ouviu e curtiu $FROM_PHONE", null, {}, mixes.size, play = false) { v, i ->
+        if (mixes.size >= 2) out += row("mix", "Mixes do que você ouve", "montado neste celular", null, {}, mixes.size, play = false) { v, i ->
             val s = mixes[i]; val who = s.artist.substringBefore(",")
             v.bind("Mix de $who", "$who e parecidas", s.art) { open(MCard(s.id, "mix", "Mix de $who", "A partir de ${s.title}", s.art)) }
         }
@@ -137,7 +137,7 @@ class MusicSearchFragment : MScreen() {
 
     override fun build() {
         field = MField(ctx, "Músicas, álbuns, artistas…") { if (it != q) { q = it; look(450) } }
-        chips = TChips(ctx) { i -> cat = cats[i]; look(0) }
+        chips = TChips(ctx, round = true) { i -> cat = cats[i]; look(0) }
         header = ctx.col { put(ctx.mHeader("Buscar", "Músicas, álbuns, artistas e playlists"), MATCH); put(field, MATCH, 58, l = 20, t = 18, r = 20); put(chips, MATCH) }
         wait = TSkeleton(ctx); chips.set(cats, emptyList(), cats.indexOf(cat)); if (q.isNotEmpty()) field.input.setText(q)
         MLib.changed.observe(viewLifecycleOwner) { draw() }
@@ -187,7 +187,7 @@ class MusicLibraryFragment : MScreen() {
     private var shown = STEP; private var job: Job? = null
 
     override fun build() {
-        chips = TChips(ctx) { i -> if (cats[i] == "Baixados") { chips.select(cats.indexOf(cat)); DownloadsFragment.filter = "Músicas"; host?.go(R.id.downloadsFragment) } else { cat = cats[i]; shown = STEP; draw() } }
+        chips = TChips(ctx, round = true) { i -> if (cats[i] == "Baixados") { chips.select(cats.indexOf(cat)); DownloadsFragment.filter = "Músicas"; host?.go(R.id.downloadsFragment) } else { cat = cats[i]; shown = STEP; draw() } }
         header = ctx.col { put(ctx.mHeader("Biblioteca", "Suas playlists, álbuns e artistas", ctx.mIcon("plus", "Nova playlist") { newList() }, ctx.mIcon("search", "Buscar música") { host?.tab(R.id.musicSearchFragment, focus = true) }), MATCH); put(chips, MATCH) }
         settings = ctx.col(); MSheets.settings(settings)
         settingsBox = ctx.col { background = shape(T.PANEL, dp(26).toFloat(), dp(1), T.LINE); padDp(0, 6, 0, 8); put(ctx.tText("Ajustes de música", 20f, 900), l = 18, t = 14, b = 6); put(settings, MATCH) }

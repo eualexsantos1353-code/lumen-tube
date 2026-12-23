@@ -22,7 +22,7 @@ const val FROM_ACCOUNT = "da sua conta"
 /** square cover with rounded corners */
 class MCover(c: Context, radius: Float) : FrameLayout(c) {
     val image = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    init { setBackgroundColor(T.THUMB); addView(image, LayoutParams(MATCH, MATCH)); round(radius) }
+    init { setBackgroundColor(T.PANEL2); addView(c.tIcon("music", 22f, T.MUT2), LayoutParams(MATCH, MATCH)); addView(image, LayoutParams(MATCH, MATCH)); round(radius) }
     fun set(url: String?) { image.setImageDrawable(null); if (!url.isNullOrEmpty()) ImageHelper.loadImage(url, image) }
 }
 
@@ -226,6 +226,7 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
     private val note = c.tText("", 13f, 600, T.MUT2, lineHeight = 1.5f)
     private var open = false
     val head: LinearLayout = c.col {
+        clipChildren = false // the photo goes up over the picture
         put(FrameLayout(c).apply {
             clipChildren = true; setBackgroundColor(T.THUMB)
             put(hero, MATCH, MATCH)
@@ -253,26 +254,26 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
         put(follow, h = 57, weight = .43f, r = 12); put(main, h = 57, weight = .57f)
     }
     private val barName = c.tText("", 17f, 900, lines = 1)
-    private val bar = View(c).apply { setBackgroundColor(0xF20A0A0C.toInt()); alpha = 0f }
+    private val bar = android.graphics.drawable.ColorDrawable(0xF20A0A0C.toInt()).apply { alpha = 0 }
     val top = FrameLayout(c)
     private fun circle(icon: String, label: String, act: () -> Unit) = c.tIcon(icon, 23f).apply { background = oval(0x9E141416.toInt(), dp(1), 0x2EFFFFFF); contentDescription = label; tap { act() } }
 
     fun chrome(root: FrameLayout, list: TList, back: () -> Unit, more: (() -> Unit)?) {
         barName.alpha = 0f
-        top.put(bar, MATCH, MATCH)
+        top.background = bar
         top.put(c.row {
             padDp(16, 10, 16, 10)
             put(circle("back", "Voltar", back), 48, 48)
             put(barName, weight = 1f, l = 12, r = 12)
             if (more != null) put(circle("dotsH", "Mais opções", more), 48, 48)
-        }, MATCH, WRAP, Gravity.BOTTOM)
+        }, MATCH, WRAP)
         root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP)); root.addView(actions, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         root.post { top.setPadding(0, root.statusInset(), 0, 0); actions.setPadding(actions.paddingLeft, actions.paddingTop, actions.paddingRight, root.navInset() + c.dp(16)) }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(r: RecyclerView, dx: Int, dy: Int) {
                 val y = if (head.isAttachedToWindow) -(head.parent as View).top else Int.MAX_VALUE / 2
                 val on = y > c.dp(if (tall) 330 else 280)
-                bar.alpha = if (on) 1f else 0f; barName.alpha = bar.alpha
+                bar.alpha = if (on) 0xF2 else 0; barName.alpha = if (on) 1f else 0f
                 if (!T.reduceMotion(c)) hero.translationY = (y * 0.35f).coerceIn(0f, c.dp(60).toFloat())
             }
         })

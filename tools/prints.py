@@ -228,6 +228,13 @@ def shorts():
         swipe(700)
     b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
     sh("input tap 976 1302"); time.sleep(.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000"); time.sleep(.5)
+    open("prints/shorts-log.txt", "w").close(); lg = subprocess.Popen("adb logcat -v time > prints/shorts-log.txt", shell=True); time.sleep(1)
+    def alive(t):
+        try: say("VIVO", t, sh("uptime; free -m | head -2").replace("\n", " ")[:200])
+        except Exception as e: say("TRAVOU em", t); lg.kill(); raise
+    alive("antes")
+    for n, y in (("DOWN", 1700), ("MOVE", 1690), ("MOVE", 1650), ("MOVE", 1600), ("MOVE", 1400), ("MOVE", 1000), ("UP", 1000)): sh(f"input motionevent {n} 500 {y}"); time.sleep(.6); alive(f"{n} {y}")
+    time.sleep(3); alive("depois"); shot("70-shorts-passo")
     for i in range(2): sh("input swipe 500 1700 500 900 300"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
     sh("input swipe 500 700 500 1500 300"); time.sleep(3); shot("70-shorts-voltou")
     for i in range(5): sh("input swipe 500 1700 500 700 250"); time.sleep(1.5)
@@ -270,6 +277,13 @@ def abasfinal():
     sh(f"am start -n {act}"); time.sleep(8); sh("input tap 930 2300"); time.sleep(4)
     run_tabs(P); shot("41-abas-final"); run_monkey(P); shot("41-macaco-final")
 
+@step
+def canal():
+    start("cheio", 8)
+    if find("Início da Música"): pill(-320); time.sleep(3)
+    tap("Inscrições", n=-1, wait=3)
+    for i in range(10): swipe(1700, y=2000)
+    tap("Play DMF", wait=3); shot("91-canal"); swipe(1300); shot("91-canal-2")
 def pill(dx): sh(f"input swipe {420 if dx < 0 else 200} 2213 {420 + dx if dx < 0 else 200 + dx} 2213 260")
 @step
 def musica():
@@ -278,8 +292,8 @@ def musica():
     for i in range(6): swipe(-1700, y=500)
     tap("Rito Riba — sessão acústica", wait=4); shot("81-player"); tap("Letra", wait=5); shot("81-letra"); tap("Letra", wait=1)
     tap("Curtir neste celular", wait=1); shot("81-curtida"); tap("Mais opções", wait=1.5); shot("81-opcoes"); back()
-    tap("Clipe", wait=1.2); shot("82-clipe"); time.sleep(4); shot("82-clipe-limpo"); sh("input tap 540 900"); time.sleep(.6); shot("82-clipe-volta"); tap("Girar o clipe", wait=2.5); shot("82-clipe-deitado"); back(); time.sleep(1.5)
-    sh("input tap 540 900"); time.sleep(.5); tap("Música", wait=1.5); shot("82-de-volta")
+    tap("Clipe", wait=1.2); shot("82-clipe"); time.sleep(4); shot("82-clipe-limpo"); sh("input tap 540 900"); time.sleep(.6); shot("82-clipe-volta"); sh("input tap 540 900"); time.sleep(.4); sh("input tap 540 900"); time.sleep(.3); sh("input tap 965 2085"); time.sleep(2.5); shot("82-clipe-deitado"); back(); time.sleep(1.5)
+    sh("input tap 540 900"); time.sleep(.4); sh("input tap 440 230"); time.sleep(1.5); shot("82-de-volta")
     tap("Fila", wait=1.5); shot("83-fila"); tap("Adicionar música à fila…", wait=1); sh("input text dai"); time.sleep(3); shot("83-fila-busca"); back(); back(); time.sleep(1)
     swipe(1500, y=2250); tap("Fechar a fila", wait=1)
     tap("Aleatório", wait=.8); tap("Repetir", wait=.5); tap("Repetir", wait=.8); shot("81-aleatorio"); tap("Fechar o player", wait=1.5); shot("84-mini")
