@@ -292,7 +292,7 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
         viewModel.isFullscreen.value = false
         binding.playerMotionLayout.transitionToEnd()
-        activity.supportFragmentManager.commit {
+        activity.supportFragmentManager.commit(allowStateLoss = true) {
             remove(this@AudioPlayerFragment)
         }
     }

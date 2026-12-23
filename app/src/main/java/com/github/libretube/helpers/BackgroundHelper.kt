@@ -46,7 +46,7 @@ object BackgroundHelper {
         val fragmentManager =
             ContextHelper.unwrapActivity<AbstractPlayerHostActivity>(context).supportFragmentManager
         fragmentManager.fragments.firstOrNull { it is PlayerFragment }?.let {
-            fragmentManager.commit { remove(it) }
+            fragmentManager.commit(allowStateLoss = true) { remove(it) }
         }
 
         val noInternet = ContextHelper.tryUnwrapActivity<NoInternetActivity>(context) != null

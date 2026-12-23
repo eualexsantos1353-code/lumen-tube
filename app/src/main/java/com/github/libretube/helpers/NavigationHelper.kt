@@ -143,7 +143,7 @@ object NavigationHelper {
         minimizeByDefault: Boolean = false
     ) {
         val activity = ContextHelper.unwrapActivity<BaseActivity>(context)
-        activity.supportFragmentManager.commitNow {
+        activity.supportFragmentManager.commitNow(allowStateLoss = true) {
             val args = bundleOf(
                 IntentData.minimizeByDefault to minimizeByDefault,
                 IntentData.offlinePlayer to offlinePlayer
@@ -166,7 +166,7 @@ object NavigationHelper {
             IntentData.playerData to playerData,
             IntentData.alreadyStarted to alreadyStarted,
         )
-        activity.supportFragmentManager.commitNow {
+        activity.supportFragmentManager.commitNow(allowStateLoss = true) {
             replace<PlayerFragment>(R.id.container, args = bundle)
         }
     }

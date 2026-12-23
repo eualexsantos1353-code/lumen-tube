@@ -44,6 +44,7 @@ import androidx.fragment.app.commit
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
@@ -889,11 +890,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     /** a downloaded video runs in the offline player, which can't open an online one: start over in that case */
     private fun playOther(id: String) {
-        if (!isOffline) { playVideo(id); return }
-        com.github.libretube.ui.tubio.TPlay.startNext()
-        val act = requireActivity()
-        baseActivity.supportFragmentManager.commit { remove(this@PlayerFragment) }
-        act.window.decorView.postDelayed({ if (!act.isFinishing) NavigationHelper.navigateVideo(act, PlayerData(videoId = id)) }, 150)
+        // online after online, or downloaded after downloaded: the same player goes on, also with the screen off or in another app
+        if (!isOffline || id in com.github.libretube.ui.tubio.TState.downloaded) { playVideo(id); return }
+        val act = baseActivity
+        // Android doesn't allow changing the screen while the app is hidden: the next one opens when the user comes back
+        act.lifecycleScope.launch {
+            act.withStarted { if (isAdded) act.supportFragmentManager.commit { remove(this@PlayerFragment) } }
+            kotlinx.coroutines.delay(150)
+            act.withStarted { if (!act.isFinishing) { com.github.libretube.ui.tubio.TPlay.startNext(); NavigationHelper.navigateVideo(act, PlayerData(videoId = id)) } }
+        }
     }
 
     /** same reason as TScroll: the player's own buttons need their layout even when the MotionLayout ignores the request */
@@ -1248,7 +1253,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 override fun onTransitionCompleted(motionLayout: MotionLayout?, currentId: Int) {
                     super.onTransitionCompleted(motionLayout, currentId)
 
-                    baseActivity.supportFragmentManager.commit {
+                    baseActivity.supportFragmentManager.commit(allowStateLoss = true) {
                         remove(this@PlayerFragment)
                     }
                 }
@@ -1256,7 +1261,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
             unsetFullscreen()
         } else {
-            baseActivity.supportFragmentManager.commit {
+            baseActivity.supportFragmentManager.commit(allowStateLoss = true) {
                 remove(this@PlayerFragment)
             }
         }
