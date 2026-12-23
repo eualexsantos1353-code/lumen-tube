@@ -72,6 +72,8 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
+            // only what phones use; the test emulator on GitHub asks for the rest
+            if (System.getenv("VIBE_EMULADOR") == null) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")?.takeIf { it.storeFile != null }
             proguardFiles(
@@ -101,6 +103,7 @@ android {
     }
 
     packaging {
+        jniLibs.useLegacyPackaging = true // the translator is big: kept compressed in the download
         jniLibs.excludes.add("lib/armeabi-v7a/*_neon.so")
     }
 
