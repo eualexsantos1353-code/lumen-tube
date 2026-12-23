@@ -12,7 +12,7 @@ def sh(c, **k): return subprocess.run(["adb", "shell", c], capture_output=True, 
 def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def nodes():
     for _ in range(3):
-        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml")
+        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
         if "<node" in x: break
         time.sleep(1)
     out = []
@@ -38,7 +38,7 @@ def swipe(dy, x=540, y=1500): sh(f"input swipe {x} {y} {x} {y-dy} 500"); time.sl
 def back(): sh("input keyevent 4"); time.sleep(1.2)
 def start(mode, wait=6):
     if find("Wait"): tap("Wait")
-    sh(f"am force-stop {PKG}"); act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    sh(f"am force-stop {PKG}"); act = (sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines() or [f"{PKG}/com.github.libretube.Default"])[-1]
     say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
 size = sh("wm size"); say(size)
 sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
@@ -169,6 +169,26 @@ def barra():
 @step
 def listas():
     start("cheio"); tap("Eu", n=-1, wait=2); tap("Suas playlists", wait=.4); shot("51-playlists-buscando"); time.sleep(2); shot("51-playlists"); tap("Louvores", wait=2); shot("51-playlist-aberta")
+def big(name):
+    """the picture must reach the right side of the 16:9 area"""
+    from PIL import Image
+    shot(name); im = Image.open(f"{OUT}/{name}.png").convert("RGB")
+    pts = [im.getpixel((x, y)) for x in (60, 540, 1000) for y in (260, 640)]
+    say("IMAGEM GRANDE", name, "ok" if all(max(p) > 45 for p in pts) else f"PEQUENA {pts}")
+@step
+def tamanho():
+    start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=5); big("52-antes")
+    for i, w in enumerate((.3, .8, 1.5, .15, 2.5, .5)):
+        sh("input keyevent 4"); time.sleep(w + .5)
+        if i == 2: shot("52-mini")
+        sh("input tap 500 2000"); time.sleep(2.2); big(f"52-volta-{i}")
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    for i, w in enumerate((3, 1.2, 5)):
+        sh("input keyevent 3"); time.sleep(w)
+        if i == 0: shot("52-flutuante")
+        sh(f"am start -n {act}"); time.sleep(3); big(f"52-pip-{i}")
+    for i in range(2):
+        sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 604"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
