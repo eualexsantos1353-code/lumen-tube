@@ -313,7 +313,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
             else -> {
                 val npErr = np.exceptionOrNull()
                 val accErr = acc.exceptionOrNull()?.message?.take(220)
-                if (npErr != null && accErr != null) throw Exception("${npErr.message?.take(160)}\n\n[Lumen] $accErr", npErr)
+                if (npErr != null && accErr != null) throw Exception("[Lumen] $accErr\n\n${npErr.message?.take(120)}", npErr)
                 throw npErr ?: acc.exceptionOrNull() ?: IllegalStateException("no streams")
             }
         }
