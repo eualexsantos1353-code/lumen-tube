@@ -870,6 +870,53 @@ object TubioAccount {
         JSONObject(get("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$videoId"))
     }.getOrNull()
 
+    /** YouTube's own news page for Brazil (public, no login). Empty when YouTube doesn't answer: the category then isn't shown. */
+    suspend fun news(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("browseId", "FEnews_destination")
+            .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250925.01.00").put("hl", "pt").put("gl", "BR")))
+        val req = Request.Builder().url("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
+            .post(body.toString().toRequestBody(JSON)).build()
+        val res = http.newCall(req).execute().use { r -> JSONObject(r.body?.string().orEmpty()) }
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { out.putIfAbsent(it.url!!, it) } }
+                    (node.optJSONObject("videoRenderer") ?: node.optJSONObject("gridVideoRenderer"))?.let { v -> webVideo(v)?.let { out.putIfAbsent(it.url!!, it) } }
+                    node.keys().forEach { walk(node.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
+            }
+        }
+        walk(res)
+        TubioHidden.filter(out.values.toList()).take(40)
+    }
+
+    private fun webVideo(v: JSONObject): com.github.libretube.api.obj.StreamItem? {
+        val id = v.optString("videoId").takeIf { it.length == 11 } ?: return null
+        val channel = text(v.optJSONObject("ownerText") ?: v.optJSONObject("shortBylineText") ?: v.optJSONObject("longBylineText"))
+        val live = v.optJSONArray("badges")?.toString()?.contains("LIVE") == true
+        val meta = listOf(channel, text(v.optJSONObject("viewCountText")), text(v.optJSONObject("publishedTimeText"))).filter { it.isNotEmpty() }
+        return com.github.libretube.api.obj.StreamItem(
+            url = "/watch?v=$id", type = "stream", title = text(v.optJSONObject("title")),
+            thumbnail = lastThumb(v.optJSONObject("thumbnail")?.optJSONArray("thumbnails")) ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+            uploaderName = meta.joinToString(" · "), uploaderUrl = findChannelId(v)?.let { "/channel/$it" },
+            uploaderAvatar = null, duration = if (live) -1L else parseDuration(text(v.optJSONObject("lengthText"))) ?: return null
+        )
+    }
+
+    /** public data of the watch page (no login, nothing of the account is sent) */
+    fun webNext(videoId: String): JSONObject {
+        val body = JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true)
+            .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250925.01.00").put("hl", "en").put("gl", "BR")))
+        val req = Request.Builder().url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
+            .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", "2.20250925.01.00")
+            .post(body.toString().toRequestBody(JSON)).build()
+        http.newCall(req).execute().use { r -> return JSONObject(r.body?.string().orEmpty()) }
+    }
+
     fun warmUpPlayback() {
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(5_000) // let the app open first

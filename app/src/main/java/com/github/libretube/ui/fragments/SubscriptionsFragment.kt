@@ -1,419 +1,165 @@
 package com.github.libretube.ui.fragments
 
-import android.annotation.SuppressLint
-import android.content.res.Configuration
-import android.os.Bundle
+import android.view.Gravity
 import android.view.View
-import androidx.core.os.bundleOf
-import androidx.core.view.children
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
-import com.github.libretube.api.obj.StreamItem
-import com.github.libretube.constants.IntentData
-import com.github.libretube.constants.PreferenceKeys
-import com.github.libretube.databinding.FragmentSubscriptionsBinding
-import com.github.libretube.db.DatabaseHelper
+import com.github.libretube.api.obj.Subscription
 import com.github.libretube.extensions.toID
-import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.PreferenceHelper
-import com.github.libretube.obj.SelectableOption
-import com.github.libretube.parcelable.PlayerData
+import com.github.libretube.helpers.TubioHidden
 import com.github.libretube.repo.FeedRefresh
-import com.github.libretube.repo.UserDataRepositoryHelper
-import com.github.libretube.ui.adapters.VideoCardsAdapter
-import com.github.libretube.ui.base.DynamicLayoutManagerFragment
 import com.github.libretube.ui.models.SubscriptionsViewModel
-import com.github.libretube.ui.sheets.ChannelGroupsSheet
-import com.github.libretube.ui.sheets.FilterSortBottomSheet
-import com.github.libretube.ui.sheets.FilterSortBottomSheet.Companion.FILTER_SORT_REQUEST_KEY
-import com.github.libretube.ui.sheets.SubscriptionsBottomSheet
-import com.github.libretube.util.PlayingQueue
-import com.google.android.material.chip.Chip
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.github.libretube.ui.tubio.*
 
+/** LUMEN TUBIO — Inscrições (prototype 3, section 8): only followed channels, newest first */
+class SubscriptionsFragment : TScreen() {
+    override val canRefresh = true
+    private val vm: SubscriptionsViewModel by activityViewModels()
+    private lateinit var header: View
+    private lateinit var avatars: LinearLayout
+    private lateinit var skeleton: TSkeleton
+    private lateinit var progress: android.widget.TextView
+    private var picked: String? = null
 
-class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_subscriptions) {
-    private var _binding: FragmentSubscriptionsBinding? = null
-    private val binding get() = _binding!!
+    /** channels unfollowed here stay in the list (with "Inscrever-se") until the screen is opened again */
+    private var channels: List<Subscription> = emptyList()
 
-    private val viewModel: SubscriptionsViewModel by activityViewModels()
-
-    private var selectedFilterGroup
-        set(value) = PreferenceHelper.putInt(PreferenceKeys.SELECTED_CHANNEL_GROUP, value)
-        get() = PreferenceHelper.getInt(PreferenceKeys.SELECTED_CHANNEL_GROUP, FILTER_GROUP_ALL)
-
-    private var isAppBarFullyExpanded = true
-
-    private var feedAdapter = VideoCardsAdapter()
-    private var selectedSortOrder = PreferenceHelper.getInt(PreferenceKeys.FEED_SORT_ORDER, 0)
-        set(value) {
-            PreferenceHelper.putInt(PreferenceKeys.FEED_SORT_ORDER, value)
-            field = value
+    override fun build() {
+        avatars = ctx.row { gravity = Gravity.TOP; padDp(20, 14, 20, 20) }
+        progress = ctx.tText("", 13f, 600, T.MUT2).apply { padDp(20, 0, 20, 8); visibility = View.GONE }
+        header = ctx.col {
+            put(ctx.screenHeader("Inscrições", 24, 4, tvButton(), ctx.roundIcon("search", "Buscar") {
+                TrendsFragment.focusSearch = true; goTab(R.id.trendsFragment)
+            }), MATCH)
+            put(subtitle("O que os canais que você segue postaram, do mais novo pro mais antigo"), MATCH)
+            put(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(avatars) }, MATCH)
+            put(progress, MATCH)
         }
-
-    private var hideWatched =
-        PreferenceHelper.getBoolean(PreferenceKeys.HIDE_WATCHED_FROM_FEED, false)
-        set(value) {
-            PreferenceHelper.putBoolean(PreferenceKeys.HIDE_WATCHED_FROM_FEED, value)
-            field = value
+        skeleton = TSkeleton(ctx, big = true)
+        vm.subscriptions.observe(viewLifecycleOwner) { l ->
+            if (l != null) {
+                l.forEach { TAvatars.learn(it.url, it.avatar) }
+                val ids = l.map { it.url.toID() }.toSet()
+                channels = l + channels.filter { it.url.toID() !in ids }
+            }
+            draw()
         }
-
-    private var showUpcoming =
-        PreferenceHelper.getBoolean(PreferenceKeys.SHOW_UPCOMING_IN_FEED, true)
-        set(value) {
-            PreferenceHelper.putBoolean(PreferenceKeys.SHOW_UPCOMING_IN_FEED, value)
-            field = value
+        vm.videoFeed.observe(viewLifecycleOwner) { f ->
+            f?.firstOrNull { !it.isUpcoming }?.uploaded?.let { PreferenceHelper.updateLastFeedWatchedTime(it, true) }
+            refresh?.isRefreshing = false
+            draw()
         }
-
-    override fun setLayoutManagers(gridItems: Int) {
-        _binding?.subFeed?.layoutManager = GridLayoutManager(context, gridItems)
+        vm.feedProgress.observe(viewLifecycleOwner) { p ->
+            val busy = p != null && p.currentProgress < p.total
+            progress.visibility = if (busy) View.VISIBLE else View.GONE
+            if (busy) progress.text = "Atualizando canais: ${p!!.currentProgress} de ${p.total}"
+        }
+        TState.changed.observe(viewLifecycleOwner) { draw() }
+        TubioHidden.changed.observe(viewLifecycleOwner) { draw() }
+        TState.refresh()
+        vm.fetchSubscriptions(ctx)
+        if (vm.videoFeed.value == null) vm.fetchFeed(ctx, FeedRefresh.Automatically)
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        _binding = FragmentSubscriptionsBinding.bind(view)
-        super.onViewCreated(view, savedInstanceState)
+    override fun onRefresh() = vm.fetchFeed(ctx, FeedRefresh.All)
 
-        setupSortAndFilter()
+    private fun feed() = TubioHidden.filter(vm.videoFeed.value.orEmpty()).filter { !it.isShort && !it.isUpcoming }
 
-        binding.subFeed.adapter = feedAdapter
-
-        // Check if the AppBarLayout is fully expanded
-        binding.subscriptionsAppBar.addOnOffsetChangedListener { _, verticalOffset ->
-            isAppBarFullyExpanded = verticalOffset == 0
+    private fun draw() {
+        val l = list ?: return
+        val feed = feed()
+        drawAvatars()
+        val out = mutableListOf<TItem>(TItem.Block(header))
+        val shown = if (picked == null) feed else feed.filter { it.uploaderUrl?.toID() == picked }
+        when {
+            vm.videoFeed.value == null -> out += TItem.Block(skeleton)
+            shown.isEmpty() -> out += TItem.Block(ctx.emptyBlock("Nada por aqui ainda", "Quando um canal que você segue postar, aparece aqui.", "Ver todos os canais") { picked = null; draw() })
+            else -> shown.take(if (picked == null) limit else 200).mapTo(out) { TItem.Big(it) }
         }
-
-        // Determine if the child can scroll up
-        binding.subRefresh.setOnChildScrollUpCallback { _, _ ->
-            !isAppBarFullyExpanded || binding.subFeed.canScrollVertically(-1)
+        if (picked == null && shown.size > limit) out += TItem.Block(ctx.tText("Mostrar mais vídeos", 14f, 700).apply {
+            gravity = Gravity.CENTER; background = shape(T.PANEL2, dp(99).toFloat()); minHeight = dp(48)
+            tap { limit += 40; draw() }
+        }.let { b -> FrameLayout(ctx).apply { put(b, MATCH, 48, l = 20, r = 20) } })
+        if (channels.isNotEmpty()) {
+            out += TItem.Block(ctx.sectionTitle("Canais que você segue", size = 23f))
+            val key = channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size
+            if (rows == null || key != rowsKey) { rows = channelList(feed); rowsKey = key }
+            out += TItem.Block(rows!!)
         }
+        l.show(out)
+    }
 
-        binding.subRefresh.isEnabled = true
-        binding.subProgress.isVisible = true
+    private var limit = 30
+    private var rows: View? = null
+    private var rowsKey = 0
+    private var facesKey = 0
+    override fun onDestroyView() { rows = null; facesKey = 0; super.onDestroyView() }
 
-        if (viewModel.videoFeed.value == null) {
-            viewModel.fetchFeed(requireContext(), FeedRefresh.Automatically)
+    private fun drawAvatars() {
+        val feed = feed()
+        val key = (channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size) * 31 + picked.hashCode() + 1
+        if (key == facesKey) return
+        facesKey = key
+        avatars.removeAllViews()
+        val now = System.currentTimeMillis()
+        val order = feed.mapNotNull { it.uploaderUrl?.toID() }.distinct().withIndex().associate { it.value to it.index }
+        val fresh = feed.filter { it.isLive || now - it.uploaded < 86_400_000L }.mapNotNull { it.uploaderUrl?.toID() }.toSet()
+        fun cell(on: Boolean, name: String, face: View, dot: Boolean, first: Boolean, pick: String?) {
+            avatars.put(ctx.col {
+                gravity = Gravity.CENTER_HORIZONTAL
+                put(FrameLayout(ctx).apply {
+                    clipChildren = false
+                    // 4.5 dp ring with a 2 dp gap
+                    if (on) put(View(ctx).apply { background = oval(0, dp(2.5f), T.RED) }, 69, 69, Gravity.CENTER)
+                    face.alpha = if (on) 1f else 0.55f
+                    put(face, 60, 60, Gravity.CENTER)
+                    if (dot) put(View(ctx).apply { background = oval(T.RED, dp(2.5f), T.BG) }, 16, 16, Gravity.BOTTOM or Gravity.END, r = 4, b = 5)
+                }, 70, 70)
+                put(ctx.tText(name, 13f, 700, if (on) T.TXT else T.MUT2, 1).apply { gravity = Gravity.CENTER }, 70, t = 4)
+                contentDescription = "Vídeos de $name"
+                tap { picked = pick; draw() }
+            }, 70, l = if (first) -5 else 16)
         }
-
-        // only restore the previous state (i.e. scroll position) the first time the feed is shown
-        // any other feed updates are caused by manual refreshing and thus should reset the scroll
-        // position to zero
-        var alreadyShowedFeedOnce = false
-        // LUMEN TUBIO: canais em bolinha no topo (quem postou por último primeiro; ao vivo com anel vermelho)
-        val tubioChannels = com.github.libretube.ui.adapters.TubioChannelBubbleAdapter()
-        binding.tubioSubsChannels.adapter = tubioChannels
-        fun refreshTubioChannels() {
-            val b = _binding ?: return
-            val subs = viewModel.subscriptions.value.orEmpty()
-            if (subs.isEmpty()) return
-            val feed = viewModel.videoFeed.value.orEmpty()
-            val order = feed.mapNotNull { it.uploaderUrl?.toID() }.distinct().withIndex().associate { it.value to it.index }
-            val live = feed.filter { it.isLive && !it.isUpcoming }.mapNotNull { it.uploaderUrl?.toID() }.toSet()
-            tubioChannels.submit(subs.sortedBy { order[it.url.toID()] ?: Int.MAX_VALUE }, live)
-            b.tubioSubsChannels.isVisible = true
-        }
-        viewModel.subscriptions.observe(viewLifecycleOwner) { refreshTubioChannels() }
-        if (viewModel.subscriptions.value == null) viewModel.fetchSubscriptions(requireContext())
-
-        viewModel.videoFeed.observe(viewLifecycleOwner) { feed ->
-            refreshTubioChannels()
-            if (feed != null) {
-                lifecycleScope.launch {
-                    showFeed(!alreadyShowedFeedOnce)
-                }
-                alreadyShowedFeedOnce = true
+        cell(picked == null, "Todos", ctx.tText("Tudo", 14f, 800).apply { gravity = Gravity.CENTER; background = oval(T.PANEL2) }, false, true, null)
+        channels.filter { TState.isSubscribed(it.url) || TState.subscribed.isEmpty() }
+            .sortedBy { order[it.url.toID()] ?: Int.MAX_VALUE }.take(60).forEach { s ->
+                val id = s.url.toID()
+                cell(picked == id, s.name, TAvatar(ctx, 22f).apply { set(s.avatar, s.name, s.url) }, id in fresh, false, id)
             }
+    }
 
-            feed?.firstOrNull { !it.isUpcoming }?.uploaded?.let {
-                PreferenceHelper.updateLastFeedWatchedTime(it, true)
-            }
-
-            // ungrouped chip is hidden if the user doesn't use channel groups
-            binding.chipUngrouped.isVisible = !viewModel.groups.value.isNullOrEmpty()
-                    && filterUngroupedStreamItems(feed.orEmpty()).isNotEmpty()
-        }
-
-        viewModel.feedProgress.observe(viewLifecycleOwner) { progress ->
-            if (progress == null || progress.currentProgress == progress.total) {
-                // the automatic animation by setting animateLayoutChanges looks very buggy
-                // so we display a custom animation when the feed finished loading
-                // https://stackoverflow.com/questions/37704046/animatelayoutchanges-buggy-when-changing-visibility-to-gone
-                binding.feedProgressContainer.animate()
-                    .alpha(0.5f)
-                    .scaleY(0.5f)
-                    .withEndAction {
-                        val binding = _binding ?: return@withEndAction
-                        binding.feedProgressContainer.isGone = true
-                        binding.feedProgressContainer.scaleY = 1f
-                        binding.feedProgressContainer.alpha = 1f
+    private fun channelList(feed: List<com.github.libretube.api.obj.StreamItem>): View = ctx.col {
+        val last = HashMap<String, Long>()
+        feed.forEach { i -> i.uploaderUrl?.toID()?.let { id -> last.putIfAbsent(id, i.uploaded) } }
+        channels.forEach { s ->
+            val id = s.url.toID()
+            val on = TState.isSubscribed(id)
+            put(ctx.row {
+                padDp(20, 12, 20, 12)
+                put(TAvatar(ctx, 20f).apply { set(s.avatar, s.name, s.url) }, 52, 52, r = 14)
+                put(ctx.col {
+                    put(ctx.tText(s.name, 16f, 800, lines = 1), MATCH)
+                    val sub = TSubs.count(id)?.let { TFmt.count(it) + " inscritos" } ?: last[id]?.let { "Último vídeo " + TFmt.ago(it) } ?: ""
+                    if (sub.isNotEmpty()) put(ctx.tText(sub, 13f, 500, T.MUT, 1), MATCH, t = 2)
+                }, weight = 1f)
+                put(ctx.tText(if (on) "Inscrito" else "Inscrever-se", 13.5f, 800, lines = 1).apply {
+                    gravity = Gravity.CENTER; padDp(18, 0, 18, 0)
+                    background = shape(if (on) T.PANEL2 else T.RED, dp(99).toFloat())
+                    tap {
+                        if (picked == id) picked = null
+                        TState.toggleSubscribed(requireContext(), s.url, s.name, s.avatar, s.verified) { context?.let { c -> vm.fetchSubscriptions(c) } }
                     }
-                    .setDuration(200)
-                    .start()
-            } else {
-                binding.feedProgressContainer.isVisible = true
-                binding.feedProgressText.text = "${progress.currentProgress}/${progress.total}"
-                binding.feedProgressBar.max = progress.total
-                binding.feedProgressBar.progress = progress.currentProgress
-            }
-        }
-
-        binding.subRefresh.setOnRefreshListener {
-            viewModel.fetchFeed(
-                requireContext(),
-                when (selectedFilterGroup) {
-                    FILTER_GROUP_ALL -> FeedRefresh.All
-                    FILTER_GROUP_UNGROUPED -> viewModel.subscriptions.value?.let { subscriptions ->
-                        FeedRefresh.OnlySome(subscriptions.map { it.url.toID() })
-                    } ?: FeedRefresh.All // fallback if subscriptions weren't loaded yet
-                    else -> FeedRefresh.OnlySome(
-                        viewModel.groups.value?.getOrNull(selectedFilterGroup)
-                            ?.channels.orEmpty()
-                    )
-                }
-            )
-        }
-
-        binding.toggleSubs.isVisible = true
-
-        binding.toggleSubs.setOnClickListener {
-            SubscriptionsBottomSheet()
-                .show(childFragmentManager)
-        }
-
-        binding.channelGroups.setOnCheckedStateChangeListener { group, _ ->
-            selectedFilterGroup =
-                group.children.indexOfFirst { it.id == group.checkedChipId } - 1 // 0th index is "all" button
-
-            lifecycleScope.launch {
-                showFeed(restoreScrollState = false)
-            }
-        }
-
-        viewModel.groups.observe(viewLifecycleOwner) {
-            lifecycleScope.launch { initChannelGroups() }
-        }
-
-        binding.editGroups.setOnClickListener {
-            ChannelGroupsSheet().show(childFragmentManager, null)
-        }
-
-        binding.subFeed.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                super.onScrollStateChanged(recyclerView, newState)
-                viewModel.subFeedRecyclerViewState =
-                    recyclerView.layoutManager?.onSaveInstanceState()?.takeIf {
-                        recyclerView.computeVerticalScrollOffset() != 0
-                    }
-            }
-        })
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            val groups = try {
-                UserDataRepositoryHelper.userDataRepository.getSubscriptionGroups()
-            } catch (e: Exception) {
-                context?.toastFromMainDispatcher(e.message.orEmpty())
-                return@launch
-            }
-            viewModel.groups.postValue(groups)
+                }, WRAP, 48, l = 10)
+                isClickable = true
+                setOnClickListener { NavigationHelper.navigateChannel(requireContext(), s.url) }
+            }, MATCH)
         }
     }
 
-    private fun setupSortAndFilter() {
-        binding.filterSort.setOnClickListener {
-            childFragmentManager.setFragmentResultListener(
-                FILTER_SORT_REQUEST_KEY,
-                viewLifecycleOwner
-            ) { _, resultBundle ->
-                selectedSortOrder = resultBundle.getInt(IntentData.sortOptions)
-                hideWatched = resultBundle.getBoolean(IntentData.hideWatched)
-                showUpcoming = resultBundle.getBoolean(IntentData.showUpcoming)
-                lifecycleScope.launch { showFeed() }
-            }
-
-            FilterSortBottomSheet()
-                .apply {
-                    arguments = bundleOf(
-                        IntentData.sortOptions to fetchSortOptions(),
-                        IntentData.hideWatched to hideWatched,
-                        IntentData.showUpcoming to showUpcoming,
-                    )
-                }
-                .show(childFragmentManager)
-        }
-    }
-
-    private fun fetchSortOptions(): List<SelectableOption> {
-        return resources.getStringArray(R.array.sortOptions)
-            .mapIndexed { index, option ->
-                SelectableOption(isSelected = index == selectedSortOrder, name = option)
-            }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
-    private suspend fun playByGroup(groupIndex: Int) {
-        val streams = viewModel.videoFeed.value.orEmpty()
-            .filterByGroup(groupIndex)
-            .let {
-                DatabaseHelper.filterByStreamTypeAndWatchPosition(it, hideWatched, showUpcoming)
-            }
-            .sortedBySelectedOrder()
-
-        if (streams.isEmpty()) return
-
-        PlayingQueue.setStreams(streams)
-
-        NavigationHelper.navigateVideo(
-            requireContext(),
-            playerData = PlayerData(
-                videoId = streams.first().url,
-                keepQueue = true
-            )
-        )
-    }
-
-    private fun filterUngroupedStreamItems(streamItems: List<StreamItem>): List<StreamItem> {
-        val groups = viewModel.groups.value.orEmpty()
-
-        return streamItems.filter { streamItem ->
-            groups.none { it.channels.contains(streamItem.uploaderUrl.orEmpty().toID()) }
-        }
-    }
-
-    @SuppressLint("InflateParams")
-    private fun initChannelGroups() {
-        val binding = _binding ?: return
-
-        val groups = viewModel.groups.value.orEmpty()
-
-        binding.chipAll.isChecked = selectedFilterGroup == FILTER_GROUP_ALL
-        binding.chipAll.setOnLongClickListener {
-            lifecycleScope.launch { playByGroup(FILTER_GROUP_ALL) }
-            true
-        }
-
-        binding.chipUngrouped.isChecked = selectedFilterGroup == FILTER_GROUP_UNGROUPED
-        binding.chipUngrouped.setOnLongClickListener {
-            lifecycleScope.launch { playByGroup(FILTER_GROUP_UNGROUPED) }
-            true
-        }
-
-        binding.channelGroups.removeAllViews()
-        binding.channelGroups.addView(binding.chipAll)
-
-        groups.forEachIndexed { index, group ->
-            val chip = layoutInflater.inflate(R.layout.filter_chip, null) as Chip
-            chip.apply {
-                id = View.generateViewId()
-                isCheckable = true
-                text = group.name
-                setOnLongClickListener {
-                    // the index must be increased by one to skip the "all channels" group button
-                    lifecycleScope.launch { playByGroup(index + 1) }
-                    true
-                }
-            }
-
-            binding.channelGroups.addView(chip)
-
-            if (index == selectedFilterGroup) binding.channelGroups.check(chip.id)
-        }
-
-        // only show "ungrouped" chip category if there actually are any ungrouped subscriptions
-        // not sure if it's worth loading them here
-        binding.channelGroups.addView(binding.chipUngrouped)
-    }
-
-    private fun List<StreamItem>.filterByGroup(groupIndex: Int): List<StreamItem> {
-        if (groupIndex == FILTER_GROUP_ALL) return this
-        if (groupIndex == FILTER_GROUP_UNGROUPED) return filterUngroupedStreamItems(this)
-
-        val group = viewModel.groups.value?.getOrNull(groupIndex)
-        return filter {
-            val channelId = it.uploaderUrl.orEmpty().toID()
-            group?.channels?.contains(channelId) != false
-        }
-    }
-
-    private fun List<StreamItem>.sortedBySelectedOrder() = when (selectedSortOrder) {
-        0 -> this
-        1 -> this.reversed()
-        2 -> this.sortedBy { it.views }.reversed()
-        3 -> this.sortedBy { it.views }
-        4 -> this.sortedBy { it.uploaderName }
-        5 -> this.sortedBy { it.uploaderName }.reversed()
-        else -> this
-    }
-
-    private suspend fun showFeed(restoreScrollState: Boolean = true) {
-        val binding = _binding ?: return
-        val videoFeed = viewModel.videoFeed.value ?: return
-
-        val feed = videoFeed
-            .filterByGroup(selectedFilterGroup)
-            .let {
-                DatabaseHelper.filterByStreamTypeAndWatchPosition(it, hideWatched, showUpcoming)
-            }
-
-        val sortedFeed = feed
-            .sortedBySelectedOrder()
-            .toMutableList()
-
-        // add an "all caught up item"
-        if (selectedSortOrder == 0) {
-            val lastCheckedFeedTime = PreferenceHelper.getLastCheckedFeedTime(seenByUser = true)
-            val caughtUpIndex =
-                feed.indexOfFirst { it.uploaded <= lastCheckedFeedTime && !it.isUpcoming }
-            if (caughtUpIndex > 0 && !feed[caughtUpIndex - 1].isUpcoming) {
-                sortedFeed.add(
-                    caughtUpIndex,
-                    StreamItem(type = VideoCardsAdapter.CAUGHT_UP_STREAM_TYPE)
-                )
-            }
-        }
-
-        binding.subProgress.isGone = true
-
-        val notLoaded = viewModel.videoFeed.value.isNullOrEmpty()
-        binding.subFeed.isGone = notLoaded
-        binding.emptyFeed.isVisible = notLoaded
-
-        binding.toggleSubs.text = getString(R.string.subscriptions)
-
-        binding.subRefresh.isRefreshing = false
-
-        feedAdapter.submitList(com.github.libretube.helpers.TubioHidden.filter(sortedFeed)) {
-            if (restoreScrollState) {
-                // manually restore the previous feed state
-                binding.subFeed.layoutManager?.onRestoreInstanceState(viewModel.subFeedRecyclerViewState)
-            } else {
-                binding.subFeed.scrollToPosition(0)
-            }
-        }
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // manually restore the recyclerview state after rotation due to https://github.com/material-components/material-components-android/issues/3473
-        binding.subFeed.layoutManager?.onRestoreInstanceState(viewModel.subFeedRecyclerViewState)
-    }
-
-    fun removeItem(videoId: String) {
-        feedAdapter.removeItemById(videoId)
-    }
-
-    companion object {
-        private const val FILTER_GROUP_UNGROUPED = -2
-        private const val FILTER_GROUP_ALL = -1
-    }
+    fun removeItem(@Suppress("UNUSED_PARAMETER") videoId: String) = draw()
 }

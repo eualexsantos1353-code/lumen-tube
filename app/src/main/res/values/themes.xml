@@ -23,7 +23,8 @@
 
     <style name="SplashScreenTheme" parent="Theme.SplashScreen">
 
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenBackground">#050506</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/tubio_splash_empty</item>
         <item name="postSplashScreenTheme">@style/BaseTheme</item>
 
     </style>
@@ -258,7 +259,7 @@
 
     <!-- LUMEN TUBIO: dark cinematic look (same in light and night) -->
     <style name="Theme.Tubio" parent="BaseTheme">
-        <item name="colorPrimary">#FF2B2B</item>
+        <item name="colorPrimary">#FF1F1F</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#E50914</item>
         <item name="colorOnPrimaryContainer">#FFFFFF</item>
@@ -274,13 +275,13 @@
         <item name="colorErrorContainer">#5C1F1F</item>
         <item name="colorOnError">#111114</item>
         <item name="colorOnErrorContainer">#FFDAD6</item>
-        <item name="android:colorBackground">#060607</item>
+        <item name="android:colorBackground">#050506</item>
         <item name="colorOnBackground">#FFFFFF</item>
-        <item name="colorSurface">#060607</item>
+        <item name="colorSurface">#050506</item>
         <item name="colorOnSurface">#FFFFFF</item>
         <item name="colorSurfaceVariant">#1D1D20</item>
         <item name="colorOnSurfaceVariant">#A7A7AE</item>
-        <item name="colorSurfaceContainerLowest">#060607</item>
+        <item name="colorSurfaceContainerLowest">#050506</item>
         <item name="colorSurfaceContainerLow">#0F0F11</item>
         <item name="colorSurfaceContainer">#141416</item>
         <item name="colorSurfaceContainerHigh">#1D1D20</item>

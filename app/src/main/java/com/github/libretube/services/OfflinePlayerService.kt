@@ -127,7 +127,8 @@ open class OfflinePlayerService : AbstractPlayerService() {
             setMediaItem(downloadWithItems)
 
             // automatically start playback when using the audio player
-            exoPlayer?.playWhenReady = PlayerHelper.playAutomatically || isAudioOnlyPlayer
+            val hold = com.github.libretube.ui.tubio.TPlay.consumeHold()
+            exoPlayer?.playWhenReady = isAudioOnlyPlayer || !hold
             exoPlayer?.prepare()
 
             if (watchPositionsEnabled) {

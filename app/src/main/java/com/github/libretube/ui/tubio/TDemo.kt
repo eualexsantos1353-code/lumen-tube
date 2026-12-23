@@ -1,0 +1,112 @@
+package com.github.libretube.ui.tubio
+
+import android.content.Context
+import com.github.libretube.BuildConfig
+import com.github.libretube.api.obj.Comment
+import com.github.libretube.api.obj.CommentsPage
+import com.github.libretube.api.obj.ContentItem
+import com.github.libretube.api.obj.StreamItem
+import com.github.libretube.api.obj.Streams
+import com.github.libretube.api.obj.WatchHistoryEntryMetadata
+import com.github.libretube.constants.PreferenceKeys
+import com.github.libretube.db.DatabaseHolder.Database
+import com.github.libretube.db.obj.LocalSubscription
+import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.helpers.TubioStats
+import com.github.libretube.repo.UserDataRepositoryHelper
+
+/**
+ * LUMEN TUBIO: example content for the screenshots taken by the test build on GitHub (no account, no network).
+ * Only exists in debug builds: in the real app [on] is the constant false and all of this is removed.
+ */
+object TDemo {
+    @JvmField var enabled = false
+    val on: Boolean get() = BuildConfig.DEBUG && enabled
+
+    private const val H = 3_600_000L
+    private const val D = 24 * H
+    private val ch = listOf("Play DMF" to 6_200_000L, "Tips Official" to 12_800_000L, "Canal da Maria" to 4_300_000L, "Rito Riba" to 7_100_000L,
+        "Jakov Jozin" to 1_400_000L, "Gameplay do Lezin" to 892_000L, "PapoCast" to 2_700_000L, "Lumen Notícias" to 5_100_000L)
+
+    private fun cid(i: Int) = "UCdemo%018d".format(i)
+    private fun img(kind: String, n: Int) = "file:///android_asset/demo/$kind$n.jpg"
+
+    private class V(val t: String, val c: Int, val cat: String, val sec: Long, val views: Long, val ago: Long, val live: Boolean = false, val short: Boolean = false)
+    private val v = listOf(
+        V("Rito Riba — sessão acústica", 3, "Ao vivo", 364, 2_800_000, 14 * D),
+        V("Dilruba Dilnasheen", 0, "Música", 178, 12_000_000, 61 * D),
+        V("Dai Dai", 0, "Música", 167, 420_000, H + H / 2),
+        V("Testei o controle novo no PS4 — vale a pena? (review completo)", 5, "Jogos", 767, 318_000, 5 * H),
+        V("Resumo do dia: o que mudou e o que vem por aí", 7, "Notícias", 495, 1_200_000, 3 * H),
+        V("Apni Bhi Zindagi (vídeo oficial)", 1, "Música", 222, 18_000_000, 8 * D),
+        V("Canção de Natal em família", 2, "Música", 243, 1_100_000_000, 15 * 366 * D),
+        V("Platinei o jogo depois de 80 horas — o troféu mais difícil", 5, "Jogos", 908, 764_000, 4 * D),
+        V("Ao vivo: show acústico e pedidos da galera", 3, "Ao vivo", -1, 24_000, 0, live = true),
+        V("PapoCast #142 — a história por trás dos grandes álbuns", 6, "Podcasts", 6500, 96_000, 2 * D),
+        V("Noite de Festa (Ao Vivo)", 1, "Ao vivo", 252, 3_100_000, 3 * D),
+        V("Jantar completo em 20 minutos com o que tem em casa", 6, "Podcasts", 572, 2_300_000, 8 * D),
+        V("Dai Dai — o refrão que grudou", 0, "Shorts", 31, 2_100_000, D, short = true),
+        V("O truque do controle que ninguém mostra", 5, "Shorts", 42, 890_000, 2 * D, short = true),
+        V("Natal em 15 segundos", 2, "Shorts", 15, 5_400_000, 3 * D, short = true),
+        V("O troféu que quase me fez desistir", 5, "Shorts", 58, 1_300_000, 4 * D, short = true)
+    )
+
+    private fun id(i: Int) = "demo%07d".format(i)
+    private fun item(i: Int) = v[i].let { x ->
+        StreamItem(url = id(i), type = "stream", title = x.t, thumbnail = img(if (x.short) "p" else "t", i % 12), uploaderName = ch[x.c].first,
+            uploaderUrl = cid(x.c), uploaderAvatar = img("a", x.c), duration = x.sec, views = x.views, uploaderVerified = true,
+            uploaded = System.currentTimeMillis() - x.ago, isShort = x.short)
+    }
+    private val videos get() = v.indices.filter { !v[it].short }
+
+    fun recs() = listOf(0, 1, 2, 3, 4, 5, 6, 7).map(::item)
+    fun category(label: String) = when (label) {
+        "Em alta" -> listOf(2, 4, 3, 5, 6, 7, 9, 10, 11, 1, 0).map(::item)
+        else -> videos.filter { v[it].cat == label }.map(::item)
+    }
+    fun search(q: String): List<ContentItem> = videos.filter { q.lowercase() in (v[it].t + " " + ch[v[it].c].first).lowercase() }.map { item(it) }.map {
+        ContentItem(url = it.url!!, type = "stream", thumbnail = it.thumbnail!!, title = it.title, uploaderUrl = it.uploaderUrl, uploaderAvatar = it.uploaderAvatar,
+            duration = it.duration!!, views = it.views!!, uploaderName = it.uploaderName, uploaded = it.uploaded)
+    }
+
+    fun streams(videoId: String): Streams {
+        val i = videoId.removePrefix("demo").toIntOrNull()?.coerceIn(v.indices) ?: 1
+        val x = item(i)
+        return Streams(
+            title = x.title!!, description = "Clipe oficial, com Rito Riba. Toque em baixar para assistir sem internet.\n\n0:00 Começo\n1:10 Refrão\n2:20 Final\n\nMais em https://example.com",
+            uploaded = x.uploaded, uploader = x.uploaderName!!, uploaderUrl = x.uploaderUrl, uploaderAvatar = x.uploaderAvatar, thumbnailUrl = x.thumbnail!!,
+            category = "", uploaderVerified = true, duration = x.duration!!, views = x.views!!, likes = 628_000, uploaderSubscriberCount = ch[v[i].c].second,
+            hls = "asset:///demo/none.m3u8", relatedStreams = listOf(5, 6, 2, 3, 4, 7, 9).filter { it != i }.map(::item)
+        )
+    }
+
+    fun comments() = CommentsPage(comments = listOf(
+        Comment("@marina.souza", "1", "Esse refrão não sai da cabeça, já voltei umas cinco vezes.", "há 2 horas", commentorUrl = "", hearted = false, likeCount = 1200, pinned = false, thumbnail = img("a", 2), verified = false, replyCount = 12),
+        Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0)
+    ), commentCount = 1284)
+
+    fun feed(): List<StreamItem> = v.indices.map(::item).sortedByDescending { it.uploaded }
+
+    /** fills the test phone's database once */
+    suspend fun seed(c: Context, withLibrary: Boolean) {
+        PreferenceHelper.putBoolean(PreferenceKeys.WELCOME_ACTIVITY_FINISHED, true)
+        PreferenceHelper.putLong("tubio_bell_seen", System.currentTimeMillis() - 6 * H)
+        ch.forEachIndexed { i, (n, s) ->
+            runCatching { Database.localSubscriptionDao().insert(LocalSubscription(cid(i), n, img("a", i), true)) }
+            TSubs.learn(cid(i), s)
+        }
+        val repo = UserDataRepositoryHelper.userDataRepository
+        listOf(6 to .24, 1 to .48, 3 to .35).reversed().forEachIndexed { k, (i, f) ->
+            val pos = (v[i].sec * f * 1000).toLong()
+            runCatching {
+                repo.addToWatchHistory(item(i).toWatchHistoryEntry(pos))
+                repo.updateWatchHistoryEntry(WatchHistoryEntryMetadata(videoId = id(i), addedDate = System.currentTimeMillis() - (3 - k) * 1000L, finished = false, positionMillis = pos))
+            }
+        }
+        TubioStats.addSeconds(8040)
+        if (withLibrary) {
+            TState.reload()
+            TState.toggleSaved(c, item(5)); TState.toggleSaved(c, item(9)); TState.toggleLiked(c, item(1))
+        }
+    }
+}

@@ -1,306 +1,115 @@
 package com.github.libretube.ui.fragments
 
-import android.os.Bundle
 import android.util.Log
 import android.view.View
-import android.view.ViewGroup.MarginLayoutParams
-import android.widget.Toast
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
-import com.github.libretube.api.PlaylistsHelper
-import com.github.libretube.api.obj.Playlists
-import com.github.libretube.constants.IntentData
-import com.github.libretube.constants.PreferenceKeys
-import com.github.libretube.databinding.FragmentLibraryBinding
-import com.github.libretube.enums.PlaylistType
-import com.github.libretube.enums.menuoption.PlayListSortModeBottomSheetItem
+import com.github.libretube.db.DatabaseHolder
 import com.github.libretube.extensions.TAG
-import com.github.libretube.extensions.ceilHalf
-import com.github.libretube.extensions.dpToPx
-import com.github.libretube.extensions.toastFromMainDispatcher
-import com.github.libretube.helpers.NavBarHelper
-import com.github.libretube.helpers.PreferenceHelper
-import com.github.libretube.repo.UserDataRepositoryHelper
-import com.github.libretube.ui.adapters.PlaylistBookmarkAdapter
-import com.github.libretube.ui.adapters.PlaylistsAdapter
-import com.github.libretube.ui.base.DynamicLayoutManagerFragment
-import com.github.libretube.ui.dialogs.CreatePlaylistDialog
-import com.github.libretube.ui.dialogs.CreatePlaylistDialog.Companion.CREATE_PLAYLIST_DIALOG_REQUEST_KEY
-import com.github.libretube.ui.models.CommonPlayerViewModel
-import com.github.libretube.ui.sheets.BaseBottomSheet
+import com.github.libretube.helpers.TubioAccount
+import com.github.libretube.helpers.TubioStats
+import com.github.libretube.ui.models.SubscriptionsViewModel
+import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) {
-    private val tubioSubsViewModel: com.github.libretube.ui.models.SubscriptionsViewModel by activityViewModels()
-    private var _binding: FragmentLibraryBinding? = null
-    private val binding get() = _binding!!
+/** LUMEN TUBIO — Eu (prototype 3, section 10) */
+class LibraryFragment : TScreen() {
+    private val tubioSubsViewModel: SubscriptionsViewModel by activityViewModels()
+    private lateinit var page: LinearLayout
+    private var name: TextView? = null
+    private var handle: TextView? = null
+    private var avatar: TAvatar? = null
+    private var stats: LinearLayout? = null
+    private var menu: LinearLayout? = null
+    private var watched = 0
 
-    private val commonPlayerViewModel: CommonPlayerViewModel by activityViewModels()
-
-    private val playlistsAdapter = PlaylistsAdapter(PlaylistType.PRIVATE)
-    private val playlistBookmarkAdapter = PlaylistBookmarkAdapter()
-
-    override fun setLayoutManagers(gridItems: Int) {
-        _binding?.bookmarksRecView?.layoutManager = GridLayoutManager(context, gridItems.ceilHalf())
-        _binding?.playlistRecView?.layoutManager = GridLayoutManager(context, gridItems.ceilHalf())
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        _binding = FragmentLibraryBinding.bind(view)
-        super.onViewCreated(view, savedInstanceState)
-
-        binding.bookmarksRecView.adapter = playlistBookmarkAdapter
-        // listen for playlists to become deleted
-        playlistsAdapter.registerAdapterDataObserver(object :
-            RecyclerView.AdapterDataObserver() {
-            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
-                _binding?.nothingHere?.isVisible = playlistsAdapter.itemCount == 0
-                _binding?.sortTV?.isVisible = playlistsAdapter.itemCount > 0
-                super.onItemRangeRemoved(positionStart, itemCount)
-            }
-        })
-        binding.playlistRecView.adapter = playlistsAdapter
-
-        // listen for the mini player state changing
-        commonPlayerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) {
-            updateFABMargin(it)
+    override fun build() {
+        page = ctx.col {
+            put(ctx.row { padDp(20, 18, 20, 0); put(View(ctx), 1, 1, weight = 1f); put(tvButton(), 48, 48) }, MATCH)
+            put(ctx.row {
+                padDp(20, 14, 20, 8)
+                put(android.widget.FrameLayout(ctx).apply {
+                    background = oval(0, dp(3), T.RED)
+                    avatar = TAvatar(ctx, 36f)
+                    put(avatar!!, 88, 88, android.view.Gravity.CENTER)
+                }, 94, 94, l = -3, r = 14)
+                put(ctx.col {
+                    name = put(ctx.tText("", 29f, 900, lines = 2, tracking = -0.4f, lineHeight = 1.05f), MATCH)
+                    handle = put(ctx.tText("", 14f, 500, T.MUT, 2), MATCH, t = 5)
+                }, weight = 1f)
+                put(ctx.tIcon("chev", 24f, T.MUT2), 24, 24, l = 8)
+                tap { if (TubioAccount.isLoggedIn) showAccountOptions() else startLogin() }
+            }, MATCH)
+            stats = put(ctx.row {
+                background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(6, 20, 6, 20)
+            }, MATCH, l = 20, t = 24, r = 20)
+            menu = put(card(), MATCH, l = 20, t = 18, r = 20)
+            put(card().apply { item(this, "sliders", "Ajustes") { TSettingsSheet(requireActivity()).show() } }, MATCH, l = 20, t = 18, r = 20)
         }
-
-        // hide watch history button of history disabled
-        val watchHistoryEnabled =
-            PreferenceHelper.getBoolean(PreferenceKeys.WATCH_HISTORY_TOGGLE, true)
-        if (!watchHistoryEnabled) {
-            binding.watchHistory.isGone = true
-        } else {
-            binding.watchHistory.setOnClickListener {
-                findNavController().navigate(R.id.action_libraryFragment_to_watchHistoryFragment)
-            }
-        }
-
-        // LUMEN TUBIO: account (sign in with code)
-        updateAccountRow()
-        binding.tubioAccountRow.setOnClickListener {
-            if (com.github.libretube.helpers.TubioAccount.isLoggedIn) showAccountOptions() else startLogin()
-        }
-
-        // LUMEN TUBIO: real counters
+        list?.show(listOf(TItem.Block(page)))
+        drawProfile()
+        draw()
+        TState.changed.observe(viewLifecycleOwner) { draw() }
+        TState.refresh()
         viewLifecycleOwner.lifecycleScope.launch {
-            val (watched, subs, downloads) = withContext(Dispatchers.IO) {
-                val db = com.github.libretube.db.DatabaseHolder.Database
-                Triple(
-                    runCatching { db.watchHistoryDao().getSize() }.getOrDefault(0),
-                    runCatching { db.localSubscriptionDao().getAll().size }.getOrDefault(0),
-                    runCatching { db.downloadDao().getAll().size }.getOrDefault(0)
-                )
-            }
-            _binding?.tubioStatHistory?.text = watched.toString()
-            _binding?.tubioStatSubs?.text = subs.toString()
-            // protótipo 2: terceiro número = horas assistidas neste celular
-            val hours = com.github.libretube.helpers.TubioStats.days().values.sum() / 3600
-            _binding?.tubioStatDownloads?.text = getString(R.string.tubio_hours_short, hours)
-        }
-
-        // LUMEN TUBIO: "Seu ano" (tempo assistido neste celular) + 52 semanas
-        val y = com.github.libretube.helpers.TubioStats.year()
-        fun big(n: String, label: Int) = android.text.SpannableStringBuilder().apply {
-            append(n, android.text.style.RelativeSizeSpan(1.9f), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, n.length, 0)
-            append("\n").append(getString(label))
-        }
-        binding.tubioYearHours.text = big("${y.hours} h", R.string.tubio_year_hours)
-        binding.tubioYearDays.text = big(y.activeDays.toString(), R.string.tubio_year_days)
-        binding.tubioYearStreak.text = big(y.streak.toString(), R.string.tubio_year_streak)
-        binding.tubioYearGrid.refresh()
-
-        // LUMEN TUBIO: últimos assistidos
-        val recentAdapter = com.github.libretube.ui.adapters.VideoCardsAdapter(columnWidthDp = 220f)
-        binding.tubioRecentRV.adapter = recentAdapter
-        viewLifecycleOwner.lifecycleScope.launch {
-            val recent = withContext(Dispatchers.IO) {
-                runCatching {
-                    com.github.libretube.db.DatabaseHolder.Database.watchHistoryDao()
-                        .getPage(12, Long.MAX_VALUE, null, 0f, 1f)
-                        .map { it.item.toStreamItem() }
-                }.getOrDefault(emptyList())
-            }
-            val b = _binding ?: return@launch
-            if (recent.isNotEmpty()) {
-                b.tubioRecentTitle.isVisible = true
-                b.tubioRecentRV.isVisible = true
-                recentAdapter.submitList(recent)
-            }
-        }
-
-        binding.tubioWatchLaterRow.setOnClickListener {
-            val ctx = requireContext()
-            viewLifecycleOwner.lifecycleScope.launch {
-                val id = withContext(Dispatchers.IO) {
-                    runCatching { com.github.libretube.helpers.TubioWatchLater.playlistId(ctx) }.getOrNull()
-                }
-                com.github.libretube.helpers.NavigationHelper.navigatePlaylist(ctx, id, com.github.libretube.enums.PlaylistType.PRIVATE)
-            }
-        }
-
-        // LUMEN TUBIO: "Ajustes" row (replaces the prototype's Premium)
-        binding.tubioSettings.setOnClickListener {
-            startActivity(android.content.Intent(requireContext(), com.github.libretube.ui.activities.SettingsActivity::class.java))
-        }
-
-        binding.downloads.setOnClickListener {
-            findNavController().navigate(R.id.action_libraryFragment_to_downloadsFragment)
-        }
-
-        val navBarItems = NavBarHelper.getNavBarItemPreference(requireContext())
-        if (navBarItems.any { (itemId, isVisible) -> isVisible && itemId == R.id.downloadsFragment }) {
-            binding.downloads.isGone = true
-        }
-
-        fetchPlaylists()
-        initBookmarks()
-
-        binding.playlistRefresh.isEnabled = true
-        binding.playlistRefresh.setOnRefreshListener {
-            fetchPlaylists()
-            initBookmarks()
-        }
-
-        childFragmentManager.setFragmentResultListener(
-            CREATE_PLAYLIST_DIALOG_REQUEST_KEY,
-            this
-        ) { _, resultBundle ->
-            val isPlaylistCreated = resultBundle.getBoolean(IntentData.playlistTask)
-            if (isPlaylistCreated) {
-                fetchPlaylists()
-            }
-        }
-        binding.createPlaylist.setOnClickListener {
-            CreatePlaylistDialog()
-                .show(childFragmentManager, CreatePlaylistDialog::class.java.name)
-        }
-
-        val sortOptions = listOf(
-            PlayListSortModeBottomSheetItem.MostRecent,
-            PlayListSortModeBottomSheetItem.MostRecent,
-            PlayListSortModeBottomSheetItem.Alphabetic,
-            PlayListSortModeBottomSheetItem.AlphabeticReversed
-        )
-
-        val sortOptionValues = resources.getStringArray(R.array.playlistSortingOptionsValues)
-        val order = PreferenceHelper.getString(
-            PreferenceKeys.PLAYLISTS_ORDER,
-            sortOptionValues.first()
-        )
-        val orderIndex = sortOptionValues.indexOf(order)
-        binding.sortTV.text = sortOptions.getOrNull(orderIndex)?.title?.getText(requireContext())
-
-        binding.sortTV.setOnClickListener {
-            BaseBottomSheet().apply {
-                setItems(sortOptions) { index ->
-                    binding.sortTV.text = sortOptions[index].title.getText(requireContext())
-                    val value = sortOptionValues[index]
-                    PreferenceHelper.putString(PreferenceKeys.PLAYLISTS_ORDER, value)
-                    fetchPlaylists()
-                }
-            }.show(childFragmentManager)
+            watched = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.watchHistoryDao().getSize() }.getOrDefault(0) }
+            draw()
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    override fun onDestroyView() { name = null; handle = null; avatar = null; stats = null; menu = null; super.onDestroyView() }
+
+    private fun card() = ctx.col { background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(0, 6, 0, 6) }
+
+    private fun item(box: LinearLayout, icon: String, label: String, value: String = "", act: () -> Unit) {
+        box.put(ctx.row {
+            padDp(18, 0, 18, 0); minimumHeight = dp(56)
+            put(ctx.tIcon(icon, 23f), 23, 23, r = 16)
+            put(ctx.tText(label, 16f, 600, lines = 1), weight = 1f)
+            if (value.isNotEmpty()) put(ctx.tText(value, 13f, 600, T.MUT, 1), l = 10)
+            put(ctx.tIcon("chev", 20f, T.MUT2), 20, 20, l = 16)
+            tap { act() }
+        }, MATCH, 56)
     }
 
-    private fun initBookmarks() {
-        lifecycleScope.launch {
-            val bookmarks = try {
-                withContext(Dispatchers.IO) {
-                    UserDataRepositoryHelper.userDataRepository.getPlaylistBookmarks()
-                }
-            } catch (e: Exception) {
-                context?.toastFromMainDispatcher(e.message.orEmpty())
-                return@launch
-            }
-
-            val binding = _binding ?: return@launch
-
-            binding.bookmarksContainer.isVisible = bookmarks.isNotEmpty()
-            if (bookmarks.isNotEmpty()) {
-                playlistBookmarkAdapter.submitList(bookmarks)
-            }
+    private fun draw() {
+        val s = stats ?: return
+        val m = menu ?: return
+        s.removeAllViews()
+        val hours = TubioStats.days().values.sum() / 3600
+        listOf(watched.toString() to "Vídeos", TState.subscribed.size.toString() to "Inscrições", "$hours h" to "Assistido").forEachIndexed { i, (n, l) ->
+            if (i > 0) s.put(View(ctx).apply { setBackgroundColor(T.LINE) }, 1, 46)
+            s.put(TLists.statCell(ctx, n, l), weight = 1f)
         }
+        m.removeAllViews()
+        fun n(k: Int, what: String) = if (k > 0) "$k $what" else ""
+        item(m, "history", "Histórico") { TLists.history(requireActivity()) }
+        item(m, "download", "Downloads", n(TState.downloaded.size, "vídeo(s)")) { goTab(R.id.downloadsFragment) }
+        item(m, "playlists", "Suas playlists", n(TState.saved.size, "salvo(s)")) { TLists.playlists(requireActivity()) }
+        item(m, "like", "Vídeos curtidos", n(TState.liked.size, "vídeo(s)")) { TLists.liked(requireActivity()) }
+        item(m, "clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(requireActivity()) }
     }
 
-    private fun updateFABMargin(isMiniPlayerVisible: Boolean) {
-        // optimize CreatePlaylistFab bottom margin if miniPlayer active
-        binding.createPlaylist.updateLayoutParams<MarginLayoutParams> {
-            bottomMargin = (if (isMiniPlayerVisible) 64f else 16f).dpToPx()
-        }
-    }
-
-    private fun fetchPlaylists() {
-        _binding?.playlistRefresh?.isRefreshing = true
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.CREATED) {
-                val playlists = try {
-                    withContext(Dispatchers.IO) {
-                        PlaylistsHelper.getPlaylists()
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG(), e.toString())
-                    Toast.makeText(context, R.string.unknown_error, Toast.LENGTH_SHORT).show()
-                    return@repeatOnLifecycle
-                }
-
-                val binding = _binding ?: return@repeatOnLifecycle
-                binding.playlistRefresh.isRefreshing = false
-
-                // also update playlists recycler when the playlists are empty in order to remove
-                // playlists that were removed by the user
-                showPlaylists(playlists)
-                if (playlists.isEmpty()) {
-                    binding.sortTV.isVisible = false
-                    binding.nothingHere.isVisible = true
-                }
-            }
-        }
-    }
-
-    private fun showPlaylists(playlists: List<Playlists>) {
-        val binding = _binding ?: return
-
-        binding.nothingHere.isGone = true
-        binding.sortTV.isVisible = true
-        playlistsAdapter.submitList(playlists)
-    }
-
-    // ---------------- LUMEN TUBIO: account ----------------
-    private fun updateAccountRow() {
-        val b = _binding ?: return
-        val acc = com.github.libretube.helpers.TubioAccount
-        if (acc.isLoggedIn && acc.name.isNotEmpty()) {
-            b.tubioAccountName.text = acc.name
-            b.tubioAccountSub.text = acc.handle.ifEmpty { getString(R.string.tubio_signed_in_sub) }
-            if (acc.avatar.isNotEmpty()) {
-                b.tubioAccountAvatar.setPadding(0, 0, 0, 0)
-                com.github.libretube.helpers.ImageHelper.loadImage(acc.avatar, b.tubioAccountAvatar)
-            }
+    private fun drawProfile() {
+        val acc = TubioAccount
+        val nm = if (TDemo.on) "Alexsandro" else acc.name
+        if (TDemo.on || acc.isLoggedIn && nm.isNotEmpty()) {
+            name?.text = nm
+            handle?.text = if (TDemo.on) "@alexsandro" else acc.handle.ifEmpty { getString(R.string.tubio_signed_in_sub) }
+            avatar?.set(acc.avatar, nm)
         } else {
-            b.tubioAccountName.setText(R.string.tubio_sign_in)
-            b.tubioAccountSub.setText(R.string.tubio_sign_in_hint)
-            b.tubioAccountAvatar.setImageResource(R.drawable.ic_person)
+            name?.setText(R.string.tubio_sign_in)
+            handle?.setText(R.string.tubio_sign_in_hint)
+            avatar?.set(null, "L")
         }
     }
+
+    private fun android.content.Context.str(v: Any): String = if (v is Int) getString(v) else v.toString()
 
     private fun startLogin() {
         val ctx = requireContext()
@@ -310,7 +119,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             .setView(view.root)
             .setNegativeButton(R.string.cancel, null)
             .show()
-        val job = viewLifecycleOwner.lifecycleScope.launch {
+        val job = lifecycleScope.launch {
             try {
                 val code = com.github.libretube.helpers.TubioAccount.requestCode()
                 view.loginStep.setText(R.string.tubio_login_step)
@@ -326,7 +135,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                 val ok = com.github.libretube.helpers.TubioAccount.waitForLogin(code)
                 dialog.dismiss()
                 if (!ok) {
-                    Toast.makeText(ctx, R.string.tubio_login_expired, Toast.LENGTH_LONG).show()
+                    ctx.tToast(ctx.str(R.string.tubio_login_expired))
                     return@launch
                 }
                 syncAccount(showResult = true)
@@ -335,7 +144,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
             } catch (e: Exception) {
                 Log.e(TAG(), "login failed: ${e.javaClass.simpleName}")
                 dialog.dismiss()
-                Toast.makeText(ctx, R.string.tubio_login_fail, Toast.LENGTH_LONG).show()
+                ctx.tToast(ctx.str(R.string.tubio_login_fail))
             }
         }
         dialog.setOnDismissListener { if (job.isActive) job.cancel() }
@@ -349,7 +158,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                     syncAccount(showResult = true)
                 } else {
                     com.github.libretube.helpers.TubioAccount.logout()
-                    updateAccountRow()
+                    drawProfile()
                 }
             }
             .show()
@@ -358,13 +167,13 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
     /** Reads name/photo and adds the account's channels to the app's subscriptions (keeps the ones already there) */
     private fun syncAccount(showResult: Boolean) {
         val appCtx = context?.applicationContext ?: return
-        _binding?.tubioAccountSub?.setText(R.string.tubio_syncing)
-        if (showResult) Toast.makeText(appCtx, R.string.tubio_syncing, Toast.LENGTH_SHORT).show()
+        handle?.setText(R.string.tubio_syncing)
+        if (showResult) appCtx.tToast(appCtx.str(R.string.tubio_syncing))
         com.github.libretube.helpers.TubioAccount.scope.launch {
             val acc = com.github.libretube.helpers.TubioAccount
             try {
                 runCatching { acc.refreshProfile() }
-                updateAccountRow()
+                drawProfile()
                 val channels = acc.subscribedChannels()
                 val added = acc.saveChannels(channels)
                 if (showResult) {
@@ -373,7 +182,7 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                         added == 0 -> appCtx.getString(R.string.tubio_subs_uptodate, channels.size)
                         else -> appCtx.getString(R.string.tubio_subs_imported, added)
                     }
-                    Toast.makeText(appCtx, msg, Toast.LENGTH_LONG).show()
+                    appCtx.tToast(appCtx.str(msg))
                 }
                 // "Assistir mais tarde" + account playlists into the app's playlists
                 runCatching { acc.syncPlaylists(appCtx) }
@@ -382,18 +191,16 @@ class LibraryFragment : DynamicLayoutManagerFragment(R.layout.fragment_library) 
                     // normal refresh only: forcing every channel at once made YouTube suspicious of the connection
                     tubioSubsViewModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.Automatically)
                 }
-                _binding?.tubioStatSubs?.text = withContext(Dispatchers.IO) {
-                    runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().size }.getOrDefault(0)
-                }.toString()
+                withContext(Dispatchers.Main) { TState.refresh(); draw() }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG(), "sync failed: ${e.javaClass.simpleName}")
                 if (showResult) {
-                    Toast.makeText(appCtx, appCtx.getString(R.string.tubio_login_fail) + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + ")", Toast.LENGTH_LONG).show()
+                    appCtx.tToast(appCtx.str(appCtx.getString(R.string.tubio_login_fail) + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + ")"))
                 }
             } finally {
-                updateAccountRow()
+                drawProfile()
             }
         }
     }

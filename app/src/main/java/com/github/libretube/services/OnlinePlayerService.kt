@@ -85,7 +85,8 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     // save video to watch history when the video starts playing or is being resumed
                     // waiting for the player to be ready since the video can't be claimed to be watched
                     // while it did not yet start actually, but did buffer only so far
-                    if (PlayerHelper.watchHistoryEnabled) {
+                    // LUMEN TUBIO: just looking at the cover doesn't count as watching
+                    if (PlayerHelper.watchHistoryEnabled && exoPlayer?.playWhenReady == true) {
                         val watchHistoryEntry = streams?.toStreamItem(videoId)
                             ?.toWatchHistoryEntry(exoPlayer?.currentPosition) ?: return
 
@@ -97,6 +98,12 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     }
                 }
             }
+        }
+    }
+
+    private val firstPlayListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady && exoPlayer?.playbackState == Player.STATE_READY) playerListener.onPlaybackStateChanged(Player.STATE_READY)
         }
     }
 
@@ -117,6 +124,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
         if (!playerData.keepQueue) PlayingQueue.clear()
 
         exoPlayer?.addListener(playerListener)
+        exoPlayer?.addListener(firstPlayListener)
         trackSelector?.updateParameters {
             setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
         }
@@ -206,7 +214,8 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
         exoPlayer?.apply {
             // automatically start playback when using the audio player
-            playWhenReady = PlayerHelper.playAutomatically || isAudioOnlyPlayer
+            val hold = com.github.libretube.ui.tubio.TPlay.consumeHold()
+            playWhenReady = isAudioOnlyPlayer || !hold
             prepare()
         }
     }
@@ -234,6 +243,10 @@ open class OnlinePlayerService : AbstractPlayerService() {
         val streams = streams ?: return
 
         when {
+            com.github.libretube.ui.tubio.TDemo.on -> {
+                exoPlayer?.setMediaItem(createMediaItem("asset:///demo/v.mp4".toUri(), "video/mp4", streams))
+                return
+            }
             // SABR
             // skip SABR for livestreams, as the player impl has no support for it
             !streams.isLive && streams.serverAbrStreamingUrl != null && streams.videoPlaybackUstreamerConfig != null -> {

@@ -80,6 +80,10 @@ object PlayingQueue {
 
     // return the next item, or if repeating enabled and no video left, the first one of the queue
     fun getNext(): String? = synchronized(queue) {
+        // LUMEN TUBIO: what the user queued by hand comes first
+        if (queueMode == PlayingQueueMode.ONLINE) {
+            com.github.libretube.ui.tubio.TQueue.next(currentStream?.url?.toID())?.url?.toID()?.let { return it }
+        }
         val nextItem = queue.getOrNull(currentIndex() + 1)
         if (nextItem != null) return nextItem.url?.toID()
 
@@ -104,6 +108,7 @@ object PlayingQueue {
 
     fun updateCurrent(streamItem: StreamItem) = synchronized(queue) {
         currentStream = streamItem
+        com.github.libretube.ui.tubio.TQueue.remove(streamItem.url?.toID())
 
         if (!contains(streamItem)) add(streamItem)
     }
