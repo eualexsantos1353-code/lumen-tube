@@ -30,6 +30,8 @@ import com.github.libretube.ui.models.TrendsViewModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayoutMediator
+import com.github.libretube.ui.extensions.tubioChip
+import com.github.libretube.ui.extensions.tubioIcon
 import kotlinx.coroutines.launch
 
 class TrendsFragment : Fragment(R.layout.fragment_trends) {
@@ -52,7 +54,7 @@ class TrendsFragment : Fragment(R.layout.fragment_trends) {
         if (categories.size <= 1) binding.tabLayout.isGone = true
         TabLayoutMediator(binding.tabLayout, binding.pager) { tab, position ->
             val category = categories[position]
-            tab.text = getString(category.titleRes)
+            tab.tubioChip(getString(category.titleRes), category.tubioIcon()) // LUMEN TUBIO: pílula com ícone
         }.attach()
 
         val initialCategory = PreferenceHelper.getString(

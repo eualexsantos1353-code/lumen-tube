@@ -106,7 +106,24 @@ class SubscriptionsFragment : DynamicLayoutManagerFragment(R.layout.fragment_sub
         // any other feed updates are caused by manual refreshing and thus should reset the scroll
         // position to zero
         var alreadyShowedFeedOnce = false
+        // LUMEN TUBIO: canais em bolinha no topo (quem postou por último primeiro; ao vivo com anel vermelho)
+        val tubioChannels = com.github.libretube.ui.adapters.TubioChannelBubbleAdapter()
+        binding.tubioSubsChannels.adapter = tubioChannels
+        fun refreshTubioChannels() {
+            val b = _binding ?: return
+            val subs = viewModel.subscriptions.value.orEmpty()
+            if (subs.isEmpty()) return
+            val feed = viewModel.videoFeed.value.orEmpty()
+            val order = feed.mapNotNull { it.uploaderUrl?.toID() }.distinct().withIndex().associate { it.value to it.index }
+            val live = feed.filter { it.isLive && !it.isUpcoming }.mapNotNull { it.uploaderUrl?.toID() }.toSet()
+            tubioChannels.submit(subs.sortedBy { order[it.url.toID()] ?: Int.MAX_VALUE }, live)
+            b.tubioSubsChannels.isVisible = true
+        }
+        viewModel.subscriptions.observe(viewLifecycleOwner) { refreshTubioChannels() }
+        if (viewModel.subscriptions.value == null) viewModel.fetchSubscriptions(requireContext())
+
         viewModel.videoFeed.observe(viewLifecycleOwner) { feed ->
+            refreshTubioChannels()
             if (feed != null) {
                 lifecycleScope.launch {
                     showFeed(!alreadyShowedFeedOnce)

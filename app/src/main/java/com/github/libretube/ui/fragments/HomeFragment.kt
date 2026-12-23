@@ -26,6 +26,8 @@ import com.github.libretube.util.TextUtils
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.NavigationHelper
+import com.github.libretube.ui.extensions.tubioChip
+import com.github.libretube.ui.extensions.tubioIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.github.libretube.extensions.toID
@@ -449,9 +451,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         tabs.removeAllTabs()
         val categories = MediaServiceRepository.instance.getTrendingCategories()
         val current = PreferenceHelper.getString("tubio_home_tab", "")
-        tabs.addTab(tabs.newTab().setText(R.string.tubio_all).setTag(null), current.isEmpty())
+        tabs.addTab(tabs.newTab().setTag(null).also { it.tubioChip(getString(R.string.tubio_all), R.drawable.tubio_cat_all) }, current.isEmpty())
         categories.forEach { category ->
-            tabs.addTab(tabs.newTab().setText(category.titleRes).setTag(category.name), category.name == current)
+            tabs.addTab(tabs.newTab().setTag(category.name).also { it.tubioChip(getString(category.titleRes), category.tubioIcon()) }, category.name == current)
         }
         tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {

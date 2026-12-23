@@ -68,6 +68,18 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
+                        <!-- LUMEN TUBIO (protótipo 2): fileira dos canais, quem postou por último primeiro -->
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/tubioSubsChannels"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clipToPadding="false"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="10dp"
+                            android:paddingBottom="6dp"
+                            android:visibility="gone"
+                            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
                         <com.google.android.material.button.MaterialButtonGroup
                             style="@style/Widget.Material3.MaterialSplitButton"
                             android:layout_width="match_parent"

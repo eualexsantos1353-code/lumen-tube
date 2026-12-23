@@ -649,4 +649,7 @@
     <string name="tubio_stat_hours">Watched</string>
     <string name="tubio_hours_short">%1$d h</string>
     <string name="tubio_search_lumen">Search Lumen…</string>
+    <string name="tubio_downloaded">Downloaded</string>
+    <string name="tubio_new">New</string>
+    <string name="tubio_live_badge">LIVE</string>
 </resources>

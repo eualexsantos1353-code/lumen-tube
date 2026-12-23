@@ -264,7 +264,7 @@
     </style>
 
     <style name="TubioToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">24sp</item>
+        <item name="android:textSize">31sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/inter</item>
         <item name="android:textFontWeight">900</item>
@@ -305,6 +305,24 @@
         <item name="android:textSize">13sp</item>
         <item name="android:fontFamily">@font/inter</item>
         <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <!-- LUMEN TUBIO: botões do topo dentro de bolinhas escuras (TV, busca) -->
+    <style name="TubioToolbarOverlay" parent="">
+        <item name="actionButtonStyle">@style/TubioActionButton</item>
+        <item name="actionOverflowButtonStyle">@style/TubioOverflowButton</item>
+    </style>
+
+    <style name="TubioActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:background">@drawable/tubio_action_circle</item>
+        <item name="android:minWidth">52dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+    </style>
+
+    <style name="TubioOverflowButton" parent="Widget.AppCompat.ActionButton.Overflow">
+        <item name="android:background">@drawable/tubio_action_circle</item>
+        <item name="android:minWidth">52dp</item>
     </style>
 
 </resources>

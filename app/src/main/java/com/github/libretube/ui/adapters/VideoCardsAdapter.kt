@@ -99,6 +99,18 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
             }
             ImageHelper.loadImage(video.thumbnail, thumbnail)
 
+            // LUMEN TUBIO: selo vermelho "AO VIVO" e selo "Novo" (postado nas últimas 24 h)
+            if (video.isLive && !video.isUpcoming) {
+                tubioDurationCard.setCardBackgroundColor(android.graphics.Color.parseColor("#FF2B2B"))
+                thumbnailDuration.text = context.getString(R.string.tubio_live_badge)
+                thumbnailDuration.setTypeface(null, android.graphics.Typeface.BOLD)
+            } else {
+                thumbnailDuration.setTypeface(null, android.graphics.Typeface.NORMAL)
+                tubioDurationCard.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(context, R.color.duration_background_color))
+            }
+            val age = System.currentTimeMillis() - video.uploaded
+            tubioNewBadge.isVisible = !video.isLive && video.uploaded > 0 && age in 0..24 * 3600_000L
+
             // LUMEN TUBIO: started videos show only "faltam X min" (not the full length next to it)
             thumbnailDuration.tag = videoId
             val total = video.duration ?: 0L

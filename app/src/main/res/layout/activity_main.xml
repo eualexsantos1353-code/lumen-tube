@@ -21,7 +21,8 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="68dp"
+            android:theme="@style/TubioToolbarOverlay"
             app:menu="@menu/action_bar"
             app:title="@string/app_name" />
 

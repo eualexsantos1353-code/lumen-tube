@@ -61,6 +61,7 @@ import com.github.libretube.ui.sheets.BaseBottomSheet
 import com.github.libretube.ui.viewholders.DownloadsViewHolder
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayoutMediator
+import com.github.libretube.ui.extensions.tubioChip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -140,12 +141,13 @@ class DownloadsFragment : Fragment(R.layout.fragment_downloads) {
         binding.downloadsPager.adapter = DownloadsFragmentAdapter(this)
 
         TabLayoutMediator(binding.tabLayout, binding.downloadsPager) { tab, position ->
-            tab.text = when (position) {
+            val label = when (position) {
                 DownloadTab.VIDEO.ordinal -> getString(R.string.video)
                 DownloadTab.AUDIO.ordinal -> getString(R.string.audio)
                 DownloadTab.PLAYLIST.ordinal -> getString(R.string.playlists)
                 else -> throw IllegalArgumentException()
             }
+            tab.tubioChip(label, 0) // LUMEN TUBIO: pílula
         }.attach()
     }
 

@@ -637,4 +637,7 @@
     <string name="tubio_stat_hours">Assistido</string>
     <string name="tubio_hours_short">%1$d h</string>
     <string name="tubio_search_lumen">Pesquisar no Lumen…</string>
+    <string name="tubio_downloaded">Baixados</string>
+    <string name="tubio_new">Novo</string>
+    <string name="tubio_live_badge">AO VIVO</string>
 </resources>

@@ -212,6 +212,14 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             binding.tubioNavAvatar.isActivated = dest.id == R.id.libraryFragment
+            // protótipo 2: cada aba com o próprio título grande
+            binding.toolbar.title = when (dest.id) {
+                R.id.subscriptionsFragment -> getString(R.string.subscriptions)
+                R.id.downloadsFragment -> getString(R.string.tubio_downloaded)
+                R.id.trendsFragment -> getString(R.string.tubio_explore)
+                R.id.libraryFragment -> ""
+                else -> getString(R.string.app_name)
+            }
         }
         com.github.libretube.helpers.TubioAccount.avatar.takeIf { it.isNotEmpty() }?.let {
             val ring = (3 * resources.displayMetrics.density).toInt()
@@ -252,8 +260,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         if (binding.bottomNav.menu.children.none { it.itemId == startFragmentId }) deselectBottomBarItems()
 
-        binding.toolbar.title = getString(R.string.app_name) // LUMEN TUBIO: red mark + plain name
-        binding.toolbar.setLogo(R.drawable.tubio_logo_mark)
+        binding.toolbar.title = getString(R.string.app_name) // LUMEN TUBIO: big plain name, no logo (protótipo 2)
         binding.toolbar.setTitleTextAppearance(this, R.style.TubioToolbarTitle)
 
         // handle error logs
