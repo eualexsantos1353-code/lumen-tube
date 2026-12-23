@@ -57,7 +57,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
-                            android:fontFamily="@font/archivo"
+                            android:fontFamily="@font/nunito"
                             android:textFontWeight="900"
                             android:maxLines="1"
                             android:text="@string/tubio_sign_in"

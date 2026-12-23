@@ -49,7 +49,7 @@
                 android:layout_gravity="center"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:fontFamily="@font/archivo"
+                android:fontFamily="@font/nunito"
                 android:letterSpacing="-0.02"
                 android:maxLines="3"
                 android:textAllCaps="false"

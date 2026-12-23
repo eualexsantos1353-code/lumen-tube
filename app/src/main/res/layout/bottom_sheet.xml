@@ -40,7 +40,7 @@
                     android:layout_marginBottom="5dp"
                     android:maxLines="2"
                     android:ellipsize="end"
-                    android:fontFamily="@font/archivo_900"
+                    android:fontFamily="@font/nunito_900"
                     android:textColor="@color/vb_txt"
                     android:textSize="22sp"
                     tools:text="Very long text that is going across more than two lines in total"/>
