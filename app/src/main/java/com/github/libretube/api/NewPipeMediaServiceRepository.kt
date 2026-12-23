@@ -334,7 +334,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
         val np = npErr ?: runCatching { getStreamsNewPipe(videoId) }
             .onSuccess { com.github.libretube.helpers.TubioAccount.sabrTvVideos.remove(videoId); return@withContext it }
             .exceptionOrNull()
-        throw Exception("[Lumen] $accErr\n\n${np?.message?.take(120)}", np)
+        throw Exception("$accErr | ${np?.message?.take(200)}", np)
     }
 
     private suspend fun getStreamsNewPipe(videoId: String): Streams = withContext(Dispatchers.IO) {

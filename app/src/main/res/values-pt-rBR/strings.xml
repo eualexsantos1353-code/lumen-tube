@@ -315,7 +315,7 @@
     <string name="concurrent_downloads_limit_reached">Limite máximo de downloads simultâneos atingido.</string>
     <string name="unknown">Desconhecido</string>
     <string name="resume">Continuar</string>
-    <string name="audio_only_mode_summary">Usar o LibreTube como player de músicas</string>
+    <string name="audio_only_mode_summary">Usar o Vibe como player de músicas</string>
     <string name="audio_only_mode">Somente áudio</string>
     <string name="sleep_timer">Temporizador</string>
     <string name="skip_silence">Pular silêncio</string>
@@ -472,7 +472,7 @@
     <string name="title">Título</string>
     <string name="best_quality">Melhor qualidade</string>
     <string name="external_download_provider">Provedor de download externo</string>
-    <string name="external_download_provider_summary">Digite o nome do pacote da aplicação que deseja usar para baixar vídeos. Deixe em branco para usar o provedor de download do LibreTube.</string>
+    <string name="external_download_provider_summary">Digite o nome do pacote da aplicação que deseja usar para baixar vídeos. Deixe em branco para usar o provedor de download do Vibe.</string>
     <string name="screenshot">Capturar tela</string>
     <string name="pip">PiP</string>
     <string name="local_stream_extraction">Extrair informações do vídeo localmente</string>
@@ -628,9 +628,9 @@
     <string name="tubio_tv_forget">Desconectar a TV</string>
     <string name="tubio_tv_connected">Conectado: %1$s</string>
     <string name="tubio_tv_sent">Mandado pra %1$s</string>
-    <string name="tubio_tv_failed">Não deu pra mandar pra TV (%1$s). A TV está ligada com o Lumen Tubio aberto?</string>
+    <string name="tubio_tv_failed">Não deu pra mandar pra TV (%1$s). A TV está ligada com o Vibe da TV aberto?</string>
     <string name="tubio_tv_pair_title">Conectar com a TV</string>
-    <string name="tubio_tv_pair_help">Na TV, abra o Lumen Tubio › Ajustes › Controle remoto › Conectar com código de TV e digite aqui o código que aparecer.</string>
+    <string name="tubio_tv_pair_help">Na TV, abra o Vibe da TV › Ajustes › Controle remoto › Conectar com código de TV e digite aqui o código que aparecer.</string>
     <string name="tubio_tv_pair_ok">Conectar</string>
     <string name="tubio_tv_pair_failed">Código não aceito. Confira os números (o código muda de tempos em tempos).</string>
     <string name="tubio_minutes_left">faltam %1$d min</string>

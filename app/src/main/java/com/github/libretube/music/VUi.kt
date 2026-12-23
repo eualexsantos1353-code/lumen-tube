@@ -241,6 +241,7 @@ object VSheets {
             g.item("dlSimple", if (e.id in PLib.downloads) "Apagar o download" else "Baixar episódio", "Pra ouvir sem internet") { s.dismiss(); PLib.toggleDownload(c, e) }
             g.item("list", if (PLib.inQueue(e.id)) "Tirar da fila" else "Adicionar à fila", "Toca depois deste") { s.dismiss(); PLib.toggleQueue(c, e) }
             if (e.showId.isNotEmpty()) g.item("podcasts", "Ir pro programa", e.showTitle) { s.dismiss(); MHost.of(c)?.openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art, own = e.yt)) }
+            if (e.yt) g.item("tv", "Continuar na TV", "De onde você parou") { s.dismiss(); val at = if (Pod.ep?.id == e.id) Pod.position else PLib.at(e.id)?.takeIf { !it.done }?.ms ?: 0L; com.github.libretube.helpers.TubioCast.send(c, e.id.removePrefix("yt:"), at / 1000) { if (Pod.ep?.id == e.id) Pod.pause() } }
             if (!e.yt) g.item("share", "Compartilhar") { s.dismiss(); share(c, "${e.title} · ${e.showTitle}", e.url) }
         }
         if (e.desc.isNotBlank()) s.body.put(c.tText(e.desc, 14f, 500, T.MUT, lineHeight = 1.55f), MATCH, l = 22, t = 10, r = 22)

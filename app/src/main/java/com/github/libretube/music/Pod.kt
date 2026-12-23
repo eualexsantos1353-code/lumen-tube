@@ -417,7 +417,7 @@ object Pod {
 /** example programs for the screenshots of the test build */
 object PDemo {
     private fun img(n: Int) = "file:///android_asset/demo/t$n.jpg"
-    val shows = listOf(Show("1", "Conversa Aberta", "PapoCast", img(9), "x", "Comédia"), Show("2", "Apito Final", "Redação", img(3), "x", "Esportes"), Show("3", "Manhã em Foco", "Lumen Notícias", img(4), "x", "Notícias"), Show("4", "Circuito", "Dupla do Som", img(7), "x", "Tecnologia"))
+    val shows = listOf(Show("1", "Conversa Aberta", "PapoCast", img(9), "x", "Comédia"), Show("2", "Apito Final", "Redação", img(3), "x", "Esportes"), Show("3", "Manhã em Foco", "Vibe Notícias", img(4), "x", "Notícias"), Show("4", "Circuito", "Dupla do Som", img(7), "x", "Tecnologia"))
     private val names = listOf("Histórias que ninguém acredita", "O convidado que chegou atrasado", "Perguntas da plateia", "Especial de fim de ano")
     private fun eps(s: Show) = names.mapIndexed { i, t -> Episode("${s.id}-$i", s.id, s.title, t, "x", System.currentTimeMillis() - (i * 3L + s.id.toInt()) * 86_400_000L, 2040 + i * 300, s.art, "Bate-papo leve com convidados.",
         marks = listOf(Mark(0, "Abertura"), Mark(6, "Primeiro assunto"), Mark(300, "Conversa principal"), Mark(1800, "Encerramento")), showArt = s.art) }

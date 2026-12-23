@@ -164,7 +164,6 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
                     withContext(Dispatchers.Main) {
                         sessions.forEach { it.setPlaybackException(exception) }
-                        toastFromMainThread(message)
                     }
 
                     return@withContext null
@@ -326,6 +325,9 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 val mediaItem = createMediaItem(dashUri, MimeTypes.APPLICATION_MPD, streams)
                 exoPlayer?.setMediaItem(mediaItem)
             }
+            // a live stream that only brought its own list
+            streams.isLive && streams.hls == null && !streams.dash.isNullOrBlank() ->
+                exoPlayer?.setMediaItem(createMediaItem(streams.dash.toUri(), MimeTypes.APPLICATION_MPD, streams))
             // HLS as last fallback
             streams.hls != null -> {
                 val hlsMediaSourceFactory = HlsMediaSource.Factory(DefaultDataSource.Factory(this))
@@ -351,7 +353,6 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     Bundle.EMPTY
                 )
                 sessions.forEach { it.setPlaybackException(exception) }
-                toastFromMainThread(message)
                 return
             }
         }

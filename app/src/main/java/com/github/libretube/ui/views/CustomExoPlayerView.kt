@@ -460,7 +460,7 @@ class CustomExoPlayerView(
         if (scrubbingTimeBar && !forceUpdate) return
 
         val currentIndex = PlayerHelper.getCurrentChapterIndex(player.currentPosition, chapters)
-        val newChapterName = currentIndex?.let { chapters[it].title.trim() }.orEmpty()
+        val newChapterName = currentIndex?.let { com.github.libretube.ui.tubio.VidTrans.chapter(chapters[it].title).trim() }.orEmpty()
 
         chaptersViewModel.currentChapterIndex.updateIfChanged(currentIndex ?: -1)
 

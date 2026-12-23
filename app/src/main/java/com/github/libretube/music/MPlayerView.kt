@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
@@ -58,9 +59,20 @@ private class Frost(private val a: BaseActivity, private val behind: (Canvas) ->
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) : FrameLayout(a) {
     private val far = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = .5f }
-    private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.MATRIX }
     private val clip = object : TextureView(a) { override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); fit() } }.apply { alpha = 0f }
-    private val art = FrameLayout(a).apply { addView(far, LayoutParams(MATCH, MATCH)); addView(cover, LayoutParams(MATCH, MATCH)); addView(clip, LayoutParams(MATCH, MATCH)) }
+    /** the sharp picture; [end] = where it melts into the soft copy behind it (0 = it goes to the edges) */
+    private inner class Pic : FrameLayout(a) {
+        var end = 0f; set(v) { if (field != v) { field = v; invalidate() } }
+        private val p = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        override fun dispatchDraw(cv: Canvas) {
+            if (end <= 0f) { super.dispatchDraw(cv); return }
+            val s = cv.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null); super.dispatchDraw(cv)
+            p.shader = android.graphics.LinearGradient(0f, end - dp(110), 0f, end, 0xFF000000.toInt(), 0, android.graphics.Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p); cv.restoreToCount(s)
+        }
+    }
+    private val pic = Pic().apply { addView(cover, LayoutParams(MATCH, MATCH)); addView(clip, LayoutParams(MATCH, MATCH)) }
+    private val art = FrameLayout(a).apply { addView(far, LayoutParams(MATCH, MATCH)); addView(pic, LayoutParams(MATCH, MATCH)) }
     private val shade = View(a).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, G.shade) }
     private fun circle(icon: String, size: Float, label: String, act: () -> Unit) = a.tIcon(icon, size, G.text, 2.2f).apply { background = oval(G.circle, dp(1), G.edge); contentDescription = label; tap { act() } }
 
@@ -135,7 +147,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         frost = Frost(a, ::paint, this)
         card = FrameLayout(a).apply { addView(frost, LayoutParams(MATCH, 0)); addView(View(a).apply { background = shape(G.card, dp(28).toFloat(), dp(1), G.edge) }, LayoutParams(MATCH, 0)); addView(body, LayoutParams(MATCH, WRAP)); round(28f); isClickable = true }
         // the glass takes the size of what is written on it
-        body.addOnLayoutChangeListener { _, _, _, _, b, _, _, _, _ -> for (i in 0..1) card.getChildAt(i).let { if (it.layoutParams.height != b) { it.layoutParams.height = b; it.post { it.requestLayout(); frost.snap() } } } }
+        body.addOnLayoutChangeListener { _, _, _, _, b, _, _, _, _ -> for (i in 0..1) card.getChildAt(i).let { if (it.layoutParams.height != b) { it.layoutParams.height = b; it.post { it.requestLayout(); fit(); frost.snap() } } } }
+        card.addOnLayoutChangeListener { _, _, t, _, _, _, ot, _, _ -> if (t != ot) post { fit() } }
         addView(top, LayoutParams(MATCH, WRAP)); addView(hint, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)); addView(card, LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         seek.onSeek = { f -> Mus.seek((f * Mus.duration).toLong()); stay() }
         seek.onDrag = { f -> if (f != null) gone.text = TFmt.time((f * Mus.duration / 1000).toLong()) }
@@ -143,8 +156,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
 
     /** what the glass sees: the cover or the frame of the clip */
     private fun paint(cv: Canvas) {
-        cover.draw(cv)
-        if (clip.alpha > 0f && clip.isAvailable) clip.getBitmap(36, 64)?.let { b -> val (sx, sy) = scale() ?: (1f to 1f); cv.save(); cv.scale(sx, sy, width / 2f, height / 2f); cv.scale(width / b.width.toFloat(), height / b.height.toFloat()); cv.drawBitmap(b, 0f, 0f, null); cv.restore(); b.recycle() }
+        far.draw(cv); if (cover.alpha > 0f) cover.draw(cv)
+        if (clip.alpha > 0f && clip.isAvailable && !Mus.clipMode) clip.getBitmap(64, 36)?.let { b -> cv.drawBitmap(b, null, at, null); b.recycle() }
     }
 
     fun open() {
@@ -182,29 +195,64 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         if (land) { closeQueue(); wordsOn = false }
         // standing up again, everything that hid by itself comes back
-        full = false; removeCallbacks(hide); post { if (opened) { place(); bars(true, 0); draw() } }; postDelayed({ if (opened) place() }, 450)
+        full = land && Mus.clipMode; removeCallbacks(hide); post { if (opened) { place(); bars(!full, 0); draw() } }; postDelayed({ if (opened) { place(); fit() } }, 450)
     }
     /** floating window: only the clip */
     fun pip(on: Boolean) { pipOn = on; closeMenu(); listOf(top, card, shade).forEach { it.visibility = if (on) GONE else VISIBLE }; hint.visibility = GONE; if (!on) { full = false; bars(true, 0) }; post { fit() } }
     val floats get() = opened && Mus.clipMode && Mus.wanted && Mus.image.shown && V.floating
 
     // ---------------- picture ----------------
-    /** behind the player the clip fills the screen (its sides are cut); in Clipe it shows whole */
-    private fun scale(): Pair<Float, Float>? {
-        val s = Mus.image.size; if (s.width == 0 || clip.width == 0) return null
-        val r = s.width * s.pixelWidthHeightRatio / s.height; val v = clip.width.toFloat() / clip.height
-        return if ((r > v) == Mus.clipMode) 1f to v / r else r / v to 1f
+    private val at = RectF(); private var moving: android.animation.ValueAnimator? = null
+    /** how a picture can be shown without being stretched beyond what it really has: whole screen, down to the card, or whole */
+    private val FULL = 0; private val TOP = 1; private val WHOLE = 2
+    private fun bottom() = if (land || card.height == 0) height.toFloat() else card.top.toFloat()
+    private fun mid(iw: Float, ih: Float, f: Float, cy: Float) = RectF(width / 2f - iw * f / 2, cy - ih * f / 2, width / 2f + iw * f / 2, cy + ih * f / 2)
+    private fun whole(iw: Float, ih: Float, top: Float, end: Float) = mid(iw, ih, minOf(width / iw, (end - top).coerceAtLeast(dp(60).toFloat()) / ih), (top + end) / 2)
+    private fun room(iw: Float, ih: Float): Pair<Int, RectF> {
+        val w = width.toFloat(); val h = height.toFloat()
+        val all = maxOf(w / iw, h / ih); if (all <= 1.35f) return FULL to mid(iw, ih, all, h / 2)
+        val b = if (land) h else (bottom() + dp(44)).coerceAtMost(h); val upper = maxOf(w / iw, b / ih); if (upper <= 1.6f) return (if (land) FULL else TOP) to mid(iw, ih, upper, b / 2)
+        return WHOLE to whole(iw, ih, (statusInset() + dp(72)).toFloat(), bottom() - dp(14))
     }
-    private fun fit() { val (x, y) = scale() ?: return; clip.setTransform(Matrix().apply { setScale(x, y, clip.width / 2f, clip.height / 2f) }) }
+    /** the loop only shows when it is sharp enough for its place; otherwise the cover stays */
+    private var loopOk = false
+    /**
+     * Clipe: the whole picture, always between the top buttons and the card, never under it (with everything hidden it takes
+     * the middle of the screen). Música: the loop or the cover, as big as its real size allows.
+     */
+    private fun fit() {
+        if (width == 0 || height == 0) return
+        val d = cover.drawable; var kind = WHOLE
+        if (d != null && d.intrinsicWidth > 0) { val iw = d.intrinsicWidth.toFloat(); val ih = d.intrinsicHeight.toFloat(); val x = room(iw, ih); kind = x.first
+            cover.imageMatrix = Matrix().apply { setRectToRect(RectF(0f, 0f, iw, ih), x.second, Matrix.ScaleToFit.FILL) } }
+        val s = Mus.image.size; val iw = s.width * s.pixelWidthHeightRatio; val ih = s.height.toFloat()
+        loopOk = false
+        if (iw > 0 && ih > 0) {
+            if (Mus.clipMode) { loopOk = true; kind = WHOLE; move(if (pipOn || full || land) whole(iw, ih, 0f, height.toFloat()) else whole(iw, ih, (statusInset() + dp(72)).toFloat(), bottom() - dp(14)), true) }
+            else { val x = room(iw, ih); if (x.first != WHOLE) { loopOk = true; kind = x.first; move(x.second, false) } }
+        }
+        pic.end = if (kind == TOP) (bottom() + dp(44)).coerceAtMost(height.toFloat()) else 0f
+    }
+    private fun lay(r: RectF) { at.set(r); clip.setTransform(Matrix().apply { setRectToRect(RectF(0f, 0f, clip.width.toFloat(), clip.height.toFloat()), r, Matrix.ScaleToFit.FILL) }); clip.invalidate() }
+    private fun move(to: RectF, soft: Boolean) {
+        moving?.cancel(); val from = RectF(at)
+        if (!soft || from.isEmpty || clip.alpha == 0f || T.reduceMotion(context) || abs(from.top - to.top) < 2 && abs(from.width() - to.width()) < 2) { lay(to); return }
+        moving = android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(240).apply { interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { v -> val f = v.animatedValue as Float; lay(RectF(from.left + (to.left - from.left) * f, from.top + (to.top - from.top) * f, from.right + (to.right - from.right) * f, from.bottom + (to.bottom - from.bottom) * f)) }; start() }
+    }
     private fun picture(s: Song) {
         if (artOf == s.id) return
-        artOf = s.id; val u = MLib.cover(s)?.replace("=w544-h544", "=w1080-h1080")
+        artOf = s.id; val own = MLib.cover(s)
+        // the biggest one that exists: square covers up to 2160, videos in their HD thumb
+        val best = listOfNotNull(own?.takeIf { "=w544-h544" in it }?.replace("=w544-h544", "=w2160-h2160"), if (s.video && !s.local && !TDemo.on) "https://i.ytimg.com/vi/${s.id}/maxresdefault.jpg" else null, own?.replace("=w544-h544", "=w1080-h1080"), own)
         TState.scope.launch {
-            val b = (runCatching { ImageHelper.getImage(a, u) }.getOrNull() ?: runCatching { ImageHelper.getImage(a, MLib.cover(s)) }.getOrNull())?.let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+            var got: Bitmap? = null
+            for (u in best) { got = runCatching { ImageHelper.getImage(a, u) }.getOrNull(); if (got != null) break }
+            val b = got?.let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
             if (artOf != s.id) return@launch
             cover.setImageBitmap(b); far.setImageBitmap(if (b == null || android.os.Build.VERSION.SDK_INT >= 31) b else runCatching { Bitmap.createScaledBitmap(b, 24, 24 * b.height / b.width.coerceAtLeast(1), true) }.getOrDefault(b))
             if (b == null) cover.background = grad(0xFFFF5C6C.toInt(), 0xFFA4133C.toInt()) else cover.background = null
-            cover.post { frost.snap() }
+            cover.post { fit(); frost.snap() }
         }
     }
 
@@ -214,8 +262,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         picture(s); val c = Mus.clipMode; val has = Mus.clip != null && !Mus.offline
         switch.visibility = if (has) VISIBLE else GONE; turn.visibility = if (c && has) VISIBLE else GONE; turn.setTIcon(if (land) "shrink" else "expand", 19f, G.text, 2.2f)
         listOf(swMusic to !c, swClip to c).forEach { (v, on) -> v.background = if (on) grad(0xFFFF5A4E.toInt(), 0xFFD81E10.toInt(), r = dp(99).toFloat()) else null; v.isSelected = on; val col = if (on) T.W else G.mut; (v.getChildAt(1) as TextView).setTextColor(col); (v.getChildAt(0) as ImageView).setTIcon(v.tag as String, 16f, col, 2.1f) }
-        fit(); clip.animate().alpha(if (Mus.image.shown && has) 1f else 0f).setDuration(350).withEndAction { frost.snap() }.start()
-        cover.alpha = if (c && Mus.image.shown) 0f else 1f
+        fit(); val seen = Mus.image.shown && has && loopOk; clip.animate().alpha(if (seen) 1f else 0f).setDuration(350).withEndAction { cover.alpha = if (seen) 0f else 1f; frost.snap() }.start()
+        if (!seen) cover.alpha = 1f
         title.text = s.title; artist.text = s.artist; artist.contentDescription = "Ir pro artista: ${s.artist}"
         val al = listOfNotNull(s.album, if (Mus.offline && MLib.downloaded(s.id)) "sem internet" else null).joinToString(" • "); album.text = al; albumRow.visibility = if (al.isEmpty()) GONE else VISIBLE
         val liked = MLib.liked(s.id); heart.setTIcon(if (liked) "vheartFull" else "vheart", 20f, if (liked) T.RED else G.text, 1.9f)
@@ -247,7 +295,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private fun stay() { removeCallbacks(hide); if (land) postDelayed(hide, 3500) }
     private fun bars(on: Boolean, ms: Long = 350) {
         fun go(v: View, y: Float) { v.animate().cancel(); if (on) v.visibility = if (pipOn) GONE else VISIBLE; v.animate().alpha(if (on) 1f else 0f).translationY(if (on) 0f else y).setDuration(ms).withEndAction { if (!on) v.visibility = INVISIBLE }.start() }
-        go(top, -dp(14).toFloat()); go(card, dp(26).toFloat()); shade.animate().alpha(if (on) 1f else 0f).setDuration(ms).start(); if (on) stay()
+        go(top, -dp(14).toFloat()); go(card, dp(26).toFloat()); shade.animate().alpha(if (on) 1f else 0f).setDuration(ms).start(); if (on) stay(); if (Mus.clipMode) fit()
     }
 
     private var x0 = 0f; private var y0 = 0f; private var way = 0; private val slop = ViewConfiguration.get(a).scaledTouchSlop
@@ -290,6 +338,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         item("eq", "Equalizador", if (V.preset == "Normal") "" else V.preset) { close(); MHost.of(a)?.page("eq") }
         item("moon", "Dormir", if (Mus.sleepAt == 0L) "" else Mus.sleepLabel(), Mus.sleepAt != 0L) { MSheets.sleep(a) }
         item("loop", "Loop na arte", if (V.loop) "Ligado" else "Desligado", V.loop) { V.loop = !V.loop; Mus.image.follow(); a.tToast(if (V.loop) "Loop ligado (só no Wi-Fi)" else "Loop desligado: capa parada") }
+        if (!s.local) item("tv", "Continuar na TV") { com.github.libretube.helpers.TubioCast.send(a, s.id, Mus.position / 1000, Mus.queue.drop(Mus.index + 1).filter { !it.local }.map { it.id }) { Mus.pause() } }
+        item("party", "Modo festa", if (VParty.on) "Ligado" else "", VParty.on) { close(); MHost.of(a)?.page("party") }
         item("car", "Modo carro") { close(); MHost.of(a)?.car() }
         item("gear", "Ajustes do player") { close(); MHost.of(a)?.page("player") }
         box.put(View(a).apply { setBackgroundColor(T.LINE) }, MATCH, 1, l = 14, t = 4, r = 14, b = 4)
@@ -310,7 +360,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (queue != null) return
         if (land) rotate(); wordsOn = false; full = false; bars(true)
         val q = MQueueView(a) { closeQueue() }
-        queue = q; queueBox.layoutParams.height = (height * .44f).toInt().coerceIn(dp(230), dp(420)); queueBox.addView(q, LayoutParams(MATCH, MATCH)); queueBox.visibility = VISIBLE; draw(); if (atEnd) q.toEnd()
+        queue = q; queueBox.layoutParams.height = (height * if (Mus.clipMode) .32f else .44f).toInt().coerceIn(dp(230), dp(420)); queueBox.addView(q, LayoutParams(MATCH, MATCH)); queueBox.visibility = VISIBLE; draw(); if (atEnd) q.toEnd()
     }
     private fun closeQueue() { val q = queue ?: return; queue = null; q.hideKeys(); queueBox.removeAllViews(); queueBox.visibility = GONE }
 }

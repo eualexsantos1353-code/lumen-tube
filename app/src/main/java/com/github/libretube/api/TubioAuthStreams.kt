@@ -1,8 +1,10 @@
 package com.github.libretube.api
 
 import com.github.libretube.api.obj.PipedStream
+import com.github.libretube.api.obj.PreviewFrames
 import com.github.libretube.api.obj.Streams
 import com.github.libretube.helpers.TubioAccount
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -56,6 +58,19 @@ object TubioAuthStreams {
         )
     }
 
+    /** the small pictures of the whole video (the ones of the progress line), as the player answer describes them */
+    private fun frames(res: JSONObject, seconds: Long): List<PreviewFrames> = runCatching {
+        val spec = res.optJSONObject("storyboards")?.optJSONObject("playerStoryboardSpecRenderer")?.optString("spec").orEmpty()
+        val parts = spec.split("|"); if (parts.size < 2) return emptyList()
+        parts.drop(1).mapIndexedNotNull { level, p ->
+            val f = p.split("#"); if (f.size < 8) return@mapIndexedNotNull null
+            val count = f[2].toInt(); val cols = f[3].toInt(); val rows = f[4].toInt(); if (count < 1 || cols < 1 || rows < 1) return@mapIndexedNotNull null
+            val each = f[5].toLong().takeIf { it > 0 } ?: (seconds * 1000 / count).coerceAtLeast(1)
+            val url = parts[0].replace("\$L", "$level").replace("\$N", f[6]) + "&sigh=" + f[7]
+            PreviewFrames((0 until (count + cols * rows - 1) / (cols * rows)).map { url.replace("\$M", "$it") }, f[0].toInt(), f[1].toInt(), count, each, cols, rows)
+        }
+    }.getOrDefault(emptyList())
+
     /**
      * Streams from the account answer. [base] (NewPipe metadata, when it loaded) keeps the title, description,
      * related videos, chapters, subtitles…; without it the TV "videoDetails" fill the basics.
@@ -63,7 +78,7 @@ object TubioAuthStreams {
     fun streams(videoId: String, base: Streams?): Streams {
         val res = TubioAccount.tvPlayer(videoId)
         val data = res.optJSONObject("streamingData") ?: error("no streamingData")
-        val formats = data.optJSONArray("adaptiveFormats") ?: error("no formats")
+        val formats = data.optJSONArray("adaptiveFormats") ?: JSONArray()
         val hasLinks = (0 until formats.length()).any { i ->
             formats.optJSONObject(i)?.let { it.has("url") || it.has("signatureCipher") || it.has("cipher") } == true
         }
@@ -76,7 +91,8 @@ object TubioAuthStreams {
         val video = all.filter { it.videoOnly == true && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
         val audio = all.filter { it.videoOnly == false && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
         val hls = data.optString("hlsManifestUrl").ifEmpty { null }
-        if (video.isEmpty() && hls == null) error("no playable formats")
+        val list = data.optString("dashManifestUrl").ifEmpty { null }
+        if (video.isEmpty() && hls == null && list == null) error("no playable formats")
         if (sabr) TubioAccount.sabrTvVideos.add(videoId) else TubioAccount.sabrTvVideos.remove(videoId)
 
         if (base != null) {
@@ -87,7 +103,7 @@ object TubioAuthStreams {
         val thumbs = d.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         val thumb = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url")
             ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
-        val live = d.optBoolean("isLive") || d.optBoolean("isLiveContent") && hls != null
+        val live = d.optBoolean("isLive") || d.optBoolean("isLiveContent") && (hls != null || list != null) && video.isEmpty()
         // TV answers sometimes come without details: fill title/channel from oEmbed
         val oe = if (d.optString("title").isEmpty()) TubioAccount.oembed(videoId) else null
         return Streams(
@@ -103,6 +119,8 @@ object TubioAuthStreams {
                 ?: all.mapNotNull { it.durationMs }.maxOrNull()?.div(1000) ?: 0,
             views = d.optString("viewCount").toLongOrNull() ?: 0,
             hls = hls,
+            dash = list,
+            previewFrames = frames(res, d.optString("lengthSeconds").toLongOrNull() ?: 0),
             audioStreams = audio,
             videoStreams = video,
             livestream = live,

@@ -37,7 +37,7 @@ object TNotifs {
                 body.put(c.row {
                     gravity = Gravity.TOP
                     padDp(22, 14, 22, 14)
-                    put(TAvatar(c).apply { set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl) }, 46, 46, r = 14)
+                    put(TAvatar(c).apply { set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url) }, 46, 46, r = 14)
                     put(c.col {
                         put(c.tText(TFmt.channel(i) + (if (i.isLive) " está ao vivo: " else " postou: ") + i.title.orEmpty(), 14.5f, 700, lines = 3, lineHeight = 1.4f), MATCH)
                         put(c.tText(TFmt.ago(i.uploaded), 13f, 500, T.MUT), MATCH, t = 3)

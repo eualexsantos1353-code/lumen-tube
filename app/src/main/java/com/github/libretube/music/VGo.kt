@@ -75,20 +75,15 @@ class VDl(c: Context, private val over: Boolean = false, private val size: Float
     override fun onDetachedFromWindow() { TState.changed.removeObserver(watch); MLib.changed.removeObserver(watch); PLib.changed.removeObserver(watch); poll?.cancel(); super.onDetachedFromWindow() }
 }
 
-/** VIBE: what was left in the middle, whatever it is: video, music and podcast, the last one first */
+/** VIBE: what was left in the middle. Each mode shows only its own: video in Vídeo, music in Música, podcast in Podcast */
 object VGo {
-    /** the song or the episode stopped here, already as cards of "Continuar" */
-    fun sound(c: Context): List<TContinue> {
-        val out = mutableListOf<TContinue>()
-        val p = MLib.place; val s = p.queue.getOrNull(p.index)
-        if (s != null && s.sec > 0 && p.ms > 10_000 && p.ms < s.sec * 1000L - 15_000 && !(Mus.wanted && !Now.pod))
-            out += TContinue(StreamItem(url = s.id, title = s.title, thumbnail = MLib.cover(s), uploaderName = s.artist, duration = s.sec.toLong()), p.ms / 1000, s.artist + " · neste celular", "Música", p.at) { Mus.resumePlace(); MHost.of(c)?.openPlayer() }
-        PLib.going.filter { !(Pod.ep?.id == it.ep.id && Pod.wanted) && it.ep.sec > 0 }.take(4).forEach { h ->
-            out += TContinue(StreamItem(url = h.ep.id, title = h.ep.title, thumbnail = h.ep.art ?: h.ep.showArt, uploaderName = h.ep.showTitle, duration = h.ep.sec.toLong()), h.ms / 1000, h.ep.showTitle + " · neste celular", "Podcast", h.at) { Pod.play(h.ep, "Continuar"); MHost.of(c)?.openPlayer() } }
-        return out
+    /** the song that stopped here, with its queue */
+    fun song(c: Context): List<TContinue> {
+        val p = MLib.place; val s = p.queue.getOrNull(p.index) ?: return emptyList()
+        if (s.sec <= 0 || p.ms <= 10_000 || p.ms >= s.sec * 1000L - 15_000 || Mus.wanted && !Now.pod) return emptyList()
+        return listOf(TContinue(StreamItem(url = s.id, title = s.title, thumbnail = MLib.cover(s), uploaderName = s.artist, duration = s.sec.toLong()), p.ms / 1000,
+            s.artist + if (p.queue.size - p.index > 1) " · e mais ${p.queue.size - p.index - 1} na fila" else "", "Música", p.at) { Mus.resumePlace(); MHost.of(c)?.openPlayer() })
     }
-    /** the ones with a known hour by the hour; the others keep their order after them */
-    fun mix(c: Context, videos: List<TContinue>): List<TContinue> { val l = videos + sound(c); return l.filter { it.at > 0 }.sortedByDescending { it.at } + l.filter { it.at <= 0 } }
 
     /** the videos stopped on this phone (and, when already read, on the other ones of the account) */
     suspend fun videos(): List<TContinue> {

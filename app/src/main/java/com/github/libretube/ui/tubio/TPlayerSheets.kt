@@ -12,6 +12,7 @@ import com.github.libretube.enums.PlayerCommand
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.services.AbstractPlayerService
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.log
 import kotlin.math.pow
@@ -19,23 +20,38 @@ import kotlin.math.roundToInt
 
 /** "Capítulos" of the video that is playing */
 class TChaptersSheet(c: Context, chapters: List<ChapterSegment>, durationSec: Long, positionSec: Long, seek: (Long) -> Unit) : TSheet(c) {
+    companion object {
+        /** the picture of a second of the video that is open (null = the video has none) */
+        @Volatile var frames: (suspend (Long) -> android.graphics.Bitmap?)? = null
+    }
     init {
         title("Capítulos")
+        // YouTube often sends the same cover for every chapter: that says nothing, so the real moment is looked for
+        val plain = chapters.filter { it.highlightDrawable == null }
+        val own = plain.size > 1 && plain.all { it.image.isNotEmpty() } && plain.map { it.image.substringBefore('?') }.distinct().size == plain.size
+        val pics = mutableListOf<Pair<ChapterSegment, TThumb>>()
         val now = chapters.indexOfLast { it.highlightDrawable == null && it.start <= positionSec }
         chapters.forEachIndexed { i, ch ->
             val end = chapters.drop(i + 1).firstOrNull { it.highlightDrawable == null }?.start ?: durationSec
             body.put(c.row {
                 padDp(20, 9, 20, 9)
                 val th = TThumb(c, 9f / 16f, 12f)
-                if (ch.highlightDrawable != null) th.image.setImageDrawable(ch.highlightDrawable) else ImageHelper.loadImage(ch.image, th.image)
+                if (ch.highlightDrawable != null) th.image.setImageDrawable(ch.highlightDrawable) else if (own) ImageHelper.loadImage(ch.image, th.image) else if (frames != null) pics += ch to th else th.visibility = android.view.View.GONE
                 put(th, 104, r = 14)
                 put(c.col {
-                    put(c.tText(ch.title, 15.5f, if (i == now) 800 else 700, if (i == now) T.ACC else T.TXT, 2, 1.3f), MATCH)
+                    put(c.tText(VidTrans.chapter(ch.title), 15.5f, if (i == now) 800 else 700, if (i == now) T.ACC else T.TXT, 2, 1.3f), MATCH)
                     put(c.tText(if (end > ch.start) "Dura " + TFmt.time(end - ch.start) else "", 13f, 500, T.MUT, 1), MATCH, t = 3)
                 }, weight = 1f)
                 put(c.tText(TFmt.time(ch.start), 14f, 700, T.MUT, 1), l = 12)
                 tap { dismiss(); seek(ch.start * 1000) }
             }, MATCH)
+        }
+        val get = frames
+        if (get != null && pics.isNotEmpty()) {
+            val job = TState.scope.launch {
+                for ((ch, th) in pics) { val b = runCatching { get(ch.start) }.getOrNull(); if (b != null) th.image.setImageBitmap(b) else th.visibility = android.view.View.GONE }
+            }
+            setOnDismissListener { job.cancel() }
         }
     }
 }

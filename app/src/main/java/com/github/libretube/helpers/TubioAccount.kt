@@ -611,7 +611,7 @@ object TubioAccount {
      */
     fun tvPlayer(videoId: String): JSONObject {
         val token = runCatching { accessToken() }.getOrNull()
-        val errors = mutableListOf<String>()
+        val errors = mutableListOf<String>(); var liveNow = false
         // must come from the TV's own player script (the website's number makes the server refuse the links)
         val sts = runCatching { TubioTvPlayer.current().sts }.onFailure { errors += "player TV: ${it.message}" }.getOrNull()
 
@@ -639,7 +639,13 @@ object TubioAccount {
             }
             val sabr = !res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl").isNullOrEmpty() &&
                 ustreamerConfig(res) != null && name == "TV" && !linksOnly
-            if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty()) {
+            // a live stream needs its own list (HLS or DASH): the loose pieces can't be played one by one
+            val sd = res.optJSONObject("streamingData")
+            if (res.optJSONObject("videoDetails")?.optBoolean("isLive") == true && sd?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {
+                errors += "$name: ao vivo sem lista"; liveNow = true
+                return null
+            }
+            if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {
                 errors += "$name: sem links (SABR)"
                 return null
             }
@@ -650,7 +656,15 @@ object TubioAccount {
             .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
             .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
         attempt("TV", tv, TV_UA, auth = true)?.let { return it }
-
+        if (liveNow) {
+            // other apps of YouTube that still receive the list of a live stream
+            val old = JSONObject(tv.toString()).put("clientVersion", "5.20251105")
+            attempt("TV antiga", old, TV_UA, auth = true, linksOnly = true)?.let { return it }
+            val iosUa = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            val ios = JSONObject().put("clientName", "IOS").put("clientVersion", "20.10.4").put("deviceMake", "Apple").put("deviceModel", "iPhone16,2")
+                .put("osName", "iPhone").put("osVersion", "18.3.2.22D82").put("userAgent", iosUa).put("hl", "pt").put("gl", "BR")
+            attempt("iOS", ios, iosUa, auth = false, withSts = false)?.let { return it }
+        }
 
         val vrUa = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
         val vr = JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.62.27")

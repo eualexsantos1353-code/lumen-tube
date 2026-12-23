@@ -337,7 +337,7 @@ class DownloadService : LifecycleService() {
             } catch (_: CancellationException) {
                 break
             } catch (e: Exception) {
-                toastFromMainThread("${getString(R.string.download)}: ${e.message}")
+                toastFromMainThread(com.github.libretube.helpers.VErr.plain(e.message))
                 Log.e(this@DownloadService::class.java.name, e.stackTraceToString())
                 _downloadFlow.emit(item.id to DownloadStatus.Error(e.message.toString(), e))
                 break

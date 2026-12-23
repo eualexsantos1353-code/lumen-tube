@@ -400,6 +400,41 @@ def extras():
     lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(5))
     lk("Olha isso https://music.youtube.com/watch?v=demom000001"); shot("g5-link-musica"); lk("https://youtu.be/demo0000003?si=x"); shot("g5-link-video"); lk("de novo https://music.youtube.com/watch?v=demom000001"); shot("g5-link-repetido"); vivo("links")
 
+@step
+def pac5():
+    sh(f"am force-stop {PKG}"); sh(f"am start -n {PKG}/com.github.libretube.ui.activities.MainActivity --es tubio_demo cheio")
+    for i in range(6): shot(f"h0-abre-{i}")
+    start("cheio", 8); shot("h1-video"); tap("Assistir ", exact=False, wait=3); shot("h1-tela"); tap("Assistir", wait=4); shot("h1-tocando"); tap("Capítulos", exact=False, wait=2.5); shot("h1-capitulos"); back(); back(); time.sleep(1.5)
+    tap("Eu, sua conta", wait=2)
+    for i in range(6): swipe(1500, y=1900)
+    shot("h2-eu-fim"); tap("Início", n=-1, wait=2)
+    modo(1); shot("h3-musica"); tap("Rito Riba — sessão acústica", exact=False, wait=6); shot("h3-player"); tap("Clipe", wait=4); shot("h3-clipe"); sh("input tap 540 700"); time.sleep(1.5); shot("h3-clipe-limpo"); sh("input tap 540 700"); time.sleep(1.5); shot("h3-clipe-volta")
+    tap("Girar o clipe", wait=4); shot("h3-deitado"); back(); time.sleep(2); sh("input keyevent 127"); time.sleep(1); tap("Mais opções do player", wait=1.5); shot("h3-menu"); tap("Modo festa", exact=False, wait=2); shot("h4-festa"); tap("Começar a festa", wait=3); shot("h4-festa-on")
+    l = next((t or d for t, d, b in nodes() if ":87" in (t or d)), ""); say("FESTA", l)
+    if l:
+        port = l.split(":")[1].split("/")[0]; subprocess.run(["adb", "forward", f"tcp:{port}", f"tcp:{port}"]); base = f"http://127.0.0.1:{port}/" + l.split("/")[1]
+        import urllib.request as u, urllib.error, json
+        def get(x, post=False, h={}):
+            try: return u.urlopen(u.Request(x, data=b"" if post else None, headers=h), timeout=25).read().decode()
+            except urllib.error.HTTPError as e: return f"HTTP {e.code}"
+            except Exception as e: return repr(e)
+        say("PAGINA", len(get(base))); say("SEM CHAVE", get(f"http://127.0.0.1:{port}/estado")); say("ESTADO", get(base + "/estado")[:500]); b = get(base + "/busca?q=tips"); say("BUSCA", b[:400])
+        try: ident = json.loads(b)[0]["id"]
+        except Exception: ident = ""
+        say("INVENTADA", get(base + "/entrar?id=aaaaaaaaaaa&n=Ana", True)); time.sleep(2); say("OUTRO SITE", get(base + f"/entrar?id={ident}&n=Ana", True, {"Origin": "http://mau.example"})); time.sleep(2)
+        say("ENTROU", get(base + f"/entrar?id={ident}&n=Ana", True)); shot("h4-entrou"); time.sleep(2); say("DE NOVO", get(base + f"/entrar?id={ident}&n=Ana", True)); say("ESTADO", get(base + "/estado")[:700]); time.sleep(3); shot("h4-quem")
+        tap("Encerrar", wait=2); say("ENCERRADA", get(base)[:80])
+    back(); modo(1); tap("Eu, sua conta", wait=2); shot("h5-conta"); tap("Configurações", n=-1, wait=2)
+    for i in range(6):
+        if find("Vídeos em português"): break
+        swipe(900)
+    shot("h5-traducao"); back(); modo(2); shot("h6-podcast"); vivo("fim")
+@step
+def real5():
+    """public feed, without demo: real pictures of the channels, translated title, live error"""
+    sh(f"am force-stop {PKG}"); sh(f"am start -n {PKG}/com.github.libretube.ui.activities.MainActivity"); time.sleep(25); shot("i1-feed"); swipe(1200); time.sleep(6); shot("i1-feed-2")
+    sh(f"am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=jNQXAC9IVRw' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(25); shot("i2-video"); time.sleep(20); shot("i2-video-2"); vivo("real")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

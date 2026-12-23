@@ -1,5 +1,6 @@
 package com.github.libretube.services
 
+import android.util.Log
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -108,8 +109,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            // show a toast on errors
-            toastFromMainThread(error.localizedMessage.orEmpty())
+            // the screen of the player says it, once and in simple words
+            Log.e(TAG(), "player: ${error.errorCodeName}")
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {

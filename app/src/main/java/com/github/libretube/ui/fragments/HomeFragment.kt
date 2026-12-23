@@ -65,8 +65,6 @@ class HomeFragment : TScreen() {
         if (subs.subscriptions.value == null) subs.fetchSubscriptions(ctx)
         if (subs.videoFeed.value == null) subs.fetchFeed(ctx, FeedRefresh.Automatically)
         TubioHidden.changed.observe(viewLifecycleOwner) { relearn() }
-        com.github.libretube.music.PLib.changed.observe(viewLifecycleOwner) { mixContinue() }
-        com.github.libretube.music.Now.changed.observe(viewLifecycleOwner) { mixContinue() }
         TState.refresh()
         load(false)
     }
@@ -91,7 +89,7 @@ class HomeFragment : TScreen() {
             draw()
             tTry { TData.recommendations(force) }
                 .onSuccess { if (it.isNotEmpty()) { val same = recs.isNotEmpty() && !force; recs = it.filter { v -> !v.isShort }; error = null; order(same) } else error = "O YouTube não mandou nada agora." }
-                .onFailure { error = it.message?.take(120) ?: it.javaClass.simpleName }
+                .onFailure { android.util.Log.e("Vibe", "inicio: ${it.javaClass.simpleName}"); error = com.github.libretube.helpers.VErr.plain() }
             loading = false
             refresh?.isRefreshing = false
             draw()
@@ -113,10 +111,9 @@ class HomeFragment : TScreen() {
         }
     }
     private var shownKey = ""
-    /** music and podcast change all the time while they play: the row is only drawn again when its cards change */
     private fun mixContinue(force: Boolean = false) {
         if (view == null) return
-        val l = com.github.libretube.music.VGo.mix(ctx, videos); val k = l.joinToString { it.item.url + it.positionSec / 60 }
+        val l = videos; val k = l.joinToString { it.item.url + it.positionSec / 60 }
         if (k == shownKey && !force) return
         shownKey = k; continuing = l; draw()
     }

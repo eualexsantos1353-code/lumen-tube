@@ -59,14 +59,14 @@ object TubioCast {
     }
 
     /** opens a lounge session and sends setPlaylist(videoId) */
-    private suspend fun play(c: Context, videoId: String, startSeconds: Long) = withContext(Dispatchers.IO) {
+    private suspend fun play(c: Context, videoId: String, startSeconds: Long, after: List<String> = emptyList()) = withContext(Dispatchers.IO) {
         val p = prefs(c)
         val screenId = p.getString(KEY_SCREEN, null) ?: error("not paired")
         val device = p.getString(KEY_DEVICE, null) ?: UUID.randomUUID().toString().also {
             p.edit().putString(KEY_DEVICE, it).apply()
         }
         val token = loungeToken(screenId)
-        val common = "VER=8&CVER=1&device=REMOTE_CONTROL&id=$device&name=Lumen%20Tubio&app=android-phone" +
+        val common = "VER=8&CVER=1&device=REMOTE_CONTROL&id=$device&name=Vibe&app=android-phone" +
             "&mdx-version=3&loungeIdToken=$token"
         val headers = mapOf("X-YouTube-LoungeId-Token" to token)
 
@@ -80,7 +80,7 @@ object TubioCast {
             "ofs" to "0",
             "req0__sc" to "setPlaylist",
             "req0_videoId" to videoId,
-            "req0_videoIds" to videoId,
+            "req0_videoIds" to (listOf(videoId) + after).distinct().take(40).joinToString(","),
             "req0_currentTime" to startSeconds.toString(),
             "req0_currentIndex" to "0",
             "req0_listId" to "",
@@ -108,16 +108,17 @@ object TubioCast {
     }
 
     /** "⋯ › Mandar pra TV" on a video */
-    fun send(c: Context, videoId: String, startSeconds: Long = 0) {
+    fun send(c: Context, videoId: String, startSeconds: Long = 0, after: List<String> = emptyList(), done: () -> Unit = {}) {
         if (!isPaired(c)) {
-            askCode(c) { send(c, videoId, startSeconds) }
+            askCode(c) { send(c, videoId, startSeconds, after, done) }
             return
         }
         TubioAccount.scope.launch {
-            val r = runCatching { play(c, videoId, startSeconds) }
+            val r = runCatching { play(c, videoId, startSeconds, after) }
+            if (r.isSuccess) done() else android.util.Log.e("Vibe", "tv: ${r.exceptionOrNull()?.javaClass?.simpleName}")
             c.tToast(
-                if (r.isSuccess) c.getString(R.string.tubio_tv_sent, tvName(c))
-                else c.getString(R.string.tubio_tv_failed, r.exceptionOrNull()?.message ?: "")
+                if (!r.isSuccess) "Não deu pra mandar pra TV. Ela está ligada com o Vibe da TV aberto?"
+                else if (startSeconds > 5) "Continuando na TV a partir de ${com.github.libretube.ui.tubio.TFmt.time(startSeconds)}" else c.getString(R.string.tubio_tv_sent, tvName(c))
             )
         }
     }

@@ -1,14 +1,11 @@
 package com.github.libretube.ui.tubio
 
 import android.app.Activity
-import android.text.SpannableString
-import android.text.style.ForegroundColorSpan
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 
-/** LUMEN TUBIO: short opening (0.9 s), never holds the app; any tap skips it */
+/** VIBE: the opening. The sphere lights up once, the name and the line below it show up, and the app is there: 1.6 s in all */
 object TSplash {
     private var shown = false
 
@@ -16,31 +13,21 @@ object TSplash {
         if (shown) return
         shown = true
         val content = a.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val bar = View(a).apply { setBackgroundColor(T.RED); pivotX = 0f; scaleX = 0f }
+        val still = T.reduceMotion(a)
+        val sphere = android.widget.ImageView(a).apply { setImageResource(com.github.libretube.R.drawable.vibe_sphere) }
+        val name = a.tText("Vibe", 46f, 900, lines = 1, tracking = -0.8f)
+        val line = a.tText("Vídeo, música e podcast", 16f, 600, T.MUT, 1)
         val view = FrameLayout(a).apply {
-            setBackgroundColor(T.BG)
-            elevation = a.dp(60).toFloat()
-            isClickable = true
-            contentDescription = "Vibe"
+            setBackgroundColor(T.BG); elevation = a.dp(60).toFloat(); isClickable = true; contentDescription = "Vibe"
+            put(a.col { gravity = Gravity.CENTER_HORIZONTAL; put(sphere, 190, 190, b = -10); put(name); put(line, t = 10) }, WRAP, WRAP, Gravity.CENTER)
         }
-        var closing = false
-        fun hide() {
-            if (closing) return
-            closing = true
-            view.animate().alpha(0f).setDuration(350).withEndAction { (view.parent as? ViewGroup)?.removeView(view) }.start()
-        }
-        view.put(a.col {
-            gravity = Gravity.CENTER_HORIZONTAL
-            put(android.widget.ImageView(a).apply { setImageResource(com.github.libretube.R.drawable.vibe_sphere) }, 190, 190, b = -18)
-            put(a.tText(SpannableString("Vibe.").apply { setSpan(ForegroundColorSpan(T.RED), 4, 5, 0) }, 46f, 900, lines = 1, tracking = -0.8f))
-            put(a.tText("Vídeo, música e podcast.", 16f, 500, T.MUT, lineHeight = 1.45f), t = 18)
-            put(a.tText("Pular", 13.5f, 700, T.MUT).apply { gravity = Gravity.CENTER; padDp(22, 0, 22, 0); setOnClickListener { hide() } }, WRAP, 48, t = 18)
-        }, WRAP, WRAP, Gravity.CENTER)
-        val track = FrameLayout(a).apply { background = shape(T.TRACK, a.dp(2).toFloat()); clipToOutline = true; addView(bar, MATCH, MATCH) }
-        view.put(track, 150, 3, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, b = 64 + 24)
-        view.setOnClickListener { hide() }
         content.addView(view, ViewGroup.LayoutParams(MATCH, MATCH))
-        bar.animate().scaleX(1f).setDuration(1150).start()
-        view.postDelayed({ hide() }, 900)
+        if (!still) {
+            val soft = android.view.animation.DecelerateInterpolator(1.8f)
+            sphere.alpha = 0f; sphere.scaleX = .86f; sphere.scaleY = .86f
+            sphere.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550).setInterpolator(soft).start()
+            listOf(name to 300L, line to 450L).forEach { (v, wait) -> v.alpha = 0f; v.translationY = a.dp(8).toFloat(); v.animate().alpha(1f).translationY(0f).setStartDelay(wait).setDuration(350).setInterpolator(soft).start() }
+        }
+        view.postDelayed({ view.animate().alpha(0f).setDuration(if (still) 0 else 250).withEndAction { (view.parent as? ViewGroup)?.removeView(view) }.start() }, 1350)
     }
 }

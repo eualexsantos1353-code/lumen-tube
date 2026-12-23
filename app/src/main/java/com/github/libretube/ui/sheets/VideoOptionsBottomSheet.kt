@@ -89,7 +89,7 @@ class VideoOptionsBottomSheet : DialogFragment() {
                 put(c.col {
                     put(c.tText(item.title.orEmpty(), 16.5f, 800, lines = 3, lineHeight = 1.3f), MATCH)
                     put(c.row {
-                        put(TAvatar(c, 10f).apply { set(item.uploaderAvatar, TFmt.channel(item), item.uploaderUrl) }, 20, 20, r = 7)
+                        put(TAvatar(c, 10f).apply { set(item.uploaderAvatar, TFmt.channel(item), item.uploaderUrl, item.url) }, 20, 20, r = 7)
                         put(c.tText(listOf(TFmt.channel(item), if (item.isLive) "AO VIVO" else TFmt.time(item.duration ?: 0)).filter { it.isNotEmpty() }.joinToString(" · "), 13.5f, 600, T.MUT, 1), weight = 1f)
                     }, MATCH, t = 7)
                 }, weight = 1f, r = 14)
@@ -167,7 +167,7 @@ class VideoOptionsBottomSheet : DialogFragment() {
                     dismiss()
                     ShareHelper.shareLink(fm, a, vid, ShareObjectType.VIDEO, ShareData(title = item.title, previewImageUrl = item.thumbnail))
                 }
-                opt("tv", "Mandar pra TV") { val a = requireActivity(); dismiss(); TubioCast.send(a, vid) }
+                opt("tv", "Continuar na TV", "De onde você parou") { val a = requireActivity(); dismiss(); lifecycleScopeTv(a, vid) }
             }
             group("Não quer ver isso?", true) {
                 opt("ban", "Não tenho interesse", danger = true) {
@@ -182,6 +182,8 @@ class VideoOptionsBottomSheet : DialogFragment() {
                 }
             }
         }
+
+        private fun lifecycleScopeTv(a: android.app.Activity, id: String) { TState.scope.launch { val ms = com.github.libretube.db.DatabaseHelper.getWatchPosition(id) ?: 0L; val end = (item.duration ?: 0) * 950; TubioCast.send(a, id, if (end in 1..ms) 0 else ms / 1000) } }
 
         private fun queue(next: Boolean) {
             val a = requireActivity(); dismiss()

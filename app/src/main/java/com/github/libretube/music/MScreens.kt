@@ -72,8 +72,7 @@ class MusicHomeFragment : MScreen() {
     private lateinit var top: View; private lateinit var bell: View; private lateinit var panel: LinearLayout; private lateinit var hero: FrameLayout; private lateinit var chips: TChips
     private val moods = listOf("Tudo" to "", "Positividade" to "Clima alegre", "Relax" to "Músicas para relaxar", "Festa" to "Festa", "Energia" to "Energia", "Foco" to "Foco", "Romance" to "Romance")
     private var mood = 0; private var moodJob: Job? = null
-    private var stopped: List<TContinue> = emptyList()
-    override fun onResume() { super.onResume(); viewLifecycleOwner.lifecycleScope.launch { stopped = VGo.videos(); draw() } }
+    override fun onResume() { super.onResume(); draw() }
     private var rec: List<Song> = emptyList(); private var mix: List<Song> = emptyList(); private var ex = MApi.Explore(); private var tops: List<Song> = emptyList()
 
     override fun onBack() { activity?.moveTaskToBack(true) }
@@ -148,7 +147,7 @@ class MusicHomeFragment : MScreen() {
         news(); (mix.ifEmpty { tops }).let { l -> val k = l.firstOrNull()?.id.orEmpty() + mix.size; if (k != heroOf || hero.childCount == 0) { heroOf = k; drawHero() } }
         val acc = MApi.account
         val out = mutableListOf<TItem>(TItem.Block(top), TItem.Block(keep("panel") { pad(panel, 16) }), TItem.Block(hero))
-        VGo.mix(cx, stopped).take(12).let { g -> if (g.isNotEmpty()) out += shelf("go", "Continuar de onde parou", null, 262, g.size, { TWideCard(cx, true) }) { v, i -> v.bind(g[i]) } }
+        VGo.song(cx).let { g -> if (g.isNotEmpty()) out += shelf("go", "Continuar de onde parou", FROM_PHONE, 262, g.size, { TWideCard(cx, true) }) { v, i -> v.bind(g[i]) } }
         val mine = if (TDemo.on && !TDemo.empty) MDemo.recent else MLib.recent
         val (seal, l) = acc.recentRow?.second?.takeIf { it.isNotEmpty() && mine.size < 4 || TDemo.on && it.isNotEmpty() }?.let { FROM_ACCOUNT to it } ?: (FROM_PHONE to mine)
         if (l.isNotEmpty()) { out += head("Recentes", seal); val x = l.take(5); x.forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(l, i, "Recentes") } } }

@@ -39,6 +39,8 @@ object V {
     var wifiOnly get() = b("wifi_only", true); set(v) = b("wifi_only", v, Unit)
     var dlQuality get() = i("dl_quality", 0); set(v) = set("dl_quality", v)
     var limitGb get() = i("limit_gb", 8); set(v) = set("limit_gb", v)
+    /** title, description and chapters of videos in Portuguese */
+    var transVideo get() = b("trans_video", true); set(v) = b("trans_video", v, Unit)
     /** the lyrics also in Portuguese */
     var translate get() = b("translate", false); set(v) = b("translate", v, Unit)
     var noticeMusic get() = b("notice_music", true); set(v) = b("notice_music", v, Unit)

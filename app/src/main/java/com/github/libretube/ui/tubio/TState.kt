@@ -193,7 +193,7 @@ object TState {
                     val d = data.getOrNull()
                     if (d == null) {
                         downloading = downloading - id; bump(); then()
-                        app.tToast(data.exceptionOrNull()?.message?.take(90) ?: "Este vídeo não pode ser baixado")
+                        app.tToast(data.exceptionOrNull()?.message?.takeIf { "Ao vivo" in it } ?: if (data.isFailure) com.github.libretube.helpers.VErr.video(data.exceptionOrNull()?.message) else "Este vídeo não pode ser baixado")
                         return@launch
                     }
                     DownloadHelper.startDownloadService(app, d)

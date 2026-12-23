@@ -27,7 +27,7 @@ object TDemo {
     private const val H = 3_600_000L
     private const val D = 24 * H
     private val ch = listOf("Play DMF" to 6_200_000L, "Tips Official" to 12_800_000L, "Canal da Maria" to 4_300_000L, "Rito Riba" to 7_100_000L,
-        "Jakov Jozin" to 1_400_000L, "Gameplay do Lezin" to 892_000L, "PapoCast" to 2_700_000L, "Lumen Notícias" to 5_100_000L)
+        "Jakov Jozin" to 1_400_000L, "Gameplay do Lezin" to 892_000L, "PapoCast" to 2_700_000L, "Vibe Notícias" to 5_100_000L)
 
     private fun cid(i: Int) = "UCdemo%018d".format(i)
     private fun img(kind: String, n: Int) = "file:///android_asset/demo/$kind$n.jpg"

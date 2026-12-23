@@ -218,6 +218,14 @@ object Mus {
         app.tToast(if (had) "Saiu da fila: ${s.title}" else "Entrou na fila: ${s.title}")
     }
     private var added: Set<String> = emptySet()
+    /** a guest of the party: the song goes after the ones already asked for. false = it was there */
+    fun guest(s: Song): Boolean {
+        if (song == null) { play(listOf(s), 0, "Modo festa"); return true }
+        if (s.id == song?.id || queue.drop(index + 1).any { it.id == s.id && it.id !in similar }) return false
+        val head = queue.take(index + 1); val rest = queue.drop(index + 1).filter { it.id != s.id }
+        added = added + s.id; val mine = rest.takeWhile { it.id in added }
+        edit(head + mine + s + rest.drop(mine.size)); return true
+    }
     fun inQueue(id: String) = queue.drop(index + 1).any { it.id == id }
     fun removeAt(i: Int) { if (i > index && i < queue.size) edit(queue.filterIndexed { k, _ -> k != i }) }
     fun move(from: Int, to: Int) { if (from > index && to > index && from < queue.size && to < queue.size) edit(queue.toMutableList().apply { add(to, removeAt(from)) }) }
@@ -265,7 +273,7 @@ object Mus {
 
     private fun build(video: Boolean): ExoPlayer {
         val sel = DefaultTrackSelector(app)
-        sel.setParameters(sel.buildUponParameters().setMaxVideoSize(1280, 720).setMaxAudioBitrate(MLib.maxBitrate(MLib.playQuality))
+        sel.setParameters(sel.buildUponParameters().setMaxVideoSize(1920, 1080).clearViewportSizeConstraints().setMaxAudioBitrate(MLib.maxBitrate(MLib.playQuality))
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !video).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, video).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true))
         val load = if (video) DefaultLoadControl.Builder().setBufferDurationsMs(12_000, 16_000, 800, 1200).setBackBuffer(14_000, true).build()
             else DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 90_000, 1000, 2000).setBackBuffer(30_000, true).build()
@@ -466,6 +474,12 @@ object Mus {
         fun release() { job?.cancel(); p?.release(); p = null; id = null; if (shown) { shown = false; bump() } }
         fun pause() { p?.pause() }
 
+        /** the loop is short and fills the screen: the best there is. The whole clip is shown small: 1080p, or 720p outside the Wi-Fi */
+        private fun quality(v: ExoPlayer) {
+            val (w, h) = if (!clipMode) 3840 to 2160 else if (NetworkHelper.isNetworkMetered(app)) 1280 to 720 else 1920 to 1080
+            v.trackSelectionParameters = v.trackSelectionParameters.buildUpon().setMaxVideoSize(w, h).clearViewportSizeConstraints().setForceHighestSupportedBitrate(true).build()
+        }
+
         private fun allowed(): Boolean = clip != null && view != null && !offline && (clipMode || V.loop && !NetworkHelper.isNetworkMetered(app))
 
         /** brings the picture to where it should be; called whenever the song, the side, the point or play/pause change */
@@ -477,7 +491,7 @@ object Mus {
                 if (id != c.id) {
                     release0()
                     val st = if (TDemo.on) null else try { load(c.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
-                    val n = build(true)
+                    val n = build(true); quality(n)
                     try { n.source(c.id, st, null, MediaMetadata.EMPTY) } catch (e: Exception) { n.release(); return@launch }
                     n.addListener(object : Player.Listener {
                         override fun onRenderedFirstFrame() { if (!shown) { shown = true; bump() } }
@@ -488,7 +502,7 @@ object Mus {
                     n.seekTo(if (clipMode) Mus.position else loopAt); n.prepare()
                     p = n; id = c.id
                 }
-                val v = p ?: return@launch
+                val v = p ?: return@launch; quality(v)
                 if (!clipMode) {
                     if (v.currentPosition !in (loopAt - 500)..(loopAt + 10_500)) v.seekTo(loopAt)
                     while (true) {

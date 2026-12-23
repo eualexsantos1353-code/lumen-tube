@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -351,15 +352,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             disableController()
             with (playerBackgroundBinding.errorNoticeLayout) {
                 root.isVisible = true
-                error.message?.also {
-                    // LUMEN TUBIO: add the real cause ("Source error" alone says nothing)
-                    val causes = generateSequence(error.cause) { c -> c.cause?.takeIf { it !== c } }
-                        .mapNotNull { it.message?.take(120) }.distinct().take(3).toList()
-                    val sabr = if (com.github.libretube.helpers.TubioAccount.sabrTvVideos.isNotEmpty()) " [SABR/conta]" else ""
-                    errorNoticeMessageText.text = if (causes.isEmpty()) it else "$it$sabr\n" + causes.joinToString("\n")
-                }
-                errorNoticeRetryButton.isVisible =
-                    error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
+                val why = generateSequence<Throwable>(error) { c -> c.cause?.takeIf { it !== c } }.take(4).mapNotNull { it.message }.joinToString(" | ")
+                Log.e("Vibe", "video: ${why.replace(Regex("https?://\\S+"), "[link]").take(400)}")
+                val said = com.github.libretube.helpers.VErr.video(why, page.current?.isLive == true)
+                errorNoticeMessageText.text = said
+                page.failed()
+                // small in the corner there is no room for the notice: it goes in the white pill instead
+                if (binding.playerMotionLayout.progress > 0.5f) requireContext().tToast(said)
+                errorNoticeRetryButton.isVisible = true
             }
         }
     }
@@ -932,7 +932,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 val pos = playerController.currentPosition.coerceAtLeast(0)
                 val loaded = ::streams.isInitialized
                 val totalSec = if (total > 0) total / 1000 else if (loaded) streams.duration.coerceAtLeast(0) else 0
-                if (totalSec > 0) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
+                if (playerController.playerError != null) page.progress(0, 0, false, false) else if (totalSec > 0) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
                     playerController.playbackState == Player.STATE_BUFFERING)
                 binding.miniProgress.fraction = if (total > 0) pos.toFloat() / total else 0f
             }
@@ -963,7 +963,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun seekToSec(sec: Long) { if (::playerController.isInitialized) playerController.seekTo(sec * 1000) }
         override fun sendToTv() {
             val pos = if (::playerController.isInitialized) playerController.currentPosition / 1000 else 0
-            com.github.libretube.helpers.TubioCast.send(requireActivity(), videoId, pos)
+            com.github.libretube.helpers.TubioCast.send(requireActivity(), videoId, pos) { if (_binding != null && ::playerController.isInitialized) playerController.pause() }
         }
         override fun openSettings() {
             val sheet = com.github.libretube.ui.tubio.TSettingsSheet(requireContext()) { page.sync() }
@@ -1404,6 +1404,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         // init the chapters recyclerview
         chaptersViewModel.chaptersLiveData.postValue(streams.chapters)
 
+        com.github.libretube.ui.tubio.TChaptersSheet.frames = { sec -> withContext(Dispatchers.IO) { runCatching { getTimeFrameReceiver()?.getFrameAtTime(sec * 1000 + 800) }.getOrNull() } }
         lifecycleScope.launch {
             showRelatedStreams()
         }
@@ -1679,6 +1680,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     override fun onDestroyView() {
+        com.github.libretube.ui.tubio.TChaptersSheet.frames = null
         nextSheet?.dismissNow(); nextSheet = null
         shorts?.stop(); shorts = null
         _binding?.playerMotionLayout?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }

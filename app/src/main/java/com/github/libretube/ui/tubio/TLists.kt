@@ -54,7 +54,7 @@ object TLists {
     }
 
     private fun reason(what: String, e: Throwable?) =
-        if (e != null) "Não deu pra ler $what da conta agora (" + (e.message ?: e.javaClass.simpleName).take(80) + ")" else "O YouTube não devolveu nada em $what desta conta."
+        if (e != null) "Não deu pra ler $what da conta agora. Tenta de novo daqui a pouco." else "O YouTube não devolveu nada em $what desta conta."
 
     private var accountLists: List<TubioAccount.AccountPlaylist> = emptyList()
 
@@ -108,7 +108,7 @@ object TLists {
             got.getOrNull()?.let { accountLists = it; listsRead = true }
             if (!sheet.isShowing) return@launch
             draw(accountLists, when {
-                got.isFailure -> "Não deu pra ler as playlists da conta agora (" + (got.exceptionOrNull()?.message ?: "sem resposta").take(80) + ")"
+                got.isFailure -> "Não deu pra ler as playlists da conta agora. Tenta de novo daqui a pouco."
                 accountLists.isEmpty() -> "O YouTube não devolveu nenhuma playlist desta conta."
                 else -> ""
             })
@@ -141,7 +141,7 @@ object TLists {
             }
             if (!sheet.isShowing) return@launch
             val all = (got.getOrDefault(emptyList()) + mine).distinctBy { it.url?.toID() }
-            sheet.whenEmpty(if (got.isFailure) "Não deu pra abrir agora" else "Playlist vazia", got.exceptionOrNull()?.message?.take(80).orEmpty())
+            sheet.whenEmpty(if (got.isFailure) "Não deu pra abrir agora" else "Playlist vazia", if (got.isFailure) "Tenta de novo daqui a pouco." else "")
             sheet.show(all)
         }
     }

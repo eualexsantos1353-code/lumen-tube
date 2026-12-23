@@ -206,7 +206,7 @@ class LibraryFragment : TScreen() {
             } catch (e: Exception) {
                 Log.e(TAG(), "sync failed: ${e.javaClass.simpleName}")
                 if (showResult) {
-                    appCtx.tToast(appCtx.str(appCtx.getString(R.string.tubio_login_fail) + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(60) + ")"))
+                    appCtx.tToast(appCtx.str(appCtx.getString(R.string.tubio_login_fail)))
                 }
             } finally {
                 drawProfile()

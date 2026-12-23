@@ -75,7 +75,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         padDp(16, 16, 16, 0)
         put(glass("back", "Voltar") { host.back() }, 48, 48)
         put(View(c), 1, 1, weight = 1f)
-        put(glass("tv", "Mandar pra TV") { host.sendToTv() }, 48, 48, r = 9)
+        put(glass("tv", "Continuar na TV") { host.sendToTv() }, 48, 48, r = 9)
         put(glass("sliders", "Ajustes do vídeo") { host.openSettings() }, 48, 48)
     }
     private val coverCtr = c.row {
@@ -118,7 +118,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             isClickable = true; setOnClickListener { host.openChannel() }
         }
         fun bind(i: StreamItem) {
-            avatar.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl)
+            avatar.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
             name.text = TFmt.channel(i); name.maxWidth = c.dp(170)
             val v = i.views ?: 0
             rest.text = listOf(if (v > 0) TFmt.count(v) else i.uploaderName?.substringAfter(" · ", "")?.substringBefore(" de vis")?.substringBefore(" vis").orEmpty(),
@@ -133,7 +133,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         put(watchTitle, MATCH, l = 20, t = 18, r = 20)
         put(c.row {
             put(watchMeta.view, weight = 1f)
-            put(c.roundIcon("tv", "Mandar pra TV") { host.sendToTv() }, 48, 48, l = 8)
+            put(c.roundIcon("tv", "Continuar na TV") { host.sendToTv() }, 48, 48, l = 8)
             put(c.roundIcon("sliders", "Ajustes do vídeo") { host.openSettings() }, 48, 48, l = 8)
         }, MATCH, l = 20, t = 8, r = 20)
         visibility = View.GONE
@@ -170,6 +170,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private val desc = c.tText("", 15f, 500, T.SOFT, 3, 1.55f)
     private val descMore = c.tText("", 13.5f, 700, T.MUT, 2)
     private val descBox = c.col { put(desc, MATCH); put(descMore, MATCH, t = 8); isClickable = true; setOnClickListener { toggleDesc() } }
+    private val transNote = c.tText("", 12.5f, 700, T.MUT2, 2, 1.4f).apply { visibility = View.GONE; tap { swap() } }
     private val auto = TToggle(c)
     private val nextChips = TChips(c) { i -> filter = i; renderNext() }.apply { topPadding(8) }
     private val nextList = c.col { padDp(0, 10, 0, 0) }
@@ -185,7 +186,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         put(time, MATCH, l = 20, t = -4, r = 20)
         put(actions, MATCH)
         put(subRow, MATCH)
-        put(descBox, MATCH, l = 20, t = 18, r = 20)
+        put(transNote, MATCH, l = 20, t = 16, r = 20)
+        put(descBox, MATCH, l = 20, t = 14, r = 20)
         put(c.row {
             padDp(20, 30, 20, 2)
             put(c.tText("A seguir", 26f, 900, lines = 1, tracking = -0.4f), weight = 1f)
@@ -211,6 +213,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     val coverPage: LinearLayout = c.col { addView(cover, LinearLayout.LayoutParams(MATCH, coverHeight)) }
 
     init {
+        listOf(coverTitle, watchTitle).forEach { t -> t.setOnClickListener { swap() } }
         nextChips.set(listOf("Tudo", "Do mesmo canal", "Relacionados"), listOf("all", "person", "layers"), 0)
         save.tap { item?.let { TState.toggleSaved(c, it) } }
         like.tap { item?.let { TState.toggleLiked(c, it) } }
@@ -245,6 +248,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     /** what is known before the page loads (it came with the card) */
     fun preview(id: String, i: StreamItem?) {
         val known = i?.takeIf { it.url?.toID() == id } ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
+        transJob?.cancel(); tr = null; original = false; ask = null; transNote.visibility = View.GONE; VidTrans.use(null)
+        VidTrans.of(id)?.let { if (com.github.libretube.music.V.transVideo) { tr = it; VidTrans.use(id) } }
         streams = null; related = emptyList(); sameChannel = null; filter = 0; descOpen = false
         nextChips.select(0)
         nextList.removeAllViews(); commentList.removeAllViews(); commentsTitle.text = ""; commentsMore.visibility = View.GONE
@@ -256,12 +261,46 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private fun bindItem(i: StreamItem) {
         item = i
         ImageHelper.loadImage(i.thumbnail, coverImg)
-        val t = i.title.orEmpty()
-        coverTitle.text = t; watchTitle.text = t
-        coverTitle.sizePx(when { t.length <= 30 -> 38f; t.length <= 55 -> 31f; else -> 25f })
+        drawTitle()
         coverMeta.bind(i); watchMeta.bind(i)
         sync()
     }
+
+    // ---------------- in Portuguese ----------------
+    private var tr: VidTrans.R? = null; private var original = false; private var transJob: Job? = null; private var ask: (() -> Unit)? = null
+    private fun drawTitle() {
+        val t = tr?.title?.takeIf { !original } ?: item?.title.orEmpty()
+        coverTitle.text = t; watchTitle.text = t
+        coverTitle.sizePx(when { t.length <= 30 -> 38f; t.length <= 55 -> 31f; else -> 25f })
+        val r = tr ?: return
+        transNote.visibility = View.VISIBLE
+        transNote.text = "Do ${com.github.libretube.music.VTrans.name(r.from)}, em tradução automática feita no celular. Pode ter erros.\n" + if (original) "Toca no título pra ver em português" else "Toca no título pra ver o original"
+    }
+    /** a touch on the title: original or Portuguese */
+    private fun swap() { ask?.let { it(); return }; if (tr == null) return; original = !original; drawTitle(); renderDesc() }
+    private fun translate(id: String, s: Streams) {
+        if (!com.github.libretube.music.V.transVideo || VidTrans.of(id) != null) return
+        transJob?.cancel(); transJob = scope.launch {
+            val title = item?.title.orEmpty()
+            val (tt, td) = runCatching { VidTrans.languages(title, s.description) }.getOrNull() ?: return@launch
+            val need = listOfNotNull(tt, td).distinct(); if (need.isEmpty() || item?.url?.toID() != id) return@launch
+            suspend fun run() {
+                val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, tt, td) }.getOrNull()
+                if (item?.url?.toID() != id) return
+                if (r == null) { transNote.visibility = View.GONE; return }
+                tr = r; VidTrans.use(id); drawTitle(); renderDesc()
+            }
+            val ready = need.all { runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }
+            if (!ready && com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !TDemo.on) {
+                transNote.visibility = View.VISIBLE; transNote.text = "Pra ver em português falta baixar o idioma (uns 30 MB, uma vez só). Toca aqui pra baixar"
+                ask = { ask = null; transNote.text = "Baixando o idioma…"; transJob = scope.launch { run() } }
+                return@launch
+            }
+            run()
+        }
+    }
+
+    fun failed() { if (related.isEmpty()) { nextList.removeAllViews(); nextList.put(c.tText("Aparece quando o vídeo abrir.", 13f, 500, T.MUT2), MATCH, l = 20, t = 8, b = 8) }; commentsJob?.cancel(); progress(0, 0, false, false) }
 
     fun setStreams(videoId: String, s: Streams, relatedStreams: List<StreamItem>) {
         streams = s
@@ -279,7 +318,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         related = relatedStreams.filter { !it.title.isNullOrBlank() }
         dl.visibility = if (s.isLive) View.GONE else View.VISIBLE
         seek.visibility = if (s.isLive) View.GONE else View.VISIBLE
-        renderDesc(); renderNext(); loadComments(videoId)
+        renderDesc(); renderNext(); loadComments(videoId); translate(videoId, s)
     }
 
     fun sync() {
@@ -327,7 +366,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private fun renderDesc() {
         val s = streams ?: return
         // collapsed: no empty lines, so that the three lines really say something
-        val raw = if (descOpen) s.description else s.description.replace(Regex("\\n\\s*\\n+"), "\n")
+        val text = tr?.desc?.takeIf { !original } ?: s.description
+        val raw = if (descOpen) text else text.replace(Regex("\\n\\s*\\n+"), "\n")
         desc.text = when {
             raw.isBlank() -> "Sem descrição."
             raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { host.openLink(it) }))

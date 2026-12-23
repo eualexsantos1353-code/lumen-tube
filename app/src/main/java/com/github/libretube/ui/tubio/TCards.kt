@@ -63,20 +63,57 @@ class TAvatar(c: Context, private val letterSize: Float = 16f, letterColor: Int 
         clipToOutline = true
         outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
     }
-    fun set(url: String?, name: String?, channelId: String? = null) {
+    private var want: String? = null
+    /** [video] = a video of this channel: when nothing brought the picture, the owner of that video says it */
+    fun set(url: String?, name: String?, channelId: String? = null, video: String? = null) {
         letter.text = name?.trim()?.firstOrNull()?.uppercase().orEmpty()
-        // never the picture of someone else: without one of this very channel only the initial stays
-        ImageHelper.loadImage(url?.takeIf { it.isNotEmpty() } ?: channelId?.let { TAvatars.of(it, name) }, img)
+        val u = url?.takeIf { it.isNotEmpty() } ?: TAvatars.of(channelId, name)
+        ImageHelper.loadImage(u, img)
+        val me = "$channelId|$name|$video"; want = me
+        if (u == null && video != null) TAvatars.find(video, channelId, name) { found -> if (want == me) ImageHelper.loadImage(found, img) }
     }
 }
 
-/** pictures of the channels the user follows (the account's cards come without them) */
+/**
+ * the picture of each channel, kept on the phone. The cards of the account come without it: then the page of the card's own
+ * video is asked who its owner is, once per channel. That way it is always the picture of the right channel; the initial
+ * only stays when there is really none.
+ */
 object TAvatars {
-    private val map = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    private val prefs by lazy { com.github.libretube.LibreTubeApp.instance.getSharedPreferences("vibe_channels", Context.MODE_PRIVATE) }
+    private val map = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var loaded = false
     private fun norm(n: String?) = n.orEmpty().trim().lowercase()
-    /** the id read from a card can belong to another channel mentioned in it: the name has to agree too */
-    fun of(channelUrl: String, name: String? = null): String? = map[channelUrl.toID()]?.takeIf { (_, n) -> n.isEmpty() || name.isNullOrBlank() || n == norm(name) }?.first
-    fun learn(url: String?, avatar: String?, name: String? = null) { if (!url.isNullOrEmpty() && !avatar.isNullOrEmpty()) map[url.toID()] = avatar to norm(name) }
+    private fun all(): MutableMap<String, String> { if (!loaded) synchronized(this) { if (!loaded) { prefs.all.forEach { (k, v) -> (v as? String)?.let { map.putIfAbsent(k, it) } }; loaded = true } }; return map }
+    private fun ids(id: String?, name: String?): List<String> { val n = norm(name); val i = id?.toID().orEmpty(); return listOfNotNull(if (i.isNotEmpty() && n.isNotEmpty()) "$i|$n" else null, if (i.isNotEmpty() && n.isEmpty()) i else null, if (n.isNotEmpty()) "|$n" else null) }
+
+    fun of(channelUrl: String?, name: String? = null): String? { val m = all(); return ids(channelUrl, name).firstNotNullOfOrNull { m[it] } }
+    fun learn(url: String?, avatar: String?, name: String? = null) {
+        if (avatar.isNullOrEmpty() || !avatar.startsWith("http") && !TDemo.on) return
+        val m = all(); val i = url?.toID().orEmpty(); val n = norm(name); val new = HashMap<String, String>()
+        if (i.isNotEmpty()) { new[i] = avatar; if (n.isNotEmpty()) new["$i|$n"] = avatar }
+        if (n.isNotEmpty()) new["|$n"] = avatar
+        val changed = new.filter { m[it.key] != it.value }; if (changed.isEmpty()) return
+        m.putAll(changed); if (TDemo.on) return
+        prefs.edit().apply { if (prefs.all.size > 3000) clear(); changed.forEach { (k, v) -> putString(k, v) } }.apply()
+    }
+
+    private val gate = kotlinx.coroutines.sync.Semaphore(3)
+    private val asking = HashMap<String, MutableList<(String) -> Unit>>(); private val missed = HashMap<String, Long>()
+    /** always on the main thread */
+    fun find(video: String, channelId: String?, name: String?, got: (String) -> Unit) {
+        val id = video.toID(); if (id.length != 11 || TDemo.on) return
+        val k = norm(name).ifEmpty { channelId ?: id }
+        if (System.currentTimeMillis() - (missed[k] ?: 0L) < 10 * 60_000L) return
+        asking[k]?.let { it += got; return }
+        asking[k] = mutableListOf(got)
+        TState.scope.launch {
+            val d = withContext(Dispatchers.IO) { gate.acquire(); try { runCatching { com.github.libretube.api.TubioDetails.load(id) }.getOrNull() } finally { gate.release() } }
+            val pic = d?.avatar?.replace(Regex("=s\\d+"), "=s176")
+            if (pic != null) { learn(d.channelId ?: channelId, pic, d.channel); learn(channelId, pic, name) } else missed[k] = System.currentTimeMillis()
+            asking.remove(k)?.let { l -> if (pic != null) l.forEach { it(pic) } }
+        }
+    }
 }
 
 private fun Context.seal(size: Float = 13f, bg: Int = T.BLACK85, weight: Int = 700, radius: Float = 7f, h: Int = 8, v: Int = 3) =
@@ -135,7 +172,7 @@ class TBigCard(c: Context) : LinearLayout(c) {
         item = i
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         seals.bind(i); dl.bind(i)
-        av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl)
+        av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
         title.text = i.title
         meta.text = TFmt.line(i)
         contentDescription = "Assistir ${i.title}"
@@ -189,7 +226,7 @@ class TWideCard(c: Context, private val cont: Boolean) : LinearLayout(c) {
     fun bind(i: StreamItem, sub: String? = null, positionSec: Long = 0) {
         item = i; dl.bind(i)
         ImageHelper.loadImage(i.thumbnail, thumb.image)
-        av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl)
+        av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
         title.text = i.title
         meta.text = sub ?: TFmt.line(i)
         seals?.bind(i)

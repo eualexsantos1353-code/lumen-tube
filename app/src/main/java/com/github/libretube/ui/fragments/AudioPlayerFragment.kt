@@ -435,6 +435,8 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
     private fun handleServiceConnection() {
         playerController?.addListener(object : Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { context?.let { c -> with(com.github.libretube.ui.tubio.TToast) { show(com.github.libretube.helpers.VErr.video(error.message)) } } }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 super.onIsPlayingChanged(isPlaying)
 

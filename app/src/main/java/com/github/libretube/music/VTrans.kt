@@ -24,11 +24,18 @@ object VTrans {
     /** the language of the lyrics when it can be translated; null = Portuguese, unknown or without a package */
     suspend fun language(l: Lyrics): String? {
         val k = key(l); if (k in langs) return langs[k]
-        val c = LanguageIdentification.getClient()
-        val t = try { c.identifyLanguage(l.lines.map { it.text }.filter { it.isNotBlank() }.distinct().joinToString("\n").take(3000)).get() } finally { c.close() }
-        // "ja-Latn" and the like are written with our letters: the translator doesn't read them
-        val r = if (t == "und" || t.startsWith("pt") || t.endsWith("-Latn")) null else TranslateLanguage.fromLanguageTag(t)
+        val r = usable(detect(l.lines.map { it.text }.filter { it.isNotBlank() }.distinct().joinToString("\n").take(3000)))
         langs[k] = r; return r
+    }
+    /** "und" when it can't tell */
+    suspend fun detect(text: String): String { if (text.count { it.isLetter() } < 6) return "und"; val c = LanguageIdentification.getClient(); return try { c.identifyLanguage(text).get() } finally { c.close() } }
+    /** "ja-Latn" and the like are written with our letters: the translator doesn't read them */
+    fun usable(t: String?): String? = if (t == null || t == "und" || t.startsWith("pt") || t.endsWith("-Latn")) null else TranslateLanguage.fromLanguageTag(t)
+    private val said = HashMap<String, String>()
+    suspend fun texts(l: List<String>, tag: String): List<String> {
+        val t = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(tag).setTargetLanguage(TranslateLanguage.PORTUGUESE).build())
+        return try { t.downloadModelIfNeeded(DownloadConditions.Builder().build()).get(); if (said.size > 800) said.clear()
+            l.map { x -> if (x.none { c -> c.isLetter() }) x else said.getOrPut("$tag|$x") { t.translate(x).get() } } } finally { t.close() }
     }
     fun name(tag: String) = java.util.Locale.forLanguageTag(tag).getDisplayLanguage(java.util.Locale("pt", "BR")).ifEmpty { tag }
     /** everything needed is already on the phone (English is the bridge between any two languages) */

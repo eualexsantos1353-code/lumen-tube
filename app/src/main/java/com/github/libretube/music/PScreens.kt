@@ -27,8 +27,6 @@ class PodHomeFragment : MScreen() {
     override val canRefresh = true
     private lateinit var top: LinearLayout; private lateinit var bell: View; private lateinit var panel: LinearLayout; private lateinit var chips: TChips
     private var fresh: List<Episode> = emptyList(); private var hot: List<Episode> = emptyList(); private var cat = 0; private var failed = false; private var busy = false; private var catJob: Job? = null; private var of = ""
-    private var stopped: List<TContinue> = emptyList()
-    override fun onResume() { super.onResume(); viewLifecycleOwner.lifecycleScope.launch { stopped = VGo.videos(); draw() } }
     override fun onBack() { activity?.moveTaskToBack(true) }
     override fun build() {
         bell = bell(0, "Episódios novos dos podcasts que você segue") { val on = panel.visibility != View.VISIBLE; panel.visibility = if (on) View.VISIBLE else View.GONE; if (on) { fill(); PLib.seen = System.currentTimeMillis(); host?.askNotices() } }
@@ -63,7 +61,6 @@ class PodHomeFragment : MScreen() {
         out += head("Continuar ouvindo", FROM_PHONE)
         if (go.isEmpty()) out += TItem.Block(keep("nogo") { pad(ctx.vEmpty("podcasts", "Nada pela metade", "Quando você pausar um episódio no meio, ele aparece aqui pra continuar de onde parou.")) })
         else out += TItem.Block(ctx.col { padDp(18, 0, 18, 0); go.forEach { h -> put(ctx.vContinue(h) { Pod.play(h.ep, "Continuar ouvindo"); host?.openPlayer() }, MATCH, b = 10) } })
-        VGo.mix(cx, stopped).filter { it.kind != "Podcast" }.take(10).let { g -> if (g.isNotEmpty()) out += shelf("go", "Também parou no meio", null, 262, g.size, { TWideCard(cx, true) }) { v, i -> v.bind(g[i]) } }
         out += head("Novos episódios dos seus podcasts")
         if (PLib.follows.isEmpty()) out += TItem.Block(keep("nofol") { pad(ctx.vEmpty("vbell", "Nenhum podcast seguido", "Siga um podcast e os episódios novos dele aparecem aqui.")) })
         else if (fresh.isEmpty()) out += TItem.Block(keep("w1") { ctx.vNote(if (job?.isActive == true) "Buscando…" else "Não carregou agora. Puxa a tela pra tentar de novo.") }) else fresh.take(6).forEach { out += TItem.Ep(it, "Novos episódios") }
@@ -206,6 +203,7 @@ class VibePageFragment : MScreen() {
     override fun build() {
         if (kind.startsWith("cat:")) { val g = PApi.cats.firstOrNull { it.first == kind.drop(4) }?.second
             job = viewLifecycleOwner.lifecycleScope.launch { val r = tTry { PApi.top(g) }; shows = r.getOrDefault(emptyList()); failed = r.isFailure; draw(); eps = tTry { PApi.trending(g, 6) }.getOrDefault(emptyList()); draw() } }
+        if (kind == "party") VParty.changed.observe(viewLifecycleOwner) { draw() }
         if (kind == "all:lists") MLib.changed.observe(viewLifecycleOwner) { draw() }
         if (kind.startsWith("all:")) viewLifecycleOwner.lifecycleScope.launch { tTry { MApi.loadAccount(false, full = true) }; draw() }
         draw()
@@ -217,7 +215,7 @@ class VibePageFragment : MScreen() {
     private fun draw() {
         if (list == null) return
         when {
-            kind == "account" -> account(); kind == "config" -> config(); kind == "eq" -> eq(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "car" -> car()
+            kind == "account" -> account(); kind == "config" -> config(); kind == "eq" -> eq(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "car" -> car(); kind == "party" -> party()
             kind.startsWith("cat:") -> category(); kind.startsWith("all:") -> all(kind.drop(4))
         }
     }
@@ -227,7 +225,7 @@ class VibePageFragment : MScreen() {
         show(title("Sua conta", "Um login só, o mesmo do modo Vídeo."),
             ctx.col { padDp(18, 14, 18, 0); put(ctx.vRow("person", RED_GRAD, if (on) TubioAccount.name.ifEmpty { if (TDemo.on) "Alexsandro" else "Conta conectada" } else "Entrar com a conta do YouTube", if (on) "Conta, histórico, tempo de tela e sair" else "Com o código, igual na TV") { host?.go(R.id.libraryFragment) }, MATCH)
                 put(ctx.vText("De onde vem cada coisa", "Na Música: Recentes, Playlists e Artistas. No Podcast: os podcasts salvos na conta. Esses trazem o selo \"da sua conta\" e são só leitura — o Vibe não curte, não comenta e não mexe nas suas playlists por você. O resto é montado no app, neste celular."), MATCH, t = 14) },
-            ctx.vSection("Extras"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("car", RED_GRAD, "Modo carro", "Botões bem grandes, sem olhar muito") { host?.car() }, MATCH, b = 10); put(ctx.vRow("widget", BLUE_GRAD, "Widget na tela inicial", "Dar play sem abrir o app") { host?.page("widget") }, MATCH); put(ctx.vRow("car", VIOLET_GRAD, "Android Auto", "Controlar pelo carro") { host?.page("car") }, MATCH, t = 10) },
+            ctx.vSection("Extras"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("car", RED_GRAD, "Modo carro", "Botões bem grandes, sem olhar muito") { host?.car() }, MATCH, b = 10); put(ctx.vRow("party", VIOLET_GRAD, "Modo festa", "A galera põe música na sua fila") { host?.page("party") }, MATCH, b = 10); put(ctx.vRow("widget", BLUE_GRAD, "Widget na tela inicial", "Dar play sem abrir o app") { host?.page("widget") }, MATCH); put(ctx.vRow("car", VIOLET_GRAD, "Android Auto", "Controlar pelo carro") { host?.page("car") }, MATCH, t = 10) },
             ctx.vSection("Configurações"), ctx.col { padDp(18, 0, 18, 0); put(ctx.vRow("gear", RED_GRAD, "Configurações", "Áudio, reprodução, podcast, downloads, avisos e aparência") { host?.page("config") }, MATCH)
                 put(ctx.vRow("sliders", intArrayOf(0xFF64748B.toInt(), 0xFF1E293B.toInt()), "Avançado", "Backup, player de vídeo e o resto") { startActivity(android.content.Intent(ctx, SettingsActivity::class.java)) }, MATCH, t = 10) },
             ctx.vNote("O backup leva quem você segue, suas playlists, curtidas e estas configurações. A senha e o acesso à conta nunca entram."))
@@ -244,6 +242,11 @@ class VibePageFragment : MScreen() {
             vSwitch("Janela flutuante", "O clipe continua numa janelinha quando você sai do app", V.floating) { V.floating = it }
             vRange("Crossfade", "Uma música entra na outra sem corte", 0, 12, V.crossfade, { if (it == 0) "Desligado" else "${it}s" }) { V.crossfade = it }
             vSwitch("Fila inteligente", "Continuar com parecidas quando a fila acabar", V.smart) { Mus.setSmart(it) }
+        },
+        group("Tradução") {
+            vSwitch("Vídeos em português", "Título, descrição e capítulos de vídeo em outro idioma. Toca no título pra ver o original", V.transVideo) { V.transVideo = it }
+            vSwitch("Letras em português", "A tradução aparece embaixo de cada linha da letra", V.translate) { V.translate = it }
+            put(ctx.tText("É tradução automática, feita no próprio celular, e pode ter erros. Cada idioma baixa uns 30 MB uma vez só; sozinho, só no Wi-Fi.", 12.5f, 600, T.MUT, lineHeight = 1.55f), MATCH, t = 2, b = 8)
         },
         group("Podcast") {
             vSwitch("Pular silêncio", "Acelera nas pausas longas da conversa", V.skipSilence) { V.skipSilence = it }
@@ -333,6 +336,25 @@ class VibePageFragment : MScreen() {
             put(ctx.vText("O que aparece no carro", "Recentes, Biblioteca, Downloads e Podcast, com capa e botões grandes. Dá pra pedir uma música pela voz."), MATCH)
             put(ctx.vText("Antes da primeira vez", "Como o Vibe não vem da Play Store, o Android Auto esconde ele até você liberar:\n\n1. Abre as configurações do Android Auto no celular.\n2. Desce até Versão e toca nela 10 vezes, até ligar o modo de desenvolvedor.\n3. No menu ⋮, abre Configurações do desenvolvedor.\n4. Liga Fontes desconhecidas.\n5. Em Personalizar tela de início, marca o Vibe."), MATCH, t = 14)
             put(ctx.vText("Bom saber", "Essa trava é do Android Auto, não do Vibe. Em alguns carros ele pode continuar escondido mesmo com isso ligado."), MATCH, t = 14) })
+
+    private var pic: Pair<String, android.graphics.Bitmap>? = null
+    private fun party() {
+        val l = VParty.link
+        if (l == null) { show(title("Modo festa", "A galera põe música na sua fila, cada um do seu celular."),
+            ctx.col { padDp(18, 16, 18, 0)
+                put(ctx.vRed("party", "Começar a festa") { VParty.start()?.let { ctx.tToast(it) } }, MATCH, 54)
+                put(ctx.vText("Como funciona", "Aparece um código na tela. Quem estiver no mesmo Wi-Fi que você aponta a câmera, abre a página e escolhe as músicas. Não precisa ter o Vibe nem conta.\n\nOs convidados só procuram e põem música na fila. Eles não veem nada da sua conta, não pausam e não tiram o que está tocando."), MATCH, t = 14) }); return }
+        val qr = pic?.takeIf { it.first == l }?.second ?: runCatching { VParty.qr(l, ctx.dp(260)) }.getOrNull()?.also { pic = l to it }
+        val add = VParty.added; val g = VParty.guests()
+        show(title("Modo festa", if (g == 0) "Ninguém entrou ainda." else if (g == 1) "1 celular na festa." else "$g celulares na festa."),
+            ctx.col { gravity = Gravity.CENTER_HORIZONTAL; padDp(18, 18, 18, 0)
+                if (qr != null) put(android.widget.ImageView(ctx).apply { setImageBitmap(qr); setBackgroundColor(T.W); round(24f); contentDescription = "Código da festa" }, 260, 260)
+                put(ctx.tText("Aponta a câmera, no mesmo Wi-Fi", 15f, 800).apply { gravity = Gravity.CENTER }, MATCH, t = 14)
+                put(ctx.tText(l.removePrefix("http://"), 13.5f, 600, T.MUT, 1).apply { gravity = Gravity.CENTER }, MATCH, t = 4)
+                put(ctx.row { put(ctx.vLine("share", "Mandar o link") { MSheets.share(ctx, "Põe uma música na minha festa (tem que estar no mesmo Wi-Fi):", l) }, h = 52, weight = 1.2f); put(ctx.vLine("close", "Encerrar") { VParty.stop() }, h = 52, weight = 1f, l = 10) }, MATCH, t = 18) },
+            if (add.isEmpty()) null else ctx.col { put(ctx.vSection("Quem pôs o quê"), MATCH); add.take(20).forEach { x -> put(ctx.row { padDp(18, 7, 18, 7); put(ctx.tIcon("music", 19f, T.ACC).apply { background = oval(T.red(0x29)) }, 40, 40, r = 12); put(ctx.col { put(ctx.tText(x.title, 14.5f, 700, lines = 1), MATCH); put(ctx.tText("Pedida por ${x.who}", 12.5f, 600, T.MUT, 1), MATCH, t = 2) }, weight = 1f) }, MATCH) } },
+            ctx.vNote("A festa funciona enquanto o Vibe estiver aberto ou tocando. Em alguns Wi-Fi (de hotel, loja ou visitante) os celulares não se enxergam: aí liga o roteador do seu celular e a galera conecta nele. O código muda a cada festa."))
+    }
 
     private fun category() {
         val n = kind.drop(4); val out = mutableListOf<TItem>(TItem.Block(keep("back") { ctx.vBack { onBack() } }), TItem.Block(title(n, "Os podcasts mais ouvidos no Brasil, pela Apple Podcasts.")))
