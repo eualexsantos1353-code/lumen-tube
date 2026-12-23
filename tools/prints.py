@@ -18,7 +18,7 @@ def nodes():
     return out
 def find(t, exact=True, n=0):
     l = [b for tx, d, b in nodes() if (t in (tx, d) if exact else t in tx or t in d)]
-    if len(l) <= n: say("  NAO ACHEI:", t); return None
+    if len(l) <= n: (t != "Wait") and say("  NAO ACHEI:", t); return None
     return l[n]
 def tap(t, exact=True, n=0, wait=1.5, hold=0):
     b = find(t, exact, n)
@@ -32,9 +32,11 @@ def shot(name):
 def swipe(dy, x=540, y=1500): sh(f"input swipe {x} {y} {x} {y-dy} 500"); time.sleep(1)
 def back(): sh("input keyevent 4"); time.sleep(1.2)
 def start(mode, wait=6):
+    if find("Wait"): tap("Wait")
     sh(f"am force-stop {PKG}"); act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
     say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
 size = sh("wm size"); say(size)
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
 steps = []
 def step(f): steps.append(f); return f
 @step
