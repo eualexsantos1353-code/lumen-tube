@@ -31,13 +31,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.lumen.tube"
+        applicationId = "app.lumen.prova"
         minSdk = 26
         targetSdk = 36
         versionCode = 100
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resValue("string", "app_name", "Lumen Tubio")
+        resValue("string", "app_name", "Lumen Prova")
     }
 
     ksp {
@@ -83,7 +83,7 @@ android {
         getByName("debug") {
             isDebuggable = true
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "Lumen Tubio Debug")
+            resValue("string", "app_name", "Lumen Prova Debug")
         }
     }
 

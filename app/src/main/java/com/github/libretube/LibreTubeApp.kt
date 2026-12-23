@@ -32,31 +32,8 @@ class LibreTubeApp : Application() {
          */
         ImageHelper.initializeImageLoader(this)
 
-        /**
-         * Initialize the notification listener in the background
-         */
-        NotificationHelper.enqueueWork(
-            context = this,
-            existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
-        )
-        // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
-        com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
-        // Início always opens on "Tudo": a category picked days ago must not take the place of the recommendations
-        PreferenceHelper.putString("tubio_home_tab", "")
         // get the TV player script ready in the background, so that playing with the account starts quickly
         com.github.libretube.helpers.TubioAccount.warmUpPlayback()
-
-        /**
-         * Handler for uncaught exceptions
-         */
-        val defaultExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-        val exceptionHandler = ExceptionHandler(defaultExceptionHandler)
-        Thread.setDefaultUncaughtExceptionHandler(exceptionHandler)
-
-        /**
-         * Dynamically create App Shortcuts
-         */
-        ShortcutHelper.createShortcuts(this)
 
         NewPipeExtractorInstance.init()
     }
