@@ -1,0 +1,9 @@
+name: Prova
+on: { push: { branches: [prova] } }
+permissions: { contents: write }
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 tools/sonda.py
