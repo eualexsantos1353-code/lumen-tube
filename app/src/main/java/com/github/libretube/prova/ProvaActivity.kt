@@ -61,6 +61,7 @@ class ProvaActivity : ComponentActivity() {
     private lateinit var log: TextView
     private lateinit var main: TextView
     private lateinit var copy: TextView
+    private lateinit var again: TextView
     private lateinit var own: EditText
     private val report = StringBuilder()
     private val players = mutableListOf<ExoPlayer>()
@@ -75,7 +76,7 @@ class ProvaActivity : ComponentActivity() {
         auto = BuildConfig.DEBUG && intent.getBooleanExtra("auto", false)
         body = col { setPadding(dp(20), dp(56), dp(20), dp(60)) }
         body.put(tText("Lumen Prova", 32f, 900))
-        body.put(tText("Três provas antes de montar a Música. Só lê: não curte, não salva e não grava nada na sua conta.", 14f, 500, dim), t = 6)
+        body.put(tText("O que o login de TV consegue abrir da Música. Só lê: não curte, não salva e não grava nada na sua conta.", 14f, 500, dim), t = 6)
         video = PlayerView(this).apply { useController = false; setBackgroundColor(Color.BLACK); setShutterBackgroundColor(Color.BLACK) }
         body.put(video, -1, 200, t = 18)
         now = tText("", 15f, 700); body.put(now, t = 12)
@@ -86,6 +87,7 @@ class ProvaActivity : ComponentActivity() {
         }
         body.put(own, -1, t = 14)
         main = button("", red) { onMain() }; body.put(main, -1, 54, t = 12)
+        again = button("Repetir as três primeiras provas", 0xFF1D1D20.toInt()) { run() }; body.put(again, -1, 54, t = 10)
         copy = button("Copiar resultado", 0xFF1D1D20.toInt()) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Lumen Prova", report.toString()))
             copy.text = "Copiado! Cola na conversa"
@@ -95,7 +97,7 @@ class ProvaActivity : ComponentActivity() {
         body.put(log, -1, t = 18)
         setContentView(ScrollView(this).apply { setBackgroundColor(0xFF050506.toInt()); isFillViewport = true; addView(body) })
         refresh()
-        if (auto) run()
+        if (auto) matrix()
     }
 
     private fun button(t: String, color: Int, act: () -> Unit) = tText(t, 16f, 800).apply {
@@ -103,13 +105,15 @@ class ProvaActivity : ComponentActivity() {
     }
 
     private fun refresh() {
-        main.text = when { job?.isActive == true -> "Parar"; TubioAccount.isLoggedIn -> "Começar as provas"; else -> "Entrar com código" }
+        main.text = when { job?.isActive == true -> "Parar"; TubioAccount.isLoggedIn -> "Começar a prova do login"; else -> "Entrar com código" }
+        again.visibility = if (TubioAccount.isLoggedIn && job?.isActive != true) View.VISIBLE else View.GONE
+        if (job?.isActive == true) copy.visibility = View.GONE
         own.visibility = if (TubioAccount.isLoggedIn && job?.isActive != true) View.VISIBLE else View.GONE
     }
 
     private fun onMain() {
         if (job?.isActive == true) { job?.cancel(); return }
-        if (TubioAccount.isLoggedIn) run() else login()
+        if (TubioAccount.isLoggedIn) matrix() else login()
     }
 
     private fun login() {
@@ -137,7 +141,6 @@ class ProvaActivity : ComponentActivity() {
     private fun clean(s: String?) = s.orEmpty().replace(Regex("https?://\\S+"), "[link]").replace("\n", " ").take(260)
     private fun say(s: String) {
         report.append(s).append('\n'); log.text = report
-        copy.visibility = View.VISIBLE
         android.util.Log.i("PROVA", s)
     }
 
@@ -150,7 +153,29 @@ class ProvaActivity : ComponentActivity() {
             try { proofs(list) }
             catch (e: CancellationException) { say("\nParado antes do fim."); throw e }
             catch (e: Throwable) { say("\nErro geral: ${e.javaClass.simpleName} ${clean(e.message)}") }
-            finally { release(); now.text = "Terminou. Copie o resultado e mande na conversa."; lyric.text = ""; job = null; refresh() }
+            finally { release(); now.text = "Terminou. Copie o resultado e mande na conversa."; lyric.text = ""; job = null; refresh(); copy.visibility = View.VISIBLE }
+        }
+        refresh()
+    }
+
+    /** proof 1 of the second round: what the TV sign-in opens, on both addresses. Only counts and shelf names. */
+    private fun matrix() {
+        report.clear(); log.text = ""; copy.text = "Copiar resultado"
+        job = lifecycleScope.launch {
+            try {
+                say("LUMEN PROVA 2 · o que o login de TV abre")
+                say("Conta: ${if (TubioAccount.isLoggedIn) "conectada" else "sem login"}")
+                val token = tryIo { TubioAccount.accessToken() }.getOrNull()
+                for ((host, ids) in listOf(
+                    "music.youtube.com" to listOf("VLLM", "FEmusic_home", "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_history", "FEmusic_explore"),
+                    "www.youtube.com" to listOf("VLLM", "FEmusic_home", "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_history", "FEwhat_to_watch", "FElibrary", "FEsubscriptions", "FEhistory", "FEtopics_music"))) {
+                    say("\n$host (cliente de TV)")
+                    for (id in ids) { now.text = "$host · $id"; say(tryIo { Yt.tv(host, id, token) }.fold({ "$id: $it" }, { "$id: falhou, ${clean(it.message)}" })) }
+                }
+                say("\nFIM DA PROVA 1")
+            } catch (e: CancellationException) { say("\nParado antes do fim."); throw e }
+            catch (e: Throwable) { say("\nErro geral: ${e.javaClass.simpleName} ${clean(e.message)}") }
+            finally { now.text = "Terminou. Copie o resultado e mande na conversa."; job = null; refresh(); copy.visibility = View.VISIBLE }
         }
         refresh()
     }
@@ -444,6 +469,23 @@ class ProvaActivity : ComponentActivity() {
                 .minByOrNull { abs(it.optDouble("duration") - s.sec) } ?: error("nenhuma com a mesma duração")
             return Regex("""\[(\d+):(\d+(?:\.\d+)?)](.*)""").findAll(best.getString("syncedLyrics")).map {
                 Line(((it.groupValues[1].toInt() * 60 + it.groupValues[2].toDouble()) * 1000).toLong(), it.groupValues[3].trim()) }.toList()
+        }
+        fun tv(host: String, id: String, token: String?): String {
+            val client = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TubioAccount.TV_CLIENT_VERSION).put("hl", "pt").put("gl", "BR").put("userAgent", TubioAccount.TV_UA)
+            val b = okhttp3.Request.Builder().url("https://$host/youtubei/v1/browse?prettyPrint=false").header("User-Agent", TubioAccount.TV_UA).header("Content-Type", "application/json")
+                .post(okhttp3.RequestBody.create(null, JSONObject().put("browseId", id).put("context", JSONObject().put("client", client)).toString().toByteArray()))
+            token?.let { b.header("Authorization", "Bearer $it") }
+            http.newCall(b.build()).execute().use { r ->
+                val t = r.body?.string().orEmpty()
+                if (!r.isSuccessful) return "HTTP ${r.code} ${runCatching { JSONObject(t).getJSONObject("error").optString("status") }.getOrDefault("")}"
+                val o = JSONObject(t)
+                fun txt(x: Any?): String = (x as? JSONObject)?.let { it.optString("simpleText").ifEmpty { runs(it) } }.orEmpty()
+                val kinds = listOf("tileRenderer", "lockupViewModel", "musicTwoRowItemRenderer", "musicResponsiveListItemRenderer", "gridVideoRenderer", "playlistVideoRenderer").map { it to all(o, it).size }.filter { it.second > 0 }
+                val shelves = all(o, "shelfRenderer").mapNotNull { s -> all((s as? JSONObject)?.let { it.opt("headerRenderer") ?: it.opt("header") ?: it.opt("title") }, "title").firstOrNull()?.let { txt(it) } ?: txt((s as? JSONObject)?.opt("title")) }.filter { it.isNotBlank() }.distinct()
+                val tabs = all(o, "tabRenderer").mapNotNull { (it as? JSONObject)?.optString("title") }.filter { it.isNotBlank() }.distinct()
+                return "HTTP 200 · ${kinds.sumOf { it.second }} itens ${kinds.joinToString { it.first }}" + (if (shelves.isNotEmpty()) " · prateleiras: ${shelves.take(10)}" else "") + (if (tabs.isNotEmpty()) " · abas: ${tabs.take(10)}" else "") +
+                    (if (all(o, "signInEndpoint").isNotEmpty()) " · pede login" else "")
+            }
         }
         fun accountMusic(id: String, token: String): String {
             val r = yt("browse", JSONObject().put("browseId", id), token = token)

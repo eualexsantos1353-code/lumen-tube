@@ -1,7 +1,27 @@
 name: Prova
 on: { push: { branches: [prova] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
-  sonda:
+  prova:
     runs-on: ubuntu-latest
-    steps: [ { uses: "actions/checkout@v6" }, { run: python3 tools/sonda2.py } ]
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 tools/sonda3.py
+      - uses: actions/setup-java@v5
+        with: { distribution: zulu, java-version: "17", cache: gradle }
+      - name: Compile
+        env: { LUMEN_KEYSTORE_B64: "${{ secrets.LUMEN_KEYSTORE_B64 }}" }
+        run: |
+          echo "$LUMEN_KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/lumen.jks"
+          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/lumen.jks" ./gradlew assembleRelease assembleDebug --no-daemon -q
+          rm -f "$RUNNER_TEMP/lumen.jks"
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, target: google_apis, disable-animations: true, script: bash tools/prova.sh }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp "$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)" Lumen-Prova-2.apk
+          gh release create lumen-prova-2 Lumen-Prova-2.apk --target prova --prerelease --latest=false --title "Lumen Prova 2 (teste, separado do Lumen)" --notes "App de teste. Nao e atualizacao do Lumen Tubio."
