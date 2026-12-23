@@ -24,7 +24,6 @@ import com.github.libretube.helpers.TubioHidden
 import com.github.libretube.music.MCardView
 import com.github.libretube.music.MProfile
 import com.github.libretube.music.mSection
-import com.github.libretube.ui.extensions.show
 import com.github.libretube.ui.sheets.ChannelOptionsBottomSheet
 import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers

@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
 /** LUMEN: joins Música to the main screen: modes of the pill, mini player, full player and navigation */
 class MHost(private val a: MainActivity, private val nav: NavController, private val bar: TNavBar) {
     private val content = a.findViewById<ViewGroup>(android.R.id.content)
-    private val full = MPlayerView(a) { back.isEnabled = false; mini() }
-    private val back = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() { if (!full.back()) isEnabled = false } }
+    private val full: MPlayerView = MPlayerView(a) { closed() }
+    private val back: OnBackPressedCallback = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() { if (!full.back()) isEnabled = false } }
+    private fun closed() { back.isEnabled = false; mini() }
 
     // mini player: cover, name, play/pause, next, thin red line
     private val art = MCover(a, 11f); private val title = a.tText("", 15f, 700, lines = 1); private val sub = a.tText("", 13f, 500, T.MUT, 1)

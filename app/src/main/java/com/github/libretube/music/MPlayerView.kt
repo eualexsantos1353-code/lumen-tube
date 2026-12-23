@@ -35,7 +35,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private val swMusic = side("music", "Música") { Mus.setClip(false) }
     private val swClip = side("clip", "Clipe") { Mus.setClip(true) }
     private val switch = a.row { background = shape(0xC7141416.toInt(), dp(99).toFloat(), dp(1), 0x29FFFFFF); padDp(4, 4, 4, 4); put(swMusic, h = 44); put(swClip, h = 44, l = 2) }
-    private val top = a.row {
+    private val topRow = a.row {
         padDp(12, 14, 12, 4)
         put(glass(a.tIcon("down", 24f), "Fechar o player") { close() }, 48, 48)
         put(FrameLayout(a).apply { put(switch, WRAP, WRAP, Gravity.CENTER) }, weight = 1f)
@@ -52,8 +52,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private var wordsOn = false
     private val wordsBtn = a.row { padDp(10, 0, 10, 0); tap { toggleWords() }; contentDescription = "Letra" }
     private val clipWords = a.row { background = shape(0xC7141416.toInt(), dp(99).toFloat(), dp(1), 0x29FFFFFF); padDp(15, 0, 15, 0); tap { toggleWords() }; contentDescription = "Letra sobre o clipe" }
-    private val seek = MSeek(a); private val gone = a.tText("0:00", 13.5f, 700); private val left = a.tText("", 13.5f, 700, 0xFFE3E3E8.toInt())
-    private val times = a.row { padDp(24, 0, 24, 0); put(gone, weight = 1f); put(left) }
+    private val seek = MSeek(a); private val gone = a.tText("0:00", 13.5f, 700); private val remain = a.tText("", 13.5f, 700, 0xFFE3E3E8.toInt())
+    private val times = a.row { padDp(24, 0, 24, 0); put(gone, weight = 1f); put(remain) }
 
     private val shuffle = dot("shuffle", 24f, "Aleatório") { Mus.toggleShuffle() }
     private val repeat = dot("repeat", 24f, "Repetir") { Mus.cycleRepeat() }
@@ -84,7 +84,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     }
     private val space = View(a)
     private val page = a.col {
-        put(top, MATCH); put(space, MATCH, 0); (space.layoutParams as LinearLayout.LayoutParams).weight = 1f
+        put(topRow, MATCH); put(space, MATCH, 0); (space.layoutParams as LinearLayout.LayoutParams).weight = 1f
         put(words, MATCH, l = 20, t = 14, r = 20, b = 10); put(seal, l = 24, b = 10); put(info, MATCH)
         put(a.row { padDp(16, 0, 16, 0); put(wordsBtn, h = 48) }, MATCH); put(seek, MATCH, 48); put(times, MATCH, t = -6)
         put(controls, MATCH); put(nextRow, MATCH); put(clipBar, MATCH)
@@ -203,7 +203,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
 
     private fun time() {
         val p = Mus.position; val d = Mus.duration
-        if (d > 0) { seek.fraction = p.toFloat() / d; val r = (d - p).coerceAtLeast(0) / 1000; left.text = "faltam " + if (r >= 60) "${maxOf(1, (r + 30) / 60)} min" else "$r s" }
+        if (d > 0) { seek.fraction = p.toFloat() / d; val r = (d - p).coerceAtLeast(0) / 1000; remain.text = "faltam " + if (r >= 60) "${maxOf(1, (r + 30) / 60)} min" else "$r s" }
         gone.text = TFmt.time(p / 1000)
         val l = Mus.lyrics
         if (wordsOn && l != null) {
@@ -225,7 +225,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private fun showBars() { bars(true); removeCallbacks(hide); if (Mus.clipMode) postDelayed(hide, 3000) }
     private fun bars(on: Boolean) {
         barsOn = on
-        listOf(top, seek, times, clipBar).forEach { v -> v.animate().alpha(if (on) 1f else 0f).setDuration(300).start() }
+        listOf(topRow, seek, times, clipBar).forEach { v -> v.animate().alpha(if (on) 1f else 0f).setDuration(300).start() }
     }
 
     private var x0 = 0f; private var y0 = 0f; private var pulling = false
@@ -283,7 +283,7 @@ class MQueueView(a: BaseActivity, close: () -> Unit) : FrameLayout(a) {
     private val list = RecyclerView(a)
     private class H(v: View) : RecyclerView.ViewHolder(v)
     private var shown: List<Song> = emptyList()
-    private val ad = object : RecyclerView.Adapter<H>() {
+    private val ad: RecyclerView.Adapter<H> = object : RecyclerView.Adapter<H>() {
         override fun getItemCount() = shown.size + 2
         override fun getItemViewType(p: Int) = if (p == 0) 0 else if (p == shown.size + 1) 2 else 1
         override fun onCreateViewHolder(p: android.view.ViewGroup, t: Int) = H(if (t == 0) head.also { it.layoutParams = RecyclerView.LayoutParams(MATCH, WRAP) } else if (t == 2) foot.also { it.layoutParams = RecyclerView.LayoutParams(MATCH, WRAP) } else row())
@@ -306,7 +306,7 @@ class MQueueView(a: BaseActivity, close: () -> Unit) : FrameLayout(a) {
         isClickable = true
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(20), dp(4), dp(20), dp(4)) }
     }
-    private val helper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+    private val helper: ItemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
         override fun isLongPressDragEnabled() = false
         override fun onMove(r: RecyclerView, h: RecyclerView.ViewHolder, t: RecyclerView.ViewHolder): Boolean {
             val x = h.bindingAdapterPosition - 1; val y = t.bindingAdapterPosition - 1

@@ -29,9 +29,9 @@ class MusicService : MediaSessionService() {
                 Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> later { Mus.prev() }
                 else -> later { Mus.seek(positionMs) }
             }
-            return Futures.immediateVoidFuture<Any>()
+            return Futures.immediateVoidFuture()
         }
-        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> { later { if (playWhenReady) Mus.resume() else Mus.pause() }; return Futures.immediateVoidFuture<Any>() }
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> { later { if (playWhenReady) Mus.resume() else Mus.pause() }; return Futures.immediateVoidFuture() }
         private fun later(f: () -> Unit) { android.os.Handler(android.os.Looper.getMainLooper()).post(f) }
     }
 
