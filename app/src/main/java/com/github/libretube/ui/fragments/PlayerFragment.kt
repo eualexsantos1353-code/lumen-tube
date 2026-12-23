@@ -360,6 +360,13 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 // small in the corner there is no room for the notice: it goes in the white pill instead
                 if (binding.playerMotionLayout.progress > 0.5f) requireContext().tToast(said)
                 errorNoticeRetryButton.isVisible = true
+                // held: the reason goes to the clipboard, never to the screen
+                errorNoticeRetryButton.setOnLongClickListener { b ->
+                    val code = error.errorCodeName
+                    (b.context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Vibe", com.github.libretube.helpers.VErr.report("$code | $why", videoId)))
+                    b.context.tToast("Motivo copiado. É só colar na conversa"); true
+                }
             }
         }
     }

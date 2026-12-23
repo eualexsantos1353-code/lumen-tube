@@ -91,6 +91,13 @@ object TubioTvPlayer {
         )
     }
 
+    /** the list of a live stream carries its "n" in the path: .../n/XXXX/... */
+    fun solveList(url: String): String {
+        val n = Regex("/n/([^/?]+)").find(url)?.groupValues?.get(1) ?: return solveUrl(url)
+        val solved = ask(current(), java.net.URLDecoder.decode(n, "UTF-8")) ?: error("n sem resposta")
+        return url.replaceFirst("/n/$n", "/n/" + java.net.URLEncoder.encode(solved, "UTF-8"))
+    }
+
     // ---------------- WebView side ----------------
     private class Job(val latch: CountDownLatch = CountDownLatch(1)) {
         @Volatile var n: String? = null

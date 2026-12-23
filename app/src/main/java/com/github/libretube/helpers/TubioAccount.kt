@@ -639,11 +639,16 @@ object TubioAccount {
             }
             val sabr = !res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl").isNullOrEmpty() &&
                 ustreamerConfig(res) != null && name == "TV" && !linksOnly
-            // a live stream needs its own list (HLS or DASH): the loose pieces can't be played one by one
-            val sd = res.optJSONObject("streamingData")
-            if (res.optJSONObject("videoDetails")?.optBoolean("isLive") == true && sd?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {
-                errors += "$name: ao vivo sem lista"; liveNow = true
-                return null
+            // a live stream needs its own list (HLS or DASH): the loose pieces can't be played one by one. The answer doesn't
+            // always say it is live; its pieces do: each has a target length and no index
+            val sd = res.optJSONObject("streamingData"); val details = res.optJSONObject("videoDetails")
+            val pieces = formats != null && (0 until formats.length()).any { i -> (formats.optJSONObject(i)?.optDouble("targetDurationSec", 0.0) ?: 0.0) > 0 }
+            val live = details?.optBoolean("isLive") == true || pieces
+            if (live) {
+                liveNow = true
+                val why = lists(name, ua, sd)
+                if (sd?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) { errors += "$name: ao vivo, $why"; return null }
+                return res.put("_tubioClient", name).put("_tubioLive", true)
             }
             if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {
                 errors += "$name: sem links (SABR)"
@@ -656,14 +661,28 @@ object TubioAccount {
             .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
             .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
         attempt("TV", tv, TV_UA, auth = true)?.let { return it }
+        // the same TV app in its older version (still gets plain links and lists), with the account and as a Samsung TV without it;
+        // then the Apple headset app, which needs neither script nor extra proof
+        fun others(): JSONObject? {
+            val oldUa = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version"
+            val old = JSONObject().put("clientName", "TVHTML5").put("clientVersion", "5.20260707").put("userAgent", oldUa).put("hl", "pt").put("gl", "BR")
+            attempt("TV antiga", old, oldUa, auth = true, linksOnly = true)?.let { return it }
+            val samUa = "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1"
+            val sam = JSONObject(old.toString()).put("userAgent", samUa).put("deviceMake", "Samsung").put("deviceModel", "UKS9800").put("osName", "Tizen").put("osVersion", "2.4.0")
+            attempt("TV Samsung", sam, samUa, auth = false, linksOnly = true)?.let { return it }
+            val visUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+            val vis = JSONObject().put("clientName", "VISIONOS").put("clientVersion", "1.02").put("deviceMake", "Apple").put("deviceModel", "RealityDevice17,1")
+                .put("osName", "visionOS").put("osVersion", "26.5.23O471").put("userAgent", visUa).put("hl", "pt").put("gl", "BR")
+            return attempt("visionOS", vis, visUa, auth = false, withSts = false)
+        }
         if (liveNow) {
-            // other apps of YouTube that still receive the list of a live stream
-            val old = JSONObject(tv.toString()).put("clientVersion", "5.20251105")
-            attempt("TV antiga", old, TV_UA, auth = true, linksOnly = true)?.let { return it }
-            val iosUa = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
-            val ios = JSONObject().put("clientName", "IOS").put("clientVersion", "20.10.4").put("deviceMake", "Apple").put("deviceModel", "iPhone16,2")
+            others()?.let { return it }
+            // last: its list may stop after some seconds
+            val iosUa = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            val ios = JSONObject().put("clientName", "IOS").put("clientVersion", "21.26.4").put("deviceMake", "Apple").put("deviceModel", "iPhone16,2")
                 .put("osName", "iPhone").put("osVersion", "18.3.2.22D82").put("userAgent", iosUa).put("hl", "pt").put("gl", "BR")
             attempt("iOS", ios, iosUa, auth = false, withSts = false)?.let { return it }
+            error("conta: " + errors.joinToString(" | "))
         }
 
         val vrUa = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
@@ -671,8 +690,28 @@ object TubioAccount {
             .put("deviceMake", "Oculus").put("deviceModel", "Quest 3").put("androidSdkVersion", 32)
             .put("osName", "Android").put("osVersion", "12L").put("userAgent", vrUa).put("hl", "pt").put("gl", "BR")
         attempt("VR", vr, vrUa, auth = false, withSts = false)?.let { return it }
+        // the first answer may not have come at all: it can still be a live stream
+        others()?.let { return it }
 
         error("conta: " + errors.joinToString(" | "))
+    }
+
+    /** leaves in [sd] only the lists of a live stream that really open, ready to play. @return why the others don't */
+    private fun lists(name: String, ua: String, sd: JSONObject?): String {
+        val why = mutableListOf<String>()
+        fun get(u: String): Pair<Int, String> = http.newCall(Request.Builder().url(u).header("User-Agent", ua).build()).execute().use { r -> r.code to if (r.isSuccessful) r.body.string() else "" }
+        for (k in listOf("hlsManifestUrl", "dashManifestUrl")) {
+            val raw = sd?.optString(k).orEmpty(); val kind = k.take(4).removeSuffix("M").uppercase()
+            if (raw.isEmpty()) { why += "sem $kind"; continue }
+            val r = runCatching {
+                val u = if (name.startsWith("TV")) TubioTvPlayer.solveList(raw) else raw
+                val (code, body) = get(u); if (code != 200) error("lista $code")
+                if (k.startsWith("hls")) body.lines().firstOrNull { it.startsWith("http") }?.let { v -> val c = get(v).first; if (c != 200) error("qualidade $c") }
+                u
+            }
+            r.onSuccess { sd?.put(k, it) }.onFailure { sd?.remove(k); why += "$kind ${it.message?.takeIf { m -> m.length < 40 && "http" !in m } ?: it.javaClass.simpleName}" }
+        }
+        return why.joinToString(", ")
     }
 
     private fun postAs(ua: String, url: String, body: JSONObject, token: String?): JSONObject {

@@ -35,7 +35,7 @@ object VTrans {
     suspend fun texts(l: List<String>, tag: String): List<String> {
         val t = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(tag).setTargetLanguage(TranslateLanguage.PORTUGUESE).build())
         return try { t.downloadModelIfNeeded(DownloadConditions.Builder().build()).get(); if (said.size > 800) said.clear()
-            l.map { x -> if (x.none { c -> c.isLetter() }) x else said.getOrPut("$tag|$x") { t.translate(x).get() } } } finally { t.close() }
+            l.map { x -> if (x.none { c -> c.isLetter() }) x else said["$tag|$x"] ?: try { t.translate(x).get().also { r -> said["$tag|$x"] = r } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { x } } } finally { t.close() }
     }
     fun name(tag: String) = java.util.Locale.forLanguageTag(tag).getDisplayLanguage(java.util.Locale("pt", "BR")).ifEmpty { tag }
     /** everything needed is already on the phone (English is the bridge between any two languages) */

@@ -279,15 +279,15 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     /** a touch on the title: original or Portuguese */
     private fun swap() { ask?.let { it(); return }; if (tr == null) return; original = !original; drawTitle(); renderDesc() }
     private fun translate(id: String, s: Streams) {
-        if (!com.github.libretube.music.V.transVideo || VidTrans.of(id) != null) return
+        if (!com.github.libretube.music.V.transVideo || VidTrans.of(id)?.src == VidTrans.source(item?.title.orEmpty(), s.description, s.chapters)) return
         transJob?.cancel(); transJob = scope.launch {
             val title = item?.title.orEmpty()
-            val (tt, td) = runCatching { VidTrans.languages(title, s.description) }.getOrNull() ?: return@launch
-            val need = listOfNotNull(tt, td).distinct(); if (need.isEmpty() || item?.url?.toID() != id) return@launch
+            val plan = runCatching { VidTrans.plan(title, s.description) }.getOrNull() ?: return@launch
+            val need = plan.languages; if (need.isEmpty() || item?.url?.toID() != id) return@launch
             suspend fun run() {
-                val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, tt, td) }.getOrNull()
+                val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, plan) }.getOrNull()
                 if (item?.url?.toID() != id) return
-                if (r == null) { transNote.visibility = View.GONE; return }
+                if (r == null) { if (tr == null) transNote.visibility = View.GONE; return }
                 tr = r; VidTrans.use(id); drawTitle(); renderDesc()
             }
             val ready = need.all { runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }

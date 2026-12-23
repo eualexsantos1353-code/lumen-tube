@@ -309,7 +309,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
         // 1) the usual way: complete page details and links that can be downloaded
         var npErr: Throwable? = null
         if (!blocked) {
-            runCatching { getStreamsNewPipe(videoId) }
+            runCatching { getStreamsNewPipe(videoId).also { if (it.isLive && it.hls.isNullOrBlank() && it.dash.isNullOrBlank()) error("ao vivo sem lista") } }
                 .onSuccess { com.github.libretube.helpers.TubioAccount.sabrTvVideos.remove(videoId); return@withContext it }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it // the user left the video
@@ -329,7 +329,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
             return@withContext if (d == null) s else runCatching { TubioDetails.fill(s, d) }.getOrDefault(s)
         }
         tubioBlockedUntil = 0L
-        val accErr = acc.exceptionOrNull()?.message?.take(220)
+        val accErr = acc.exceptionOrNull()?.message?.take(700)
         android.util.Log.e("TubioPlayback", "account route failed: $accErr")
         val np = npErr ?: runCatching { getStreamsNewPipe(videoId) }
             .onSuccess { com.github.libretube.helpers.TubioAccount.sabrTvVideos.remove(videoId); return@withContext it }

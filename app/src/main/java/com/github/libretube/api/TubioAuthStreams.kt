@@ -103,7 +103,7 @@ object TubioAuthStreams {
         val thumbs = d.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         val thumb = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url")
             ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
-        val live = d.optBoolean("isLive") || d.optBoolean("isLiveContent") && (hls != null || list != null) && video.isEmpty()
+        val live = res.optBoolean("_tubioLive") || d.optBoolean("isLive") || d.optBoolean("isLiveContent") && (hls != null || list != null) && video.isEmpty()
         // TV answers sometimes come without details: fill title/channel from oEmbed
         val oe = if (d.optString("title").isEmpty()) TubioAccount.oembed(videoId) else null
         return Streams(
