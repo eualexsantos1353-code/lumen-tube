@@ -34,7 +34,8 @@ object SubscriptionHelper {
 
     suspend fun getSubscriptionChannelIds() = userDataRepository.getSubscriptionChannelIds()
     suspend fun getFeed(refresh: FeedRefresh, onProgressUpdate: (FeedProgress) -> Unit = {}) =
-        feedRepository.getFeed(refresh, onProgressUpdate)
+        if (com.github.libretube.ui.tubio.TDemo.on) com.github.libretube.ui.tubio.TDemo.feed()
+        else feedRepository.getFeed(refresh, onProgressUpdate)
 
     suspend fun submitFeedItemChange(feedItem: SubscriptionsFeedItem) =
         feedRepository.submitFeedItemChange(feedItem)

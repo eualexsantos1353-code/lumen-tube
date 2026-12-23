@@ -22,6 +22,12 @@ object TubioHidden {
         changed.postValue((changed.value ?: 0) + 1)
     }
 
+    /** undo of "Não gostei" */
+    fun showVideo(videoId: String) {
+        PreferenceHelper.putStringSet(KEY_VIDEOS, set(KEY_VIDEOS) - videoId)
+        changed.postValue((changed.value ?: 0) + 1)
+    }
+
     /** channel id when known, otherwise the channel name (account recommendations only carry the name) */
     fun hideChannel(item: StreamItem) {
         val keys = listOfNotNull(item.uploaderUrl?.toID()?.takeIf { it.isNotEmpty() }, channelName(item))

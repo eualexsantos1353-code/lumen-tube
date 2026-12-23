@@ -1,176 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.github.libretube.ui.views.SingleViewTouchableMotionLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- LUMEN TUBIO: the video opens on its tall cover (tubio_cover_scroll, over everything); "Assistir" shows the 16:9
+     player with the same details below it. Minimizing works as before. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/playerMotionLayout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    app:layoutDescription="@xml/player_scene">
+    android:layout_height="match_parent">
 
-    <ScrollView
+    <com.github.libretube.ui.views.SingleViewTouchableMotionLayout
+        android:id="@+id/playerMotionLayout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layoutDescription="@xml/player_scene">
+
+
+    <com.github.libretube.ui.tubio.TScroll
         android:id="@+id/player_scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="?android:colorBackground"
+        android:background="#050506"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/main_container">
 
-        <LinearLayout
-            android:id="@+id/linLayout"
+        <FrameLayout
+            android:id="@+id/tubio_watch_host"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="wrap_content" />
 
-            <com.github.libretube.ui.views.DescriptionLayout
-                android:id="@+id/descriptionLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:animateLayoutChanges="true" />
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingBottom="10dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/optionsLL"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_download"
-                        style="@style/PlayerActionsButton.Primary"
-                        android:contentDescription="@string/download"
-                        android:tooltipText="@string/download"
-                        app:icon="@drawable/ic_download" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_share"
-                        style="@style/PlayerActionsButton"
-                        android:contentDescription="@string/share"
-                        android:tooltipText="@string/share"
-                        app:icon="@drawable/ic_share" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_save"
-                        style="@style/PlayerActionsButton"
-                        android:contentDescription="@string/save"
-                        android:tooltipText="@string/save"
-                        app:icon="@drawable/ic_save" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_background"
-                        style="@style/PlayerActionsButton"
-                        android:contentDescription="@string/audio"
-                        android:tooltipText="@string/audio"
-                        app:icon="@drawable/ic_headphones" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_pip"
-                        style="@style/PlayerActionsButton"
-                        android:contentDescription="@string/pip"
-                        android:tooltipText="@string/pip"
-                        app:icon="@drawable/ic_open" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_screenshot"
-                        style="@style/PlayerActionsButton"
-                        android:contentDescription="@string/screenshot"
-                        android:tooltipText="@string/screenshot"
-                        app:icon="@drawable/ic_copy" />
-                </LinearLayout>
-
-            </HorizontalScrollView>
-
-            <LinearLayout
-                android:id="@+id/player_channel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="2dp"
-                android:layout_marginVertical="10dp"
-                android:background="@drawable/rounded_ripple"
-                android:orientation="horizontal"
-                android:padding="5dp">
-
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/player_channelImage"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="center"
-                    android:layout_marginEnd="4dp"
-                    app:shapeAppearance="@style/CircleImageView" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="start|center_vertical"
-                    android:layout_marginStart="5dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
-                    android:layoutDirection="locale"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/player_channelName"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:id="@+id/player_channelSubCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textSize="11sp"
-                        tools:text="2.5M subscribers" />
-
-                </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/player_subscribe"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="@string/subscribe"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/comments_toggle"
-                style="@style/PlayerActionsButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="20dp"
-                android:layout_marginVertical="10dp"
-                android:text="@string/comments"
-                android:textAlignment="viewStart"
-                android:textColor="?colorPrimary"
-                app:drawableEndCompat="@drawable/ic_arrow_up_down"
-                app:drawableTint="?colorPrimary" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/related_rec_view"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-
-        </LinearLayout>
-
-    </ScrollView>
+    </com.github.libretube.ui.tubio.TScroll>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/main_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="?attr/colorSurfaceContainerLow"
+        android:background="@android:color/black"
         app:layout_constraintDimensionRatio="16:9"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -196,8 +63,7 @@
         android:alpha="0"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:padding="8dp"
-        android:src="@drawable/ic_close"
-        android:tooltipText="@string/tooltip_close"
+        android:contentDescription="Próximo vídeo"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@id/main_container"
         app:layout_constraintEnd_toEndOf="@id/main_container"
@@ -210,26 +76,83 @@
         android:alpha="0"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:padding="8dp"
-        android:src="@drawable/ic_play"
-        android:tooltipText="@string/tooltip_play"
+        android:contentDescription="@string/tooltip_play"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/close_imageView"
         app:layout_constraintEnd_toStartOf="@+id/close_imageView"
         app:layout_constraintTop_toTopOf="@+id/close_imageView" />
 
-    <TextView
-        android:id="@+id/title_textView"
+    <LinearLayout
+        android:id="@+id/mini_text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:alpha="0"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="15dp"
+        android:orientation="vertical"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@+id/play_imageView"
+        app:layout_constraintBottom_toBottomOf="@id/main_container"
         app:layout_constraintEnd_toStartOf="@+id/play_imageView"
         app:layout_constraintStart_toEndOf="@+id/player"
-        app:layout_constraintTop_toTopOf="@+id/play_imageView" />
+        app:layout_constraintTop_toTopOf="@id/main_container">
 
-</com.github.libretube.ui.views.SingleViewTouchableMotionLayout>
+        <TextView
+            android:id="@+id/title_textView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/archivo_700"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/mini_channel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/archivo_500"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#B9B9C0"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <com.github.libretube.ui.tubio.TMiniProgress
+        android:id="@+id/mini_progress"
+        android:layout_width="0dp"
+        android:layout_height="3dp"
+        android:alpha="0"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/main_container"
+        app:layout_constraintEnd_toEndOf="@id/main_container"
+        app:layout_constraintStart_toStartOf="@id/main_container" />
+
+    </com.github.libretube.ui.views.SingleViewTouchableMotionLayout>
+
+    <com.github.libretube.ui.tubio.TScroll
+        android:id="@+id/tubio_cover_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#050506"
+        android:elevation="2dp"
+        android:overScrollMode="never"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/tubio_cover_host"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </com.github.libretube.ui.tubio.TScroll>
+
+    <!-- the text fades out under the clock when the cover page is scrolled -->
+    <View
+        android:id="@+id/tubio_cover_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:alpha="0"
+        android:elevation="3dp"
+        android:outlineProvider="none"
+        android:visibility="gone" />
+</FrameLayout>

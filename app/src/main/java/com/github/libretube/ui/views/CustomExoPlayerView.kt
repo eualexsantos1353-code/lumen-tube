@@ -1259,7 +1259,8 @@ class CustomExoPlayerView(
     }
 
     override fun onSwipeLeftScreen(distanceY: Float, positionY: Float) {
-        if (!PlayerHelper.swipeGestureEnabled) {
+        // LUMEN TUBIO: brightness and volume only in full screen; on the page the finger scrolls/minimizes
+        if (!PlayerHelper.swipeGestureEnabled || !isFullscreen()) {
             if (PlayerHelper.fullscreenGesturesEnabled) onSwipeCenterScreen(distanceY, positionY)
             return
         }
@@ -1269,7 +1270,8 @@ class CustomExoPlayerView(
     }
 
     override fun onSwipeRightScreen(distanceY: Float, positionY: Float) {
-        if (!PlayerHelper.swipeGestureEnabled) {
+        // LUMEN TUBIO: brightness and volume only in full screen; on the page the finger scrolls/minimizes
+        if (!PlayerHelper.swipeGestureEnabled || !isFullscreen()) {
             if (PlayerHelper.fullscreenGesturesEnabled) onSwipeCenterScreen(distanceY, positionY)
             return
         }

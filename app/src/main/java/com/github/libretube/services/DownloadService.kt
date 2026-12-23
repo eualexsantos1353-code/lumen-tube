@@ -299,6 +299,12 @@ class DownloadService : LifecycleService() {
             try {
                 when (val result = downloadProvider.downloadNextChunk(item, sink)) {
                     DownloadProgressResult.DownloadComplete -> {
+                        // LUMEN TUBIO: the announced size can differ a little from what the server really sends
+                        if (downloadProvider is SabrDownloadProvider) {
+                            withContext(Dispatchers.IO) { sink.flush() }
+                            item.downloadSize = item.path.fileSize()
+                            Database.downloadDao().updateDownloadItem(item)
+                        }
                         setPauseNotification(notificationBuilder, item, true)
                         _downloadFlow.emit(item.id to DownloadStatus.Completed)
                         downloadQueue[item.id] = false

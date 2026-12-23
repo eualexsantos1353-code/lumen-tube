@@ -106,6 +106,9 @@ import com.github.libretube.ui.models.CommentsViewModel
 import com.github.libretube.ui.models.CommonPlayerViewModel
 import com.github.libretube.ui.models.PlayerViewModel
 import com.github.libretube.ui.sheets.CommentsSheet
+import com.github.libretube.ui.tubio.T
+import com.github.libretube.ui.tubio.TIconDrawable
+import com.github.libretube.ui.tubio.tToast
 import com.github.libretube.util.OfflineTimeFrameReceiver
 import com.github.libretube.util.OnlineTimeFrameReceiver
 import com.github.libretube.util.PlayingQueue
@@ -153,7 +156,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     // True when the video was closed through the close button on PiP mode
     private var closedVideo = false
 
-    private var autoPlayCountdownEnabled = PlayerHelper.autoPlayCountdown
+    private var autoPlayCountdownEnabled = true
 
     /**
      * The orientation of the `fragment_player.xml` that's currently used
@@ -261,10 +264,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             if (playbackState == Player.STATE_ENDED) {
                 playerBackgroundBinding.sbSkipBtn.isGone = true
 
+                // LUMEN TUBIO: "Próximo vídeo" sheet while the page is open; straight to the next one otherwise
                 // if the current tracks are empty, the player is transitioning at the moment
                 val isTransitioning = playerController.currentTracks.isEmpty
-                if ((PlayingQueue.hasNext() || PlayerHelper.autoPlayEnabled) && autoPlayCountdownEnabled && !isTransitioning) {
-                    showAutoPlayCountdown()
+                if (!isTransitioning && askBeforeNext) {
+                    val next = page.queueAfter(null).firstOrNull { !it.isLive }
+                    if (PlayerHelper.autoPlayEnabled && next != null) openNextSheet(next)
+                    else requireContext().tToast("Vídeo terminou")
+                    binding.player.showControllerPermanently()
+                } else if ((PlayingQueue.hasNext() || PlayerHelper.autoPlayEnabled) && autoPlayCountdownEnabled && !isTransitioning) {
+                    if (PlayingQueue.hasNext() && commonPlayerViewModel.isFullscreen.value == true) showAutoPlayCountdown() else goNext()
                 } else {
                     binding.player.showControllerPermanently()
                 }
@@ -333,6 +342,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         override fun onPlayerError(error: PlaybackException) {
             super.onPlayerError(error)
+            if (_binding == null) return
+            if (onCover) showCover(false) // the reason is written on the player
             disableController()
             with (playerBackgroundBinding.errorNoticeLayout) {
                 root.isVisible = true
@@ -361,7 +372,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
                     toggleVideoInfoVisibility(false)
                     disableController()
-                    binding.titleTextView.text = ""
                 }
             }
             return super.onCustomCommand(controller, command, args)
@@ -422,9 +432,23 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         _binding = FragmentPlayerBinding.bind(view)
         super.onViewCreated(view, savedInstanceState)
 
+        // LUMEN TUBIO: cover + details of the prototype
+        page = com.github.libretube.ui.tubio.TVideoScreen(requireContext(), viewLifecycleOwner.lifecycleScope, pageHost)
+
         // manually apply additional padding for edge-to-edge compatibility
         activity?.getSystemInsets()?.let { systemBars ->
-            with(binding.root) {
+            page.setInsets(systemBars.top, systemBars.bottom)
+            binding.tubioCoverScrim.apply {
+                layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0xF5050506.toInt(), 0xE6050506.toInt(), 0xB0050506.toInt(), 0x00050506))
+            }
+            // the cover itself stays clean: it only shows up once the title is reaching the top
+            binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
+                val from = page.coverHeight * 0.45f
+                _binding?.tubioCoverScrim?.alpha = ((y - from) / (page.coverHeight * 0.2f)).coerceIn(0f, 1f)
+            }
+            with(binding.playerMotionLayout) {
                 setPadding(
                     paddingLeft,
                     paddingTop + systemBars.top,
@@ -444,6 +468,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         // remember if playback already started once and only restart playback if that's the first run
         val createNewSession = !requireArguments().getBoolean(IntentData.alreadyStarted)
         requireArguments().putBoolean(IntentData.alreadyStarted, true)
+
+        com.github.libretube.ui.tubio.TState.changed.observe(viewLifecycleOwner) { page.sync() }
+        com.github.libretube.ui.tubio.TState.refresh()
+        // the cover only for a video that waits for "Assistir"
+        page.preview(videoIdOrNull(playerData), com.github.libretube.ui.tubio.TPlay.item)
+        showCover(createNewSession && com.github.libretube.ui.tubio.TPlay.holding && playerData.videoId != null)
+        handler.post(pageTick)
+        binding.playerMotionLayout.viewTreeObserver.addOnPreDrawListener(playerLayoutCheck)
 
         changeOrientationMode()
 
@@ -468,7 +500,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
 
         viewModel.segments.observe(viewLifecycleOwner) { segments ->
-            binding.descriptionLayout.setSegments(segments)
             playerControlsBinding.exoProgress.setSegments(segments)
             playerControlsBinding.sbToggle.isVisible = segments.isNotEmpty()
             getHighlight(segments)?.let {
@@ -481,54 +512,24 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 DatabaseHolder.Database.downloadDao().findById(videoId)
             }
         } else null
-        if (localDownloadVersion != null) {
-            // the dialog must also be visible when in fullscreen, thus we need to use the activity's
-            // fragment manager and not the one from [PlayerFragment]
-            val fragmentManager = requireActivity().supportFragmentManager
-
-            fragmentManager.setFragmentResultListener(
-                PlayOfflineDialog.PLAY_OFFLINE_DIALOG_REQUEST_KEY, viewLifecycleOwner
-            ) { _, bundle ->
-                isOffline = bundle.getBoolean(IntentData.isPlayingOffline)
-
-                // start a new playback session - the method will read `isOffline` and decide whether
-                // to play the downloaded video based on it, so it's enough to set `isOffline` here
-                attachToPlayerService(playerData, true)
-            }
-
-            val downloadInfo = DownloadHelper.extractDownloadInfoText(
-                requireContext(),
-                localDownloadVersion
-            ).toTypedArray()
-
-            PlayOfflineDialog().apply {
-                arguments = bundleOf(
-                    IntentData.videoId to videoId,
-                    IntentData.videoTitle to localDownloadVersion.download.title,
-                    IntentData.downloadInfo to downloadInfo
-                )
-            }.show(fragmentManager, null)
-        } else {
-            attachToPlayerService(playerData, createNewSession)
+        // LUMEN TUBIO: a finished download plays from the phone, without asking
+        if (localDownloadVersion != null && localDownloadVersion.downloadItems.isNotEmpty() && localDownloadVersion.downloadItems.all { it.isFinished }) {
+            isOffline = true
         }
+        attachToPlayerService(if (isOffline) playerData.copy(isOffline = true) else playerData, createNewSession)
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
-                else {
-                    binding.playerMotionLayout.setTransitionDuration(250)
-                    binding.playerMotionLayout.transitionToEnd()
-                    baseActivity.minimizePlayerContainerLayout()
-                    baseActivity.requestOrientationChange()
-                }
+                else goBack()
             }
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-                binding.playerMotionLayout.progress = backEvent.progress
+                if (!onCover) binding.playerMotionLayout.progress = backEvent.progress
             }
 
             override fun handleOnBackCancelled() {
-                binding.playerMotionLayout.transitionToStart()
+                if (!onCover) binding.playerMotionLayout.transitionToStart()
             }
         }
         setOnBackPressed(onBackPressedCallback)
@@ -628,6 +629,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
                 baseActivity.setPlayerContainerProgress(progress.absoluteValue)
                 disableController()
+                styleMini(progress > 0.5f)
                 commonPlayerViewModel.setSheetExpand(false)
                 transitionEndId = endId
                 transitionStartId = startId
@@ -636,6 +638,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             override fun onTransitionCompleted(motionLayout: MotionLayout?, currentId: Int) {
                 if (_binding == null) return
 
+                styleMini(currentId == transitionEndId)
                 if (currentId == transitionStartId) {
                     commonPlayerViewModel.isMiniPlayerVisible.value = false
                     // re-enable captions
@@ -685,6 +688,20 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         PictureInPictureCompat.setPictureInPictureParams(activity, pipParams)
     }
 
+    private var miniStyle: Boolean? = null
+
+    /** the small player is a rounded dark card floating over the bar */
+    private fun styleMini(small: Boolean) {
+        val b = _binding ?: return
+        if (miniStyle == small) return
+        miniStyle = small
+        b.mainContainer.background = if (small) com.github.libretube.ui.tubio.shape(0xF518181C.toInt(), 20 * resources.displayMetrics.density, 1.coerceAtLeast(resources.displayMetrics.density.toInt()), 0x24FFFFFF)
+            else android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK)
+        b.root.setBackgroundColor(if (small) android.graphics.Color.TRANSPARENT else T.BG)
+        b.miniChannel.text = b.miniChannel.text.ifEmpty { com.github.libretube.ui.tubio.TFmt.channel(page.current ?: return) }
+        if (b.titleTextView.text.isEmpty()) b.titleTextView.text = page.current?.title
+    }
+
     private fun closeMiniPlayer() {
         binding
             .playerMotionLayout
@@ -697,9 +714,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     // actions that don't depend on video information
     private fun initializeOnClickActions() {
+        binding.closeImageView.setImageDrawable(TIconDrawable(requireContext(), "next", 25f, T.TXT))
         binding.closeImageView.setOnClickListener {
-            killPlayerFragment()
+            if (page.queueAfter(null).isNotEmpty() || PlayingQueue.hasNext()) goNext() else requireContext().tToast("Não tem próximo vídeo na fila")
         }
+        binding.closeImageView.scaleType = android.widget.ImageView.ScaleType.CENTER
+        binding.playImageView.scaleType = android.widget.ImageView.ScaleType.CENTER
         playerControlsBinding.closeImageButton.setOnClickListener {
             killPlayerFragment()
         }
@@ -716,62 +736,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 bundle.getString(IntentData.url)?.let { handleLink(it) }
             }
 
-        binding.commentsToggle.setOnClickListener {
-            if (!this::streams.isInitialized) return@setOnClickListener
-            // set the max height to not cover the currently playing video
-            updateMaxSheetHeight()
-            commentsViewModel.videoIdLiveData.updateIfChanged(videoId)
-            CommentsSheet()
-                .apply { arguments = bundleOf(IntentData.channelAvatar to streams.uploaderAvatar) }
-                .show(childFragmentManager)
-        }
-
-        // share button
-        binding.relPlayerShare.setOnClickListener {
-            if (!this::streams.isInitialized) return@setOnClickListener
-            ShareHelper.shareLink(
-                childFragmentManager,
-                requireContext(),
-                videoId,
-                ShareObjectType.VIDEO,
-                ShareData(
-                    title = streams.title,
-                    previewImageUrl = streams.thumbnailUrl,
-                    currentPosition = playerController.currentPosition / 1000
-                )
-            )
-        }
-
-        binding.relPlayerBackground.setOnClickListener {
-            // start the background mode
-            switchToAudioMode()
-        }
-
-        binding.relPlayerPip.isVisible = isPipAvailable()
-
-        binding.relPlayerPip.setOnClickListener {
-            PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
-            isEnteringPiPMode = true
-        }
-
-        binding.relatedRecView.layoutManager = LinearLayoutManager(
-            context,
-            if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                LinearLayoutManager.HORIZONTAL
-            } else {
-                LinearLayoutManager.VERTICAL
-            },
-            false
-        )
-
-        binding.relPlayerSave.setOnClickListener {
-            if (!::streams.isInitialized) return@setOnClickListener
-
-            AddToPlaylistDialog().apply {
-                arguments = bundleOf(IntentData.videoInfo to streams.toStreamItem(videoId))
-            }.show(childFragmentManager, AddToPlaylistDialog::class.java.name)
-        }
-
         playerControlsBinding.skipPrev.setOnClickListener {
             PlayingQueue.getPrev()?.let { prev -> playVideo(prev) }
         }
@@ -780,38 +744,166 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             PlayingQueue.getNext()?.let { next -> playVideo(next) }
         }
 
-        binding.relPlayerDownload.setOnClickListener {
-            if (!this::streams.isInitialized) return@setOnClickListener
+    }
 
-            DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, videoId)
+    // ---------------- LUMEN TUBIO: video page ----------------
+    private lateinit var page: com.github.libretube.ui.tubio.TVideoScreen
+    private var onCover = false
+    private var nextSheet: com.github.libretube.ui.tubio.TNextSheet? = null
+
+    private fun videoIdOrNull(d: PlayerData) = d.videoId ?: ""
+
+    private fun showCover(on: Boolean) {
+        val b = _binding ?: return
+        onCover = on
+        page.showCover(on, b.tubioCoverHost, b.tubioWatchHost)
+        b.tubioCoverScroll.isVisible = on
+        b.tubioCoverScrim.isVisible = on
+        if (on) b.tubioCoverScroll.scrollTo(0, 0) else b.playerScrollView.scrollTo(0, 0)
+        // black behind the status bar while the player is open; nothing while it is small
+        b.root.setBackgroundColor(if (on || b.playerMotionLayout.progress < 0.5f) T.BG else android.graphics.Color.TRANSPARENT)
+    }
+
+    /** back: minimize what is playing; a cover that was never started just closes */
+    private fun goBack() { if (onCover) killPlayerFragment() else minimize() }
+
+    fun minimize() {
+        if (_binding == null) return
+        if (onCover) { killPlayerFragment(); return }
+        binding.playerMotionLayout.setTransitionDuration(250)
+        binding.playerMotionLayout.transitionToEnd()
+        baseActivity.minimizePlayerContainerLayout()
+        baseActivity.requestOrientationChange()
+    }
+
+    private val askBeforeNext: Boolean
+        get() = _binding != null && commonPlayerViewModel.isMiniPlayerVisible.value != true &&
+            commonPlayerViewModel.isFullscreen.value != true && isResumed &&
+            !PictureInPictureCompat.isInPictureInPictureMode(requireActivity())
+
+    private fun openNextSheet(item: com.github.libretube.api.obj.StreamItem) {
+        nextSheet?.dismissNow()
+        nextSheet = com.github.libretube.ui.tubio.TNextSheet(requireContext(), { page.queueAfter(it.url?.toID()) }) { next ->
+            com.github.libretube.ui.tubio.TPlay.item = next
+            com.github.libretube.ui.tubio.TPlay.release()
+            next.url?.toID()?.let { id -> showCover(false); page.preview(id, next); playOther(id) }
+        }.open(item)
+    }
+
+    private fun goNext() {
+        val next = PlayingQueue.getNext() ?: page.queueAfter(null).firstOrNull { !it.isLive }?.url?.toID()
+        if (next != null) playOther(next)
+    }
+
+    /** a downloaded video runs in the offline player, which can't open an online one: start over in that case */
+    private fun playOther(id: String) {
+        if (!isOffline) { playVideo(id); return }
+        com.github.libretube.ui.tubio.TPlay.startNext()
+        val act = requireActivity()
+        baseActivity.supportFragmentManager.commit { remove(this@PlayerFragment) }
+        act.window.decorView.postDelayed({ if (!act.isFinishing) NavigationHelper.navigateVideo(act, PlayerData(videoId = id)) }, 150)
+    }
+
+    /** same reason as TScroll: the player's own buttons need their layout even when the MotionLayout ignores the request */
+    private fun layoutPlayerIfNeeded() {
+        val p = _binding?.player ?: return
+        if (p.isLayoutRequested && p.width > 0 && !p.isInLayout && p.parent === binding.playerMotionLayout) {
+            p.measure(View.MeasureSpec.makeMeasureSpec(p.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(p.height, View.MeasureSpec.EXACTLY))
+            p.layout(p.left, p.top, p.right, p.bottom)
         }
+    }
+    private val playerLayoutCheck = android.view.ViewTreeObserver.OnPreDrawListener { layoutPlayerIfNeeded(); true }
 
-        binding.relPlayerScreenshot.setOnClickListener {
-            if (!this::streams.isInitialized) return@setOnClickListener
-            val surfaceView =
-                binding.player.videoSurfaceView as? SurfaceView ?: return@setOnClickListener
-
-            val bmp = Bitmap.createBitmap(
-                surfaceView.width,
-                surfaceView.height,
-                Bitmap.Config.ARGB_8888
-            )
-
-            PixelCopy.request(surfaceView, bmp, { _ ->
-                screenshotBitmap = bmp
-                val currentPosition =
-                    playerController.currentPosition.toFloat() / 1000
-                openScreenshotFile.launch("${streams.title}-${currentPosition}.png")
-            }, handler)
+    private val pageTick = object : Runnable {
+        override fun run() {
+            if (_binding == null) return
+            if (::playerController.isInitialized && playerController.isConnected) {
+                val total = playerController.duration.takeIf { it > 0 } ?: 0L
+                val pos = playerController.currentPosition.coerceAtLeast(0)
+                val loaded = ::streams.isInitialized
+                val totalSec = if (total > 0) total / 1000 else if (loaded) streams.duration.coerceAtLeast(0) else 0
+                if (totalSec > 0) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
+                    playerController.playbackState == Player.STATE_BUFFERING)
+                binding.miniProgress.fraction = if (total > 0) pos.toFloat() / total else 0f
+            }
+            handler.postDelayed(this, 500)
         }
+    }
 
-        binding.playerChannel.setOnClickListener {
-            if (!this::streams.isInitialized) return@setOnClickListener
-
-            NavigationHelper.navigateChannel(requireContext(), streams.uploaderUrl)
+    private val pageHost = object : com.github.libretube.ui.tubio.TVideoScreen.Host {
+        override fun back() = goBack()
+        override fun play() {
+            com.github.libretube.ui.tubio.TPlay.release()
+            if (onCover) {
+                showCover(false)
+                if (::playerController.isInitialized) playerController.play()
+            } else if (::playerController.isInitialized) playerController.togglePlayPauseState()
+            handler.removeCallbacks(pageTick); handler.post(pageTick)
         }
+        override fun seekBy(sec: Int) {
+            if (!::playerController.isInitialized) return
+            val max = playerController.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            val to = (playerController.currentPosition + sec * 1000L).coerceIn(0, max)
+            playerController.seekTo(to)
+            requireContext().tToast((if (sec > 0) "+" else "") + "${sec}s · " + com.github.libretube.ui.tubio.TFmt.time(to / 1000))
+        }
+        override fun seekTo(fraction: Float) {
+            if (::playerController.isInitialized && playerController.duration > 0) playerController.seekTo((playerController.duration * fraction).toLong())
+        }
+        override fun seekToSec(sec: Long) { if (::playerController.isInitialized) playerController.seekTo(sec * 1000) }
+        override fun sendToTv() {
+            val pos = if (::playerController.isInitialized) playerController.currentPosition / 1000 else 0
+            com.github.libretube.helpers.TubioCast.send(requireActivity(), videoId, pos)
+        }
+        override fun openSettings() {
+            val sheet = com.github.libretube.ui.tubio.TSettingsSheet(requireContext()) { page.sync() }
+            val tools = mutableListOf<Triple<String, String, () -> Unit>>()
+            if (::streams.isInitialized && !onCover) {
+                tools += Triple("Qualidade deste vídeo", "Só pra este vídeo") { binding.player.onQualityClicked() }
+                tools += Triple("Velocidade", "Mais devagar ou mais rápido") { binding.player.onPlaybackSpeedClicked() }
+                tools += Triple("Legendas", "Idioma e tamanho") { binding.player.onCaptionsClicked() }
+                tools += Triple("Só o áudio", "Continua com a tela apagada") { switchToAudioMode() }
+                if (isPipAvailable()) tools += Triple("Janela flutuante", "O vídeo por cima dos outros apps") {
+                    PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
+                    isEnteringPiPMode = true
+                }
+                tools += Triple("Captura de tela", "Salva a imagem que está passando") { takeScreenshot() }
+            }
+            if (tools.isNotEmpty()) sheet.withVideoTools(tools)
+            sheet.show()
+        }
+        override fun share() {
+            ShareHelper.shareLink(childFragmentManager, requireContext(), videoId, ShareObjectType.VIDEO, ShareData(
+                title = page.current?.title, previewImageUrl = page.current?.thumbnail,
+                currentPosition = if (::playerController.isInitialized) playerController.currentPosition / 1000 else null
+            ))
+        }
+        override fun openChannel() {
+            val url = page.current?.uploaderUrl ?: return
+            val act = requireActivity()
+            minimize()
+            NavigationHelper.navigateChannel(act, url)
+        }
+        override fun openLink(link: String) = handleLink(link)
+        override fun openReplies() {
+            if (!::streams.isInitialized) return
+            updateMaxSheetHeight()
+            commentsViewModel.videoIdLiveData.updateIfChanged(videoId)
+            CommentsSheet().apply { arguments = bundleOf(IntentData.channelAvatar to streams.uploaderAvatar) }.show(childFragmentManager)
+        }
+        override fun downloadOptions() = DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, videoId)
+        override fun openNext(item: com.github.libretube.api.obj.StreamItem) = openNextSheet(item)
+    }
 
-        binding.descriptionLayout.handleLink = this::handleLink
+    private fun takeScreenshot() {
+        if (!this::streams.isInitialized) return
+        val surfaceView = binding.player.videoSurfaceView as? SurfaceView ?: return
+        val bmp = Bitmap.createBitmap(surfaceView.width, surfaceView.height, Bitmap.Config.ARGB_8888)
+        PixelCopy.request(surfaceView, bmp, { _ ->
+            screenshotBitmap = bmp
+            val currentPosition = playerController.currentPosition.toFloat() / 1000
+            openScreenshotFile.launch("${streams.title}-${currentPosition}.png")
+        }, handler)
     }
 
     private fun updateMaxSheetHeight() {
@@ -878,8 +970,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         binding.player.updateMarginsByFullscreenMode()
 
         // set status bar icon color back to theme color after fullscreen dialog closed!
-        windowInsetsControllerCompat.isAppearanceLightStatusBars =
-            !ThemeHelper.isDarkMode(requireContext())
+        windowInsetsControllerCompat.isAppearanceLightStatusBars = false
     }
 
     /**
@@ -951,7 +1042,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
 
         // re-enable the autoplay countdown
-        setAutoPlayCountdownEnabled(PlayerHelper.autoPlayCountdown)
+        setAutoPlayCountdownEnabled(true)
 
         // re-enable and load video stream
         setVideoTrackTypeDisabled(false)
@@ -1101,7 +1192,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             )
         )
 
-        setAutoPlayCountdownEnabled(PlayerHelper.autoPlayCountdown)
+        setAutoPlayCountdownEnabled(true)
 
         // set the default subtitle if available
         binding.player.updateCurrentSubtitle(viewModel.currentCaptionId)
@@ -1121,6 +1212,13 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
      * video, i.e. either both are online or both are offline.
      */
     fun playVideo(videoId: String) {
+        // LUMEN TUBIO: opened from a card while another one was playing -> its cover
+        if (com.github.libretube.ui.tubio.TPlay.holding) {
+            playerController.pause()
+            page.preview(videoId, com.github.libretube.ui.tubio.TPlay.item)
+            showCover(true)
+        }
+        nextSheet?.dismissNow(); nextSheet = null
         playerController.sendCustomCommand(
             AbstractPlayerService.runPlayerActionCommand,
             bundleOf(PlayerCommand.PLAY_VIDEO_BY_ID.name to videoId)
@@ -1146,10 +1244,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private fun toggleVideoInfoVisibility(show: Boolean) {
-        binding.descriptionLayout.collapseDescription()
-        binding.descriptionLayout.isInvisible = !show
-        binding.relatedRecView.isInvisible = !show
-        binding.playerChannel.isInvisible = !show
         playerBackgroundBinding.videoTransitionProgress.isVisible = !show
     }
 
@@ -1183,25 +1277,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         viewModel.isOrientationChangeInProgress = false
 
-        binding.descriptionLayout.setStreams(streams)
-
         toggleVideoInfoVisibility(true)
 
-        binding.apply {
-            ImageHelper.loadImage(streams.uploaderAvatar, binding.playerChannelImage, true)
-            binding.playerChannelImage.isVisible = streams.uploaderAvatar != null
-
-            playerChannelName.text = streams.uploader
-            titleTextView.text = streams.title
-
-            playerChannelSubCount.text = context?.getString(
-                R.string.subscribers,
-                streams.uploaderSubscriberCount.formatShort()
-            )
-            playerChannelSubCount.isVisible = streams.uploaderSubscriberCount >= 0
-
-            relPlayerDownload.isVisible = !streams.isLive && !isOffline
-        }
+        binding.titleTextView.text = streams.title
+        binding.miniChannel.text = streams.uploader
         playerControlsBinding.exoTitle.text = streams.title
 
         // init the chapters recyclerview
@@ -1209,18 +1288,6 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         lifecycleScope.launch {
             showRelatedStreams()
-        }
-
-        // update the subscribed state
-        if (streams.uploaderUrl != null) {
-            binding.playerSubscribe.setupSubscriptionButton(
-                streams.uploaderUrl!!.toID(),
-                streams.uploader,
-                streams.uploaderAvatar,
-                streams.uploaderVerified
-            )
-        } else {
-            binding.playerSubscribe.isGone = true
         }
 
         // seekbar preview setup
@@ -1251,9 +1318,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private suspend fun showRelatedStreams() {
-        if (!PlayerHelper.relatedStreamsEnabled) return
-
-        val relatedStreams = if (isOffline) {
+        val relatedStreams = if (!PlayerHelper.relatedStreamsEnabled) emptyList() else if (isOffline) {
             withContext(Dispatchers.IO) {
                 DatabaseHolder.Database.downloadDao().getAll()
                     .filter { it.download.videoId != videoId }
@@ -1263,12 +1328,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             streams.relatedStreams.filter { !it.title.isNullOrBlank() }
         }
 
-        val relatedLayoutManager = binding.relatedRecView.layoutManager as LinearLayoutManager
-        binding.relatedRecView.adapter = VideoCardsAdapter(
-            columnWidthDp = if (relatedLayoutManager.orientation == LinearLayoutManager.HORIZONTAL) 250f else null
-        ).also { adapter ->
-            adapter.submitList(relatedStreams)
-        }
+        if (_binding != null) page.setStreams(videoId, streams, com.github.libretube.helpers.TubioHidden.filter(relatedStreams))
     }
 
     private fun showAutoPlayCountdown() {
@@ -1283,7 +1343,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
         }
         playerBackgroundBinding.autoplayCountdown.startCountdown {
-            playNextVideo()
+            goNext()
         }
     }
 
@@ -1319,8 +1379,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private fun updatePlayPauseButton() {
-        val playPauseAction = PlayerHelper.getPlayPauseActionIcon(playerController)
-        binding.playImageView.setImageResource(playPauseAction)
+        val playing = playerController.isPlaying || playerController.playWhenReady && playerController.playbackState == Player.STATE_BUFFERING
+        binding.playImageView.setImageDrawable(TIconDrawable(requireContext(), if (playing) "pause" else "play", 25f, T.TXT))
     }
 
     private suspend fun getTimeFrameReceiver(): TimeFrameReceiver? = withContext(Dispatchers.IO) {
@@ -1498,6 +1558,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     override fun onDestroyView() {
+        nextSheet?.dismissNow(); nextSheet = null
+        binding.playerMotionLayout.viewTreeObserver.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
         super.onDestroyView()
         _binding = null
     }

@@ -61,7 +61,7 @@ import com.github.libretube.ui.sheets.BaseBottomSheet
 import com.github.libretube.ui.viewholders.DownloadsViewHolder
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayoutMediator
-import com.github.libretube.ui.extensions.tubioChip
+import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -130,395 +130,71 @@ sealed class DownloadSortingOrder(
     )
 }
 
-class DownloadsFragment : Fragment(R.layout.fragment_downloads) {
-    private var _binding: FragmentDownloadsBinding? = null
-    private val binding get() = _binding!!
+/** LUMEN TUBIO — Baixados (prototype 3, section 11) */
+class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
+    private lateinit var header: View
+    private var items: List<DownloadWithItems>? = null
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        _binding = FragmentDownloadsBinding.bind(view)
-        super.onViewCreated(view, savedInstanceState)
-
-        binding.downloadsPager.adapter = DownloadsFragmentAdapter(this)
-
-        TabLayoutMediator(binding.tabLayout, binding.downloadsPager) { tab, position ->
-            val label = when (position) {
-                DownloadTab.VIDEO.ordinal -> getString(R.string.video)
-                DownloadTab.AUDIO.ordinal -> getString(R.string.audio)
-                DownloadTab.PLAYLIST.ordinal -> getString(R.string.playlists)
-                else -> throw IllegalArgumentException()
-            }
-            tab.tubioChip(label, 0) // LUMEN TUBIO: pílula
-        }.attach()
-    }
-
-    fun bindDownloadService() {
-        childFragmentManager.fragments.filterIsInstance<DownloadsFragmentPage>().forEach {
-            it.bindDownloadService()
+    override fun build() {
+        header = ctx.col {
+            put(ctx.screenHeader("Baixados", 24, 4, tvButton()), MATCH)
+            put(subtitle("Vídeos salvos neste aparelho, pra assistir sem internet"), MATCH)
+            put(View(ctx), MATCH, 8)
+        }
+        TState.changed.observe(viewLifecycleOwner) { reload() }
+        TState.refresh()
+        // progress of what is still coming
+        viewLifecycleOwner.lifecycleScope.launch {
+            while (true) { kotlinx.coroutines.delay(1500); if (items.orEmpty().any { !done(it) }) reload() }
+        }
+        // downloads started in another run of the app keep being followed
+        viewLifecycleOwner.lifecycleScope.launch {
+            withContext(Dispatchers.IO) { runCatching { Database.downloadDao().getAll() }.getOrDefault(emptyList()) }
+                .filter { !done(it) && DownloadService.IS_DOWNLOAD_RUNNING }.forEach { context?.let { c -> TState.watch(c.applicationContext, it.download.videoId) } }
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    private fun done(d: DownloadWithItems) = d.downloadItems.isNotEmpty() && d.downloadItems.all { it.isFinished }
+
+    private fun reload() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            items = withContext(Dispatchers.IO) { runCatching { Database.downloadDao().getAll() }.getOrDefault(emptyList()) }.reversed()
+            draw()
+        }
     }
+
+    private fun draw() {
+        val l = list ?: return
+        val out = mutableListOf<TItem>(TItem.Block(header))
+        val all = items.orEmpty()
+        if (items != null && all.isEmpty()) out += TItem.Block(ctx.emptyBlock("Nenhum download ainda", "Abre um vídeo e toca no botão de baixar.", "Ver vídeos") { goTab(R.id.homeFragment) })
+        all.forEach { d ->
+            val i = d.download.toStreamItem()
+            out += if (done(d)) TItem.Next(i) { ctx.openVideo(it, offline = true) } else {
+                val got = d.downloadItems.sumOf { runCatching { it.path.fileSize() }.getOrDefault(0L) }
+                val total = d.downloadItems.sumOf { it.downloadSize.coerceAtLeast(0) }
+                val pct = if (total > 0) (got * 100 / total).coerceIn(0, 99) else 0
+                val busy = d.download.videoId in TState.downloading
+                TItem.Next(i, if (busy) "Baixando… $pct%" else "Parado em $pct% · toca pra tentar de novo") {
+                    if (busy) ctx.tToast("Ainda está baixando") else retry(d)
+                }
+            }
+        }
+        l.show(out)
+    }
+
+    private fun retry(d: DownloadWithItems) {
+        val app = ctx.applicationContext
+        app.startService(Intent(app, DownloadService::class.java).setAction(DownloadService.ACTION_RESUME_ALL))
+        TState.watch(app, d.download.videoId)
+        ctx.tToast("Baixando…")
+    }
+
+    fun bindDownloadService() = TState.refresh()
 }
 
-class DownloadsFragmentAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-    override fun getItemCount() = DownloadTab.entries.size
-
-    override fun createFragment(position: Int): Fragment {
-        if (position == DownloadTab.PLAYLIST.ordinal) {
-            return PlaylistDownloadsFragmentPage()
-        }
-
-        return DownloadsFragmentPage().apply {
-            arguments = bundleOf(IntentData.downloadTab to DownloadTab.entries[position])
-        }
-    }
-}
-
-@SuppressLint("UnsafeOptInUsageError")
-class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_download_content) {
-    private lateinit var adapter: DownloadsAdapter
-    private var _binding: FragmentDownloadContentBinding? = null
-    private val binding get() = _binding!!
-
-    private val playerViewModel: CommonPlayerViewModel by activityViewModels()
-    private val downloadsModel: DownloadsViewModel by activityViewModels()
-
-    private var binder: DownloadService.LocalBinder? = null
-    private val downloadReceiver = DownloadReceiver()
-
-    // Either downloadTab or downloadPlaylistId are set, never both at the same time!
-    private lateinit var downloadTab: DownloadTab
-    private var downloadPlaylistId: String? = null
-
-    private val activeDownloadIds = mutableSetOf<Int>()
-
-    private var selectedSortType
-        get() = PreferenceHelper.getInt(
-            PreferenceKeys.SELECTED_DOWNLOAD_SORT_TYPE, DownloadSortingOrder.Oldest.ordinal
-        )
-        set(value) {
-            PreferenceHelper.putInt(PreferenceKeys.SELECTED_DOWNLOAD_SORT_TYPE, value)
-        }
-
-    private val serviceConnection = object : ServiceConnection {
-        var isBound = false
-        var job: Job? = null
-
-        override fun onServiceConnected(name: ComponentName?, iBinder: IBinder?) {
-            binder = iBinder as DownloadService.LocalBinder
-            isBound = true
-            job?.cancel()
-            job = lifecycleScope.launch {
-                binder?.getService()?.downloadFlow?.collectLatest {
-                    updateProgress(it.first, it.second)
-                }
-            }
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            binder = null
-            isBound = false
-        }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        this.downloadTab = requireArguments().serializable(IntentData.downloadTab)!!
-        this.downloadPlaylistId = requireArguments().getString(IntentData.playlistId)
-
-        if (downloadTab == DownloadTab.PLAYLIST && downloadPlaylistId == null)
-            throw IllegalArgumentException("downloadTab unspecified or missing playlist id")
-    }
-
-    override fun setLayoutManagers(gridItems: Int) {
-        _binding?.downloadsRecView?.layoutManager = GridLayoutManager(context, gridItems.ceilHalf())
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        _binding = FragmentDownloadContentBinding.bind(view)
-        super.onViewCreated(view, savedInstanceState)
-
-        adapter =
-            DownloadsAdapter(
-                requireContext(), downloadTab, downloadPlaylistId,
-                currentSortOrder = {
-                    DownloadSortingOrder.entries[selectedSortType]
-                }
-            ) { !toggleDownload(it) }
-        binding.downloadsRecView.adapter = adapter
-
-        val filterOptions = DownloadSortingOrder.entries
-        binding.sortType.text = filterOptions[selectedSortType].title.getText(requireContext())
-
-        lifecycleScope.launch(Dispatchers.Main) {
-            val playlistItems = downloadPlaylistId?.let { playlistId ->
-                val playlist = withContext(Dispatchers.IO) {
-                    Database.downloadDao().getDownloadPlaylistById(playlistId)
-                }
-
-                binding.playlistName.text = playlist.downloadPlaylist.title
-                binding.playlistName.isVisible = true
-
-                playlist.downloadVideos.map { it.videoId }
-            }
-
-            val downloads = withContext(Dispatchers.IO) {
-                Database.downloadDao().getAll()
-            }.let { downloads ->
-                if (downloadTab != DownloadTab.PLAYLIST) downloads.filterByTab(downloadTab)
-                else downloads.filter { playlistItems.orEmpty().contains(it.download.videoId) }
-            }
-
-            submitDownloadList(downloads)
-
-            binding.sortType.setOnClickListener {
-                BaseBottomSheet().setItems(filterOptions.toList()) { index ->
-                    if (index == selectedSortType) return@setItems
-                    selectedSortType = index
-
-                    binding.sortType.text = filterOptions[index].title.getText(requireContext())
-                    submitDownloadList(downloads)
-                }.show(childFragmentManager)
-            }
-
-            downloadsModel.searchQuery.observe(viewLifecycleOwner) {
-                submitDownloadList(downloads)
-            }
-
-            binding.downloadsRecView.setOnDismissListener { position ->
-                adapter.showDeleteDialog(requireContext(), position)
-                // put the item back to the center, as it's currently out of the screen
-                adapter.restoreItem(position)
-            }
-
-            binding.downloadsRecView.adapter?.registerAdapterDataObserver(
-                object : RecyclerView.AdapterDataObserver() {
-                    override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
-                        super.onItemRangeRemoved(positionStart, itemCount)
-                        toggleVisibilities()
-                    }
-
-                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                        super.onItemRangeInserted(positionStart, itemCount)
-                        // ensure that after searching with no results,
-                        // the nothing here placeholder is hidden again so that
-                        // results are visible for the queries made afterwards
-                        toggleVisibilities()
-                    }
-                }
-            )
-
-            toggleVisibilities()
-        }
-
-        binding.resumeAll.setOnClickListener {
-            resumeAllDownloads()
-
-            binding.resumeAll.isGone = true
-        }
-
-        binding.deleteAll.setOnClickListener {
-            showDeleteAllDialog(binding.root.context, adapter)
-        }
-
-        binding.shuffleAll.setOnClickListener {
-            NavigationHelper.navigateVideo(
-                requireContext(),
-                playerData = PlayerData(
-                    videoId = null,
-                    playlistId = downloadPlaylistId,
-                    downloadTab = downloadTab,
-                    shuffle = true,
-                    isOffline = true,
-                ),
-                audioOnlyPlayerRequested = downloadTab == DownloadTab.AUDIO
-            )
-        }
-
-        playerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) { isMiniPlayerVisible ->
-            binding.shuffleAll.updateLayoutParams<MarginLayoutParams> {
-                bottomMargin = (if (isMiniPlayerVisible) 64f else 16f).dpToPx()
-            }
-        }
-    }
-
-    private fun toggleDownload(download: DownloadWithItems): Boolean {
-        val ids = download.downloadItems
-            .filter { item -> item.path.fileSize() < item.downloadSize }
-            .map { item -> item.id }
-
-        if (!serviceConnection.isBound) {
-            DownloadHelper.startDownloadService(requireContext())
-            bindDownloadService(ids.toIntArray())
-            return true
-        }
-
-        binder?.getService()?.let { service ->
-            val isDownloading = ids.any { id -> service.isDownloading(id) }
-
-            for (id in ids) {
-                if (isDownloading) {
-                    service.pause(id)
-                } else {
-                    service.resume(id)
-                }
-            }
-
-            return isDownloading
-        }
-        return false
-    }
-
-    private fun resumeAllDownloads() {
-        val intent = Intent(requireContext(), DownloadService::class.java)
-        intent.action = DownloadService.ACTION_RESUME_ALL
-        requireContext().startService(intent)
-
-        bindDownloadService()
-    }
-
-    private fun submitDownloadList(items: List<DownloadWithItems>) {
-        val sortOrder = DownloadSortingOrder.entries[selectedSortType]
-        var sortedItems = sortDownloadWithItemsList(items, sortOrder)
-        val query = downloadsModel.searchQuery.value
-        if (!query.isNullOrEmpty()) {
-            sortedItems = sortedItems.filter {
-                it.download.title.contains(query, ignoreCase = true)
-                        || it.download.uploader.contains(query, ignoreCase = true)
-            }
-        }
-
-        adapter.submitList(sortedItems)
-    }
-
-    private fun toggleVisibilities() {
-        val binding = _binding ?: return
-
-        val isEmpty = adapter.itemCount == 0
-        val hasIncomplete = adapter.currentList.any { download ->
-            download.downloadItems.any { !it.isFinished } &&
-                    download.downloadItems.none { activeDownloadIds.contains(it.id) }
-        }
-        binding.downloadsEmpty.isVisible = isEmpty
-        binding.downloadsContainer.isGone = isEmpty
-        binding.deleteAll.isGone = isEmpty
-        binding.resumeAll.isVisible = hasIncomplete
-        binding.shuffleAll.isGone = isEmpty
-    }
-
-    private fun showDeleteAllDialog(context: Context, adapter: DownloadsAdapter) {
-        var onlyDeleteWatchedVideos = false
-
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.delete_all)
-            .setMultiChoiceItems(
-                arrayOf(getString(R.string.delete_only_watched_videos)),
-                null
-            ) { _, _, selected ->
-                onlyDeleteWatchedVideos = selected
-            }
-            .setPositiveButton(R.string.okay) { _, _ ->
-                adapter.deleteAllDownloads(onlyDeleteWatchedVideos)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    override fun onStart() {
-        if (DownloadService.IS_DOWNLOAD_RUNNING) bindDownloadService()
-
-        super.onStart()
-    }
-
-    override fun onResume() {
-        super.onResume()
-
-        val filter = IntentFilter().apply {
-            addAction(DownloadService.ACTION_SERVICE_STARTED)
-            addAction(DownloadService.ACTION_SERVICE_STOPPED)
-        }
-        ContextCompat.registerReceiver(
-            requireContext(),
-            downloadReceiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-    }
-
-    /**
-     * Attach to running [DownloadService]. This should be called whenever it's possible that the service
-     * was stopped, so the connection has to be re-initiated.
-     */
-    fun bindDownloadService(ids: IntArray? = null) {
-        if (serviceConnection.isBound) return
-
-        val intent = Intent(context, DownloadService::class.java)
-        intent.putExtra("ids", ids)
-        context?.bindService(intent, serviceConnection, 0)
-    }
-
-    fun updateProgress(id: Int, status: DownloadStatus) {
-        val index = adapter.currentList.indexOfFirst {
-            it.downloadItems.any { item -> item.id == id }
-        }
-        val view =
-            _binding?.downloadsRecView?.findViewHolderForAdapterPosition(index) as? DownloadsViewHolder
-
-        if (status is DownloadStatus.Progress) activeDownloadIds.add(id)
-        else activeDownloadIds.remove(id)
-
-        view?.binding?.apply {
-            when (status) {
-                DownloadStatus.Paused -> {
-                    resumePauseBtn.setImageResource(R.drawable.ic_download)
-                }
-
-                DownloadStatus.Completed -> {
-                    downloadOverlay.isGone = true
-                }
-
-                DownloadStatus.Stopped -> Unit
-
-                is DownloadStatus.Progress -> {
-                    downloadOverlay.isVisible = true
-                    resumePauseBtn.setImageResource(R.drawable.ic_pause)
-                    if (progressBar.isIndeterminate) return
-                    progressBar.incrementProgressBy(status.progress.toInt())
-                    val progressInfo = progressBar.progress.formatAsFileSize() +
-                            " /\n" + progressBar.max.formatAsFileSize()
-                    fileSize.text = progressInfo
-                }
-
-                is DownloadStatus.Error -> {
-                    resumePauseBtn.setImageResource(R.drawable.ic_restart)
-                }
-            }
-        }
-
-        toggleVisibilities()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        context?.unregisterReceiver(downloadReceiver)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        runCatching {
-            context?.unbindService(serviceConnection)
-        }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
+/** sorting used by the offline player */
+class DownloadsFragmentPage {
     companion object {
         fun sortDownloadWithItemsList(
             items: List<DownloadWithItems>,
@@ -547,119 +223,6 @@ class DownloadsFragmentPage : DynamicLayoutManagerFragment(R.layout.fragment_dow
                 DownloadSortingOrder.Channel -> items.sortedBy { it.uploader }
                 DownloadSortingOrder.Size -> items
             }
-        }
-    }
-}
-
-class PlaylistDownloadsFragmentPage : Fragment(R.layout.fragment_download_content) {
-    private var selectedSortType
-        get() = PreferenceHelper.getInt(PreferenceKeys.SELECTED_DOWNLOAD_PLAYLIST_SORT_TYPE, 0)
-        set(value) {
-            PreferenceHelper.putInt(PreferenceKeys.SELECTED_DOWNLOAD_PLAYLIST_SORT_TYPE, value)
-        }
-    private val downloadsModel: DownloadsViewModel by activityViewModels()
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val binding = FragmentDownloadContentBinding.bind(view)
-        super.onViewCreated(view, savedInstanceState)
-
-        binding.shuffleAll.isGone = true
-
-        var backPressedCallback: OnBackPressedCallback? = null
-        backPressedCallback = setOnBackPressed {
-            childFragmentManager.fragments.firstOrNull()?.let {
-                childFragmentManager.commit { remove(it) }
-            }
-            backPressedCallback?.isEnabled = false
-        }
-        backPressedCallback.isEnabled = false
-
-        val adapter = DownloadPlaylistAdapter { playlist ->
-            childFragmentManager.commit {
-                replace<DownloadsFragmentPage>(
-                    binding.fragment.id,
-                    args = bundleOf(
-                        IntentData.downloadTab to DownloadTab.PLAYLIST,
-                        IntentData.playlistId to playlist.downloadPlaylist.playlistId
-                    )
-                )
-            }
-            backPressedCallback.isEnabled = true
-        }
-        binding.downloadsRecView.setOnDismissListener { position ->
-            adapter.showDeleteDialog(requireContext(), position)
-            // put the item back to the center, as it's currently out of the screen
-            adapter.restoreItem(position)
-        }
-        binding.downloadsRecView.adapter = adapter
-
-        val filterOptions = DownloadSortingOrder.entries
-        val optionTitle = filterOptions[selectedSortType].title.getText(requireContext())
-        binding.sortType.text = optionTitle
-
-        lifecycleScope.launch(Dispatchers.Main) {
-            val downloadPlaylists = withContext(Dispatchers.IO) {
-                Database.downloadDao().getDownloadPlaylists()
-            }
-
-            binding.downloadsEmpty.isVisible = downloadPlaylists.isEmpty()
-            if (downloadPlaylists.isNotEmpty()) {
-                submitPlaylists(adapter, downloadPlaylists)
-
-                binding.sortType.setOnClickListener {
-                    BaseBottomSheet().setItems(filterOptions.toList()) { index ->
-                        if (index == selectedSortType) return@setItems
-                        selectedSortType = index
-
-                        binding.sortType.text = optionTitle
-                        submitPlaylists(adapter, downloadPlaylists)
-                    }.show(childFragmentManager)
-                }
-
-                downloadsModel.searchQuery.observe(viewLifecycleOwner) {
-                    submitPlaylists(adapter, downloadPlaylists)
-                }
-
-                // the amount of visible items can change while searching, hence
-                // we have to make sure to only show the placeholder if there are currently no results
-                adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-                    override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
-                        super.onItemRangeRemoved(positionStart, itemCount)
-                        binding.downloadsEmpty.isVisible = adapter.itemCount == 0
-                        binding.downloadsRecView.isVisible = adapter.itemCount != 0
-                    }
-
-                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                        super.onItemRangeInserted(positionStart, itemCount)
-                        binding.downloadsEmpty.isVisible = adapter.itemCount == 0
-                        binding.downloadsRecView.isVisible = adapter.itemCount != 0
-                    }
-                })
-            } else {
-                binding.sortType.isGone = true
-            }
-        }
-    }
-
-    private fun submitPlaylists(
-        adapter: DownloadPlaylistAdapter,
-        playlists: List<DownloadPlaylistWithDownload>
-    ) {
-        var sorted = applySortOrder(playlists)
-        val query = downloadsModel.searchQuery.value
-        if (!query.isNullOrEmpty()) {
-            sorted = sorted.filter {
-                it.downloadPlaylist.title.contains(query, ignoreCase = true)
-            }
-        }
-
-        adapter.submitList(sorted)
-    }
-
-    fun applySortOrder(items: List<DownloadPlaylistWithDownload>): List<DownloadPlaylistWithDownload> {
-        return when (selectedSortType) {
-            0 -> items
-            else -> items.reversed()
         }
     }
 }

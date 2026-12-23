@@ -1,0 +1,171 @@
+"""LUMEN TUBIO: takes the parity screenshots on an emulator (example content, no account). Run by .github/workflows/prints.yml"""
+import re, subprocess, sys, time, os, html
+_run = subprocess.run
+def _safe(*a, **k):
+    k.setdefault("timeout", 40)
+    return _run(*a, **k)
+subprocess.run = _safe  # nothing may hang the whole round
+PKG = "app.lumen.tube.debug"
+OUT = "prints"; os.makedirs(OUT, exist_ok=True)
+log = open(f"{OUT}/log.txt", "w")
+def sh(c, **k): return subprocess.run(["adb", "shell", c], capture_output=True, text=True, timeout=60, **k).stdout
+def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
+def nodes():
+    for _ in range(3):
+        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml")
+        if "<node" in x: break
+        time.sleep(1)
+    out = []
+    for m in re.finditer(r"<node ([^>]*)>", x):
+        a = {k: html.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', m[1])}
+        b = [int(n) for n in re.findall(r"\d+", a.get("bounds", ""))]
+        if len(b) == 4: out.append((a.get("text", ""), a.get("content-desc", ""), b))
+    return out
+def find(t, exact=True, n=0):
+    l = [b for tx, d, b in nodes() if (t in (tx, d) if exact else t in tx or t in d)]
+    if len(l) <= n: (t != "Wait") and say("  NAO ACHEI:", t); return None
+    return l[n]
+def tap(t, exact=True, n=0, wait=1.5, hold=0):
+    b = find(t, exact, n)
+    if not b: return False
+    x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+    sh(f"input swipe {x} {y} {x} {y} {hold}" if hold else f"input tap {x} {y}"); time.sleep(wait); return True
+def shot(name):
+    if "splash" not in name: time.sleep(.4)
+    with open(f"{OUT}/{name}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    say("print", name)
+def swipe(dy, x=540, y=1500): sh(f"input swipe {x} {y} {x} {y-dy} 500"); time.sleep(1)
+def back(): sh("input keyevent 4"); time.sleep(1.2)
+def start(mode, wait=6):
+    if find("Wait"): tap("Wait")
+    sh(f"am force-stop {PKG}"); act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
+size = sh("wm size"); say(size)
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
+steps = []
+def step(f): steps.append(f); return f
+@step
+def vazio():
+    start("vazio", .1)
+    for i in range(12): shot(f"01-splash-{i}")
+    time.sleep(6); shot("02-inicio")
+    tap("Downloads", n=-1); shot("12-baixados-vazio")
+    tap("Eu", n=-1); shot("11-eu-sem-dados")
+    tap("Vídeos curtidos"); shot("11-curtidos-vazio"); back()
+    tap("Inscrições", n=-1, wait=3); shot("30-inscricoes-vazia")
+    tap("Explorar", n=-1, wait=3); sh("input swipe 900 640 200 640 400"); time.sleep(1); tap("Podcasts", wait=3); shot("30-explorar-vazio")
+@step
+def inicio():
+    start("cheio", 7); shot("02-inicio")
+    for i in range(5): swipe(1300); shot(f"02-inicio-rolagem-{i+1}")
+    for i in range(7): swipe(-1700, y=500)
+    tap("Jogos"); shot("02-inicio-jogos"); tap("Tudo", wait=2)
+@step
+def menu():
+    start("cheio", 7); swipe(900)
+    tap("Assistir ", exact=False, wait=2, hold=900); shot("05-menu-1")
+    tap("Salvar em Assistir mais tarde", wait=1); shot("05-menu-salvo")
+    swipe(900); time.sleep(2); shot("05-menu-2"); back(); shot("05-menu-fechado")
+@step
+def video():
+    start("cheio", 7); swipe(700)
+    tap("Assistir ", exact=False, wait=3); shot("06-video-capa")
+    swipe(900); shot("06-video-capa-2"); swipe(900); shot("06-video-capa-3"); swipe(-2500, y=400); time.sleep(1)
+    tap("Assistir", wait=4); shot("06-video-assistindo")
+    sh("input tap 540 420"); time.sleep(.6); shot("06-video-controles"); time.sleep(4)
+    swipe(700, y=1900); shot("06-video-assistindo-2")
+    swipe(-1200, y=1000); tap("Ajustes do vídeo", wait=1.5); shot("11-ajustes-do-video"); back()
+    swipe(1300, y=1900); shot("06-a-seguir"); tap("Assistir ", exact=False, wait=2); shot("06-proximo-video"); tap("Cancelar")
+    back(); time.sleep(2); shot("14-mini-player"); tap("Explorar", n=-1); shot("14-mini-explorar")
+@step
+def telas():
+    start("cheio", 7)
+    tap("Inscrições", n=-1, wait=3); shot("07-inscricoes")
+    tap("Vídeos de Rito Riba", wait=2); shot("07-inscricoes-canal"); tap("Vídeos de Todos")
+    for i in range(12): swipe(1700, y=2000)
+    shot("07-inscricoes-canais"); tap("Inscrito", n=1); shot("07-inscricoes-cancelar")
+    tap("Explorar", n=-1, wait=3); shot("08-explorar"); swipe(1300); swipe(900); shot("08-explorar-2"); swipe(-3000, y=400); swipe(-3000, y=400)
+    tap("Jogos", wait=.1); shot("08-explorar-esqueleto"); time.sleep(4); shot("08-explorar-jogos"); tap("Em alta", wait=2)
+    b = find("Pesquisar no Lumen…")
+    if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1); sh("input text dai"); time.sleep(3); shot("08-busca"); sh("input text xyzw"); time.sleep(3); shot("08-busca-vazia"); back(); tap("Limpar e ver em alta", wait=2)
+    tap("Eu", n=-1, wait=2); shot("09-eu"); tap("Histórico", wait=2); shot("09-historico"); back()
+    tap("Suas playlists", wait=2); shot("09-playlists"); back(); tap("Seu tempo de tela", wait=2); shot("09-tempo"); back()
+    swipe(500); tap("Ajustes", wait=1.5); shot("11-ajustes"); tap("Qualidade do vídeo", wait=.8); shot("11-ajustes-toast"); back()
+    tap("Início", n=-1, wait=2); tap("Notificações", wait=1.5); shot("11-notificacoes"); back(); shot("11-sino-lido")
+@step
+def provas():
+    start("cheio", 8)
+    for i in range(3): swipe(1300)
+    for i in range(6):
+        b = find("Shorts")
+        if b and 300 < b[1] < 1300: break
+        swipe(-400 if not b or b[1] < 300 else 400, y=900)
+    shot("31-shorts-titulo")
+    for i in range(12): swipe(1800, y=2050)
+    shot("31-fim-inicio")
+    tap("Explorar", n=-1, wait=3)
+    for i in range(9): swipe(1800, y=2050)
+    shot("31-fim-explorar")
+    tap("Inscrições", n=-1, wait=3)
+    for i in range(12): swipe(1800, y=2050)
+    shot("31-fim-inscricoes")
+    tap("Downloads", n=-1, wait=3); shot("32-baixados-item")
+    tap("Eu", n=-1, wait=2); tap("Vídeos curtidos", wait=2); shot("32-curtidos"); back()
+    # video (parado enquanto procura os textos: com o video andando o Android nao entrega a lista)
+    PAUSE = "input tap 260 1262"
+    tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); shot("34-tempo"); sh(PAUSE); time.sleep(1)
+    tap("…mais", exact=False, wait=1.5); swipe(500, y=1700); shot("34-descricao-aberta"); tap("Mostrar menos", exact=False); swipe(-900, y=1000)
+    for i in range(6): swipe(1300, y=2000)
+    shot("34-comentarios-fim")
+    for i in range(6): swipe(-1000, y=950)
+    sh("input tap 250 260"); time.sleep(.7); shot("35-controles"); sh("input tap 420 604"); time.sleep(2); shot("35-capitulos"); back(); time.sleep(1)
+    shot("35-depois"); tap("Ajustes do vídeo", wait=1.5); tap("Velocidade", wait=2); shot("35-velocidade"); back(); time.sleep(1)
+@step
+def gestos():
+    start("cheio", 8); swipe(700)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord --size 540x1200 --bit-rate 2500000 --time-limit 45 /sdcard/g.mp4"]); time.sleep(2)
+    b = find("Assistir Rito Riba — sessão acústica")
+    if b:
+        x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+        sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(2); tap("Salvar em Assistir mais tarde", wait=1.5)
+        sh("input swipe 540 420 540 1500 350"); time.sleep(1.5)
+        sh(f"input tap {x} {y}"); time.sleep(2.5); tap("Assistir", wait=3); back(); time.sleep(2)
+    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/g.mp4", f"{OUT}/gestos.mp4"])
+@step
+def final():
+    """the shrunk version, with real public content (no account)"""
+    P = "app.lumen.tube"
+    sh(f"am force-stop {PKG}")
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
+    say("abrindo", act, sh(f"am start -n {act}")); time.sleep(8); shot("20-final-0")
+    sh("input tap 930 2300"); time.sleep(12)
+    time.sleep(8); shot("20-final-inicio")
+    if tap("Assistir ", exact=False, wait=12): shot("20-final-capa"); tap("Assistir", wait=10); shot("20-final-video"); back()
+    for t in ("Inscrições", "Downloads", "Explorar", "Eu"): tap(t, n=-1, wait=5); shot("20-final-" + t.lower().replace("ç", "c").replace("õ", "o"))
+    tap("Ajustes"); shot("20-final-ajustes"); tap("Avançado", wait=3); shot("20-final-avancado"); back()
+    tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…"); sh("input text musica"); time.sleep(8); shot("20-final-busca")
+    say("processo vivo:", sh(f"pidof {P}").strip() or "NAO")
+@step
+def provas2():
+    start("cheio"); PAUSE = "input tap 260 1262"
+    tap("Explorar", n=-1, wait=2); tap("Pesquisar no Lumen…", wait=1); sh("input text game"); time.sleep(3); sh("input text play"); time.sleep(3); shot("33-busca-digitando")
+    sh("input keyevent 66"); time.sleep(3); shot("33-busca-lista")
+    tap("Limpar busca", wait=2); shot("33-busca-historico"); back(); time.sleep(1)
+    tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4)
+    sh(PAUSE); time.sleep(1)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord --bit-rate 3000000 --time-limit 32 /sdcard/f.mp4"]); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.4); sh("input tap 972 604"); time.sleep(4); shot("36-tela-cheia")
+    sh("(input tap 1900 540 &); sleep 0.12; input tap 1900 540"); shot("36-dois-toques"); time.sleep(2)
+    subprocess.Popen(["adb", "shell", "input swipe 500 850 500 300 2500"]); time.sleep(1.6); shot("36-brilho"); time.sleep(3)
+    subprocess.Popen(["adb", "shell", "input swipe 1900 850 1900 300 2500"]); time.sleep(1.6); shot("36-volume"); time.sleep(3)
+    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/f.mp4", f"{OUT}/tela-cheia.mp4"])
+    back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
+    tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
+
+ONLY = os.environ.get("PASSOS", "").split()
+for f in steps:
+    if ONLY and f.__name__ not in ONLY: continue
+    try: say("==", f.__name__); f()
+    except Exception as e: say("ERRO", f.__name__, repr(e))
+    crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    open(f"{OUT}/crash-{f.__name__}.txt", "w").write(crash[-12000:]); subprocess.run(["adb", "logcat", "-b", "crash", "-c"])

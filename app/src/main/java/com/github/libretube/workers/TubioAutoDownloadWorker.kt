@@ -47,11 +47,30 @@ class TubioAutoDownloadWorker(context: Context, params: WorkerParameters) : Coro
                 if (runCatching { Database.downloadDao().exists(videoId) }.getOrDefault(true)) continue
                 val data = runCatching { pickFormats(videoId) }.getOrNull() ?: continue
                 DownloadHelper.startDownloadService(applicationContext, data)
+                notifyNew(videoId, item)
                 started++
             }
         }
         PreferenceHelper.putLong(KEY_LAST, now)
         return Result.success()
+    }
+
+    /** "baixou, avisou": the general notice of new videos stays silent about these, so there is only one */
+    private fun notifyNew(videoId: String, item: StreamInfoItem) {
+        val c = applicationContext
+        if (!PreferenceHelper.getBoolean(com.github.libretube.constants.PreferenceKeys.NOTIFICATION_ENABLED, true)) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED && android.os.Build.VERSION.SDK_INT >= 33) return
+        val id = videoId.hashCode() // same id as the general notice: one replaces the other
+        val open = androidx.core.app.PendingIntentCompat.getActivity(c, id,
+            android.content.Intent(c, com.github.libretube.ui.activities.MainActivity::class.java).putExtra(com.github.libretube.constants.IntentData.videoId, videoId),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT, false)
+        val n = androidx.core.app.NotificationCompat.Builder(c, com.github.libretube.LibreTubeApp.PUSH_CHANNEL_NAME)
+            .setSmallIcon(com.github.libretube.R.drawable.ic_launcher_lockscreen)
+            .setContentTitle("${item.uploaderName} postou vídeo novo")
+            .setContentText("${item.name} · já está baixando")
+            .setContentIntent(open).setAutoCancel(true).build()
+        runCatching { androidx.core.app.NotificationManagerCompat.from(c).notify(id, n) }
     }
 
     /** best video up to 720p (mp4 first) + best audio (m4a first), same strings the download dialog uses */

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="SplashScreenTheme" parent="BaseTheme">
-        <item name="colorSurface">@android:color/white</item>
-        <item name="android:colorBackground">@android:color/white</item>
+        <item name="colorSurface">#050506</item>
+        <item name="android:colorBackground">#050506</item>
 
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_anim</item>
+        <item name="android:windowSplashScreenBackground">#050506</item>
+        <item name="android:windowBackground">#050506</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tubio_splash_empty</item>
     </style>
 </resources>

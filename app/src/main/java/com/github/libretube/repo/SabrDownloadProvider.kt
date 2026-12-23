@@ -38,6 +38,11 @@ class SabrDownloadProvider(
         sabrClient.selectFormat(streamRepresentation)
 
         downloadHandle = SabrDownloaderHandle(sabrClient, streamRepresentation)
+
+        // LUMEN TUBIO: segments are appended in order, so a half-done file can't be continued safely after a pause:
+        // start it again instead of writing the header twice in the middle of the file
+        downloadItem.currentDownloadPositionMillis = 0L
+        runCatching { java.nio.file.Files.newByteChannel(downloadItem.path, java.nio.file.StandardOpenOption.WRITE).use { it.truncate(0) } }
     }
 
     override suspend fun downloadNextChunk(
@@ -70,8 +75,10 @@ class SabrDownloadProvider(
             playbackSpeed = 1f,
             bufferedSegments = emptyList()
         )
+        val lastSegment = downloadHandle.sabrClient.getEndSegmentNumber(downloadHandle.streamRepresentation.formatId())
         val segment = downloadHandle.sabrClient.getNextSegment(request)
-            ?: return DownloadProgressResult.Failed
+            ?: return if (lastSegment != null && lastSegment > 1 && downloadHandle.nextSegmentNumber >= lastSegment) DownloadProgressResult.DownloadComplete
+            else DownloadProgressResult.Failed
 
         for (chunk in segment.data) {
             sink.write(chunk)
@@ -88,7 +95,7 @@ class SabrDownloadProvider(
         val endSegmentNumber = downloadHandle.sabrClient.getEndSegmentNumber(
             downloadHandle.streamRepresentation.formatId()
         )
-        return if (endSegmentNumber != null && downloadHandle.nextSegmentNumber < endSegmentNumber) {
+        return if (endSegmentNumber != null && downloadHandle.nextSegmentNumber <= endSegmentNumber) {
             val downloadedBytesLength = segment.data.sumOf { it.size }
             DownloadProgressResult.Progressed(downloadedBytesLength.toLong())
         } else {

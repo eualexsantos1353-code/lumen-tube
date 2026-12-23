@@ -23,6 +23,7 @@ import androidx.core.view.allViews
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.get
+import androidx.core.view.isGone
 import androidx.core.view.isNotEmpty
 import androidx.core.view.size
 import androidx.core.widget.NestedScrollView
@@ -56,8 +57,8 @@ import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.ui.dialogs.ErrorDialog
 import com.github.libretube.ui.dialogs.ImportTempPlaylistDialog
-import com.github.libretube.ui.extensions.applyTubioPill
-import com.github.libretube.ui.extensions.attachTubioCircles
+import com.github.libretube.ui.extensions.applyTubioRoom
+import com.github.libretube.ui.extensions.showTubioBarUnless
 import com.github.libretube.ui.extensions.applyTubioBottomRoom
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.fragments.DownloadsFragment
@@ -112,6 +113,13 @@ class MainActivity : AbstractPlayerHostActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
+        // LUMEN TUBIO: example content for the screenshots of the test build (never in the real app)
+        if (BuildConfig.DEBUG && intent?.getStringExtra("tubio_demo") != null) {
+            com.github.libretube.ui.tubio.TDemo.enabled = true
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                com.github.libretube.ui.tubio.TDemo.seed(applicationContext, intent?.getStringExtra("tubio_demo") == "cheio")
+            }
+        }
         super.onCreate(savedInstanceState)
 
         // show welcome activity on first app startup (or after the update to prospectively v32)
@@ -123,7 +131,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
 
         // show noInternet Activity if no internet available on app startup
-        if (!NetworkHelper.isNetworkAvailable(this)) {
+        if (!NetworkHelper.isNetworkAvailable(this) && !com.github.libretube.ui.tubio.TDemo.on) {
             val noInternetIntent = Intent(this, NoInternetActivity::class.java)
             startActivity(noInternetIntent)
             finish()
@@ -150,7 +158,7 @@ class MainActivity : AbstractPlayerHostActivity() {
                             paddingBottom
                         )
                     }
-                    binding.bottomNav.applyTubioPill(systemBarInsets.bottom) // LUMEN TUBIO
+                    binding.bottomNav.applyTubioRoom(systemBarInsets.bottom, binding.tubioBar) // LUMEN TUBIO
                     binding.root.viewTreeObserver.removeOnGlobalLayoutListener(this)
                 }
             })
@@ -189,8 +197,11 @@ class MainActivity : AbstractPlayerHostActivity() {
         val navHostFragment = binding.fragment.getFragment<NavHostFragment>()
         navController = navHostFragment.navController
         binding.bottomNav.setupWithNavController(navController)
-        binding.bottomNav.applyTubioPill() // LUMEN TUBIO (insets applied below)
-        binding.bottomNav.attachTubioCircles(binding.tubioNavAvatar)
+        // LUMEN TUBIO
+        binding.tubioBar.showTubioBarUnless {
+            isInPictureInPictureMode || binding.mainMotionLayout.progress < 0.5f &&
+                supportFragmentManager.findFragmentById(R.id.container) is com.github.libretube.ui.fragments.AudioPlayerFragment
+        }
         // content scrolls under the floating bar: add room at the bottom of every screen's list
         navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(object :
             androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
@@ -206,26 +217,25 @@ class MainActivity : AbstractPlayerHostActivity() {
                 }
             }
         }, true)
-        // "Eu" = Biblioteca/perfil (hidden from the pill); red ring while it is open
-        binding.tubioNavAvatar.setOnClickListener {
-            if (navController.currentDestination?.id != R.id.libraryFragment) binding.bottomNav.selectedItemId = R.id.libraryFragment
+        // LUMEN TUBIO: the approved bar; a tap on the open tab goes back to the top
+        binding.tubioBar.onTab = { id ->
+            // from the video screen: the video goes to the mini player and the tab opens
+            val fromVideo = binding.mainMotionLayout.progress < 0.5f && runOnPlayerFragment { minimize(); true }
+            if (fromVideo && navController.currentDestination?.id == id) Unit
+            else if (navController.currentDestination?.id == id) {
+                (navHostFragment.childFragmentManager.fragments.firstOrNull() as? com.github.libretube.ui.tubio.TScreen)?.scrollToTop()
+            } else binding.bottomNav.selectedItemId = id
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
-            binding.tubioNavAvatar.isActivated = dest.id == R.id.libraryFragment
-            // protótipo 2: cada aba com o próprio título grande
-            binding.toolbar.title = when (dest.id) {
-                R.id.subscriptionsFragment -> getString(R.string.subscriptions)
-                R.id.downloadsFragment -> getString(R.string.tubio_downloaded)
-                R.id.trendsFragment -> getString(R.string.tubio_explore)
-                R.id.libraryFragment -> ""
-                else -> getString(R.string.app_name)
-            }
+            binding.tubioBar.select(dest.id)
+            binding.tubioBar.refreshPhoto()
+            // the main screens draw their own big title; the others keep the app's top bar
+            binding.appBarLayout.isGone = dest.id in listOf(R.id.homeFragment, R.id.subscriptionsFragment,
+                R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment)
+            binding.toolbar.title = getString(R.string.app_name)
         }
-        com.github.libretube.helpers.TubioAccount.avatar.takeIf { it.isNotEmpty() }?.let {
-            val ring = (3 * resources.displayMetrics.density).toInt()
-            binding.tubioNavAvatar.setPadding(ring, ring, ring, ring)
-            com.github.libretube.helpers.ImageHelper.loadImage(it, binding.tubioNavAvatar)
-        }
+        com.github.libretube.ui.tubio.TToast.push(findViewById(android.R.id.content))
+        com.github.libretube.ui.tubio.TSplash.show(this)
 
         // save start tab fragment id and apply navbar style
         startFragmentId = try {
@@ -668,6 +678,19 @@ class MainActivity : AbstractPlayerHostActivity() {
         searchItem.collapseActionView()
 
         return item.onNavDestinationSelected(navController)
+    }
+
+    override fun onDestroy() {
+        com.github.libretube.ui.tubio.TToast.pop(findViewById(android.R.id.content))
+        super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // LUMEN TUBIO: always a black app, whatever the phone's theme is
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+        }
     }
 
     override fun onUserLeaveHint() {

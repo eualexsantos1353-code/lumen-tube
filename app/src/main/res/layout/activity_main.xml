@@ -10,13 +10,20 @@
     app:motionProgress="1"
     tools:context=".ui.activities.MainActivity">
 
+    <!-- LUMEN TUBIO: grouped, so that the top bar can really disappear on the main screens (MotionLayout would show it again) -->
+    <LinearLayout
+        android:id="@+id/tubioContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/transparent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        android:background="@android:color/transparent">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
@@ -28,51 +35,32 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/fragment"
+            android:name="androidx.navigation.fragment.NavHostFragment"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            app:defaultNavHost="true" />
+    </LinearLayout>
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:menu="@menu/bottom_menu"
         app:itemActiveIndicatorStyle="@style/TubioNavIndicator"
-        android:minHeight="0dp"
+        android:minHeight="92dp"
         app:itemIconGravity="top"
         app:itemGravity="center"
         app:itemIconSize="25dp"
         app:itemPaddingBottom="0dp"
         app:itemPaddingTop="0dp"
         app:labelVisibilityMode="unlabeled" />
-
-    <!-- LUMEN TUBIO: circles beside the floating pill (avatar = Ajustes, cast = Mandar pra TV); kept in sync with bottomNav -->
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/tubioNavAvatar"
-        android:layout_width="66dp"
-        android:layout_height="66dp"
-        android:background="@drawable/tubio_me_circle"
-        android:contentDescription="@string/tubio_me"
-        android:elevation="8dp"
-        android:padding="19dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/tubio_ic_user"
-        android:layout_marginEnd="10dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/bottomNav"
-        app:shapeAppearanceOverlay="@style/TubioCircle"
-        app:tint="@null" />
-
-
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/fragment"
-        android:name="androidx.navigation.fragment.NavHostFragment"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:defaultNavHost="true"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/appBarLayout" />
 
     <FrameLayout
         android:id="@+id/container"
@@ -83,4 +71,23 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- LUMEN TUBIO: the bar the user sees (pill + photo), also over the video screen; bottomNav only keeps the tabs
+         and the room for the mini player -->
+    <FrameLayout
+        android:id="@+id/tubioBarHost"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:elevation="24dp"
+        android:outlineProvider="none"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.github.libretube.ui.tubio.TNavBar
+            android:id="@+id/tubioBar"
+            android:layout_width="328dp"
+            android:layout_height="64dp"
+            android:layout_gravity="bottom|center_horizontal" />
+    </FrameLayout>
 </androidx.constraintlayout.motion.widget.MotionLayout>

@@ -9,11 +9,8 @@ import kotlinx.coroutines.withContext
 
 fun Context.toastFromMainThread(text: String) {
     Handler(Looper.getMainLooper()).post {
-        Toast.makeText(
-            this,
-            text,
-            Toast.LENGTH_SHORT
-        ).show()
+        // LUMEN TUBIO: the app's own white pill whenever a screen is open
+        if (!com.github.libretube.ui.tubio.TToast.show(text)) Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -23,7 +20,7 @@ fun Context.toastFromMainThread(stringId: Int) {
 
 suspend fun Context.toastFromMainDispatcher(text: String, length: Int = Toast.LENGTH_SHORT) {
     withContext(Dispatchers.Main) {
-        Toast.makeText(this@toastFromMainDispatcher, text, length).show()
+        if (!com.github.libretube.ui.tubio.TToast.show(text)) Toast.makeText(this@toastFromMainDispatcher, text, length).show()
     }
 }
 

@@ -252,6 +252,9 @@ fun String.toListLinkHandler() = with(JsonHelper.json.decodeFromString<TabData>(
     ListLinkHandler(originalUrl, url, id, contentFilters, sortFilter)
 }
 
+/** LUMEN TUBIO: until when the anonymous way is skipped after a "you're a bot" answer (this class is created again on every use) */
+@Volatile private var tubioBlockedUntil = 0L
+
 class NewPipeMediaServiceRepository : MediaServiceRepository {
     init {
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenGenerator());
@@ -285,6 +288,7 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
 
     /** LUMEN TUBIO: signed in -> the videos under the player are the account's own "A seguir", not the generic ones */
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
+        if (com.github.libretube.ui.tubio.TDemo.on) return@withContext com.github.libretube.ui.tubio.TDemo.streams(videoId)
         val acc = com.github.libretube.helpers.TubioAccount
         if (!acc.isLoggedIn) return@withContext playableStreams(videoId)
         val related = acc.scope.async(Dispatchers.IO) { runCatching { acc.related(videoId) }.getOrDefault(emptyList()) }
@@ -316,8 +320,14 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
             if ("LOGIN_REQUIRED" in text || "not a bot" in text) tubioBlockedUntil = System.currentTimeMillis() + 15 * 60_000L
         }
         // 2) blocked: play with the account
+        val scope = com.github.libretube.helpers.TubioAccount.scope
+        val details = scope.async(Dispatchers.IO) { runCatching { TubioDetails.load(videoId) }.getOrNull() }
         val acc = runCatching { TubioAuthStreams.streams(videoId, null) }
-        acc.getOrNull()?.let { return@withContext it }
+        acc.getOrNull()?.let { s ->
+            // likes, subscribers, description, date and chapters; never hold the video for long because of them
+            val d = kotlinx.coroutines.withTimeoutOrNull(4_000) { details.await() }
+            return@withContext if (d == null) s else runCatching { TubioDetails.fill(s, d) }.getOrDefault(s)
+        }
         tubioBlockedUntil = 0L
         val accErr = acc.exceptionOrNull()?.message?.take(220)
         android.util.Log.e("TubioPlayback", "account route failed: $accErr")
@@ -326,9 +336,6 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
             .exceptionOrNull()
         throw Exception("[Lumen] $accErr\n\n${np?.message?.take(120)}", np)
     }
-
-    /** until when the anonymous way is skipped after a "you're a bot" answer */
-    @Volatile private var tubioBlockedUntil = 0L
 
     private suspend fun getStreamsNewPipe(videoId: String): Streams = withContext(Dispatchers.IO) {
         val respAsync = async {
