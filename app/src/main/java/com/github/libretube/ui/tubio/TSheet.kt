@@ -121,8 +121,9 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
 }
 
 /** list of videos in a sheet (Histórico, Assistir depois, Vídeos curtidos) */
-class TListSheet(c: Context, title: String, private val emptyTitle: String, private val emptyText: String) : TSheet(c) {
+class TListSheet(c: Context, title: String, private var emptyTitle: String, private var emptyText: String) : TSheet(c) {
     init { title(title) }
+    fun whenEmpty(title: String, text: String) { emptyTitle = title; emptyText = text }
     fun show(items: List<com.github.libretube.api.obj.StreamItem>, extra: List<View> = emptyList()): TListSheet = apply {
         body.removeAllViews()
         if (items.isEmpty()) body.put(context.emptyBlock(emptyTitle, emptyText), MATCH)

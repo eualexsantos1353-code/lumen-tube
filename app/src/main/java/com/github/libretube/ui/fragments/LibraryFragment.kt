@@ -167,6 +167,7 @@ class LibraryFragment : TScreen() {
     /** Reads name/photo and adds the account's channels to the app's subscriptions (keeps the ones already there) */
     private fun syncAccount(showResult: Boolean) {
         val appCtx = context?.applicationContext ?: return
+        val subsModel = tubioSubsViewModel // taken now: this goes on after the screen is left
         handle?.setText(R.string.tubio_syncing)
         if (showResult) appCtx.tToast(appCtx.str(R.string.tubio_syncing))
         com.github.libretube.helpers.TubioAccount.scope.launch {
@@ -187,9 +188,9 @@ class LibraryFragment : TScreen() {
                 // "Assistir mais tarde" + account playlists into the app's playlists
                 runCatching { acc.syncPlaylists(appCtx) }
                 if (channels.isNotEmpty()) {
-                    tubioSubsViewModel.fetchSubscriptions(appCtx)
+                    subsModel.fetchSubscriptions(appCtx)
                     // normal refresh only: forcing every channel at once made YouTube suspicious of the connection
-                    tubioSubsViewModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.Automatically)
+                    subsModel.fetchFeed(appCtx, com.github.libretube.repo.FeedRefresh.Automatically)
                 }
                 withContext(Dispatchers.Main) { TState.refresh(); draw() }
             } catch (e: kotlinx.coroutines.CancellationException) {

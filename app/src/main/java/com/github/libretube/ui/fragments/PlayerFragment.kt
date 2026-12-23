@@ -494,6 +494,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
         }
 
+        // the page already has the red progress bar and the time: the ones over the video are for full screen only
+        commonPlayerViewModel.isFullscreen.observe(viewLifecycleOwner) { full ->
+            val controls = playerControlsBinding
+            controls.progressBar.isVisible = full
+            controls.exoTime.isVisible = full
+            (controls.exoTime.parent as View).translationY = if (full) 0f else -14f * resources.displayMetrics.density
+        }
+
         chaptersViewModel.chaptersLiveData.observe(viewLifecycleOwner) {
             binding.player.setCurrentChapterName()
             playerControlsBinding.exoProgress.setChapters(it.orEmpty())
@@ -572,11 +580,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             mediaControllerListener
         ) {
             if (_binding == null) {
-                playerController.sendCustomCommand(
+                // closed before it was ready: "playerController" doesn't exist yet, only the one that just arrived
+                it.sendCustomCommand(
                     AbstractPlayerService.stopServiceCommand,
                     Bundle.EMPTY
                 )
-                playerController.release()
+                it.release()
                 return@startMediaService
             }
 
@@ -671,6 +680,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 }
 
                 updateMaxSheetHeight()
+                refitVideoSoon()
             }
         })
 
@@ -811,6 +821,31 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             p.measure(View.MeasureSpec.makeMeasureSpec(p.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(p.height, View.MeasureSpec.EXACTLY))
             p.layout(p.left, p.top, p.right, p.bottom)
         }
+        // coming back from the mini player the picture could keep the small size: it must always touch two of the edges
+        val frame = p.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame) ?: return
+        if (p.width > 0 && !p.isInLayout && frame.width < p.width - 3 && frame.height < p.height - 3) {
+            frame.forceLayout(); p.forceLayout()
+            p.measure(View.MeasureSpec.makeMeasureSpec(p.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(p.height, View.MeasureSpec.EXACTLY))
+            p.layout(p.left, p.top, p.right, p.bottom)
+        }
+    }
+
+    /**
+     * The video is drawn by the system on its own layer, which can miss the last step of an animation and stay small
+     * in the corner. Moving its edge for one frame makes the system place it again.
+     */
+    private fun refitVideo() {
+        val v = _binding?.player?.videoSurfaceView ?: return
+        if (v.width < 8 || !v.isAttachedToWindow) return
+        v.layout(v.left, v.top, v.right - 2, v.bottom)
+        v.postOnAnimation {
+            val box = v.parent as? View ?: return@postOnAnimation
+            v.layout(0, 0, box.width, box.height)
+        }
+    }
+    private fun refitVideoSoon() {
+        handler.postDelayed({ refitVideo() }, 60)
+        handler.postDelayed({ refitVideo() }, 450)
     }
     private val playerLayoutCheck = android.view.ViewTreeObserver.OnPreDrawListener { layoutPlayerIfNeeded(); true }
 
@@ -968,6 +1003,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         openOrCloseFullscreenDialog(false)
 
         binding.player.updateMarginsByFullscreenMode()
+
+        refitVideoSoon()
 
         // set status bar icon color back to theme color after fullscreen dialog closed!
         windowInsetsControllerCompat.isAppearanceLightStatusBars = false
@@ -1438,6 +1475,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        refitVideoSoon()
         if (isInPictureInPictureMode) {
             // hide and disable exoPlayer controls
             disableController()
@@ -1559,7 +1597,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     override fun onDestroyView() {
         nextSheet?.dismissNow(); nextSheet = null
-        binding.playerMotionLayout.viewTreeObserver.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
+        _binding?.playerMotionLayout?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
         super.onDestroyView()
         _binding = null
     }

@@ -12,7 +12,7 @@ def sh(c, **k): return subprocess.run(["adb", "shell", c], capture_output=True, 
 def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def nodes():
     for _ in range(3):
-        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml")
+        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
         if "<node" in x: break
         time.sleep(1)
     out = []
@@ -38,7 +38,7 @@ def swipe(dy, x=540, y=1500): sh(f"input swipe {x} {y} {x} {y-dy} 500"); time.sl
 def back(): sh("input keyevent 4"); time.sleep(1.2)
 def start(mode, wait=6):
     if find("Wait"): tap("Wait")
-    sh(f"am force-stop {PKG}"); act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    sh(f"am force-stop {PKG}"); act = (sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines() or [f"{PKG}/com.github.libretube.Default"])[-1]
     say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
 size = sh("wm size"); say(size)
 sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
@@ -161,6 +161,60 @@ def provas2():
     rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/f.mp4", f"{OUT}/tela-cheia.mp4"])
     back(); time.sleep(3); shot("36-voltou"); sh(PAUSE); time.sleep(1)
     tap("Ajustes do vídeo", wait=1.5); tap("Janela flutuante", wait=4); shot("37-pip"); sh("input keyevent 3"); time.sleep(3); shot("37-pip-inicio")
+
+@step
+def barra():
+    start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.7); shot("50-uma-barra"); sh("input tap 972 645"); time.sleep(3); shot("50-tela-cheia"); sh("input tap 1100 300"); time.sleep(.8); shot("50-tela-cheia-controles")
+@step
+def listas():
+    start("cheio"); tap("Eu", n=-1, wait=2); tap("Suas playlists", wait=.4); shot("51-playlists-buscando"); time.sleep(2); shot("51-playlists"); tap("Louvores", wait=2); shot("51-playlist-aberta")
+def big(name):
+    """the picture must reach the right side of the 16:9 area"""
+    from PIL import Image
+    shot(name); im = Image.open(f"{OUT}/{name}.png").convert("RGB")
+    pts = [im.getpixel((x, y)) for x in (60, 540, 1000) for y in (260, 640)]
+    say("IMAGEM GRANDE", name, "ok" if all(max(p) > 45 for p in pts) else f"PEQUENA {pts}")
+@step
+def tamanho():
+    start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=5); big("52-antes")
+    for i, w in enumerate((.3, .8, 1.5, .15, 2.5, .5)):
+        sh("input keyevent 4"); time.sleep(w + .5)
+        if i == 2: shot("52-mini")
+        sh("input tap 500 2000"); time.sleep(2.2); big(f"52-volta-{i}")
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    for i, w in enumerate((3, 1.2, 5)):
+        sh("input keyevent 3"); time.sleep(w)
+        if i == 0: shot("52-flutuante")
+        sh(f"am start -n {act}"); time.sleep(3); big(f"52-pip-{i}")
+    for i in range(2):
+        sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 645"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
+def run_tabs(pkg, extra="", rounds=6):
+    """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
+    xs = [207, 371, 535, 700, 898]; dead = 0
+    for k in range(rounds):
+        sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(1.6 + k * .35); pid = sh(f"pidof {pkg}").strip()
+        for t in (1, 0, 3, 0, 4, 0, 2, 3, 1, 0): sh(f"input tap {xs[t]} 2213"); time.sleep(.12 + .2 * (k % 4))
+        time.sleep(3); now = sh(f"pidof {pkg}").strip()
+        if not pid or now != pid: dead += 1
+    say("TROCA DE ABAS", pkg, "quedas:", dead)
+def run_monkey(pkg, extra=""):
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
+    for seed in (7, 23, 303, 404):
+        sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(5)
+        r = subprocess.run(["adb", "shell", f"monkey -p {pkg} -s {seed} --throttle 90 --pct-syskeys 0 --pct-appswitch 2 --pct-touch 55 --pct-motion 30 --ignore-timeouts -v 700"], capture_output=True, text=True, timeout=150)
+        t = r.stdout + r.stderr; say("MACACO", pkg, seed, "QUEDA" if "CRASH" in t else "ok", (re.findall(r"// Long Msg.*", t) or [""])[0])
+@step
+def abas(): run_tabs(PKG, "--es tubio_demo cheio"); shot("40-abas")
+@step
+def macaco(): run_monkey(PKG, "--es tubio_demo cheio"); shot("40-macaco")
+@step
+def abasfinal():
+    P = "app.lumen.tube"; sh(f"am force-stop {PKG}")
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {P}").strip().splitlines()[-1]
+    sh(f"am start -n {act}"); time.sleep(8); sh("input tap 930 2300"); time.sleep(4)
+    run_tabs(P); shot("41-abas-final"); run_monkey(P); shot("41-macaco-final")
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in steps:

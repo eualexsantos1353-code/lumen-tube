@@ -81,7 +81,8 @@ object NavigationHelper {
 
                 true
             } catch (e: Exception) {
-                this.onDestroy()
+                // a second video tapped before the first one was ready: the player is simply replaced below
+                // (destroying it by hand here made the real removal crash)
                 false
             }
         }
