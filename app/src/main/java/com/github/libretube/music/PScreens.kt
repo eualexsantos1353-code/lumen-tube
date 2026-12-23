@@ -267,7 +267,7 @@ class VibePageFragment : MScreen() {
             val a = requireActivity() as com.github.libretube.ui.base.BaseActivity
             if (!VNotice.allowed(ctx)) vLink("Os avisos estão bloqueados", "O celular ainda não deixa o Vibe avisar. Toca pra liberar") { VNotice.explain(a) }
             vLink("Testar aviso", "Manda um aviso agora, pra ver se chega neste celular") { VNotice.test(a) }
-            vLink("Conferir agora", if (VNotice.last == 0L) "Ainda não conferiu nenhuma vez" + VNotice.watching() else "Última conferência " + TFmt.ago(VNotice.last).let { if (it == "agora") "agora há pouco" else it } + VNotice.watching() { VNotice.checkNow(ctx); ctx.tToast("Conferindo. Se tiver novidade, o aviso chega em instantes") }
+            vLink("Conferir agora", if (VNotice.last == 0L) "Ainda não conferiu nenhuma vez" + VNotice.watching() else "Última conferência " + TFmt.ago(VNotice.last).let { if (it == "agora") "agora há pouco" else it } + VNotice.watching()) { VNotice.checkNow(ctx); ctx.tToast("Conferindo. Se tiver novidade, o aviso chega em instantes") }
             vLink("Conferir com o app fechado", if (VNotice.xiaomi) "Ajustes do Xiaomi que deixam o aviso chegar" else "Bateria e segundo plano") { VNotice.background(a) }
         }, 10),
         if (MApi.signedIn) group("Conta") { vSwitch("Gravar músicas no histórico da conta", "O que você ouve aqui pode mudar as recomendações do modo Vídeo", MLib.history) { MLib.history = it } } else null,

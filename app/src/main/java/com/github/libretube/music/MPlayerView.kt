@@ -237,7 +237,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             val at = l.lines.indexOfLast { it.ms <= p + 150 }; val from = (at - 1).coerceAtLeast(0)
             val p2 = if (V.translate) pt else null
             lines.forEachIndexed { i, v -> val k = from + i; val t = l.lines.getOrNull(k)?.text?.takeIf { p2 == null || i < 4 }; v.visibility = if (t == null) GONE else VISIBLE; val o = t?.ifEmpty { "♪" }.orEmpty(); val y = p2?.getOrNull(k)?.takeIf { it.isNotBlank() && !it.equals(o, true) }; val x = if (y == null) o else "$o\n$y"
-                if (v.text.toString() != x) { v.maxLines = if (y == null) 2 else 4; v.text = if (y == null) x else android.text.SpannableString(x).apply { setSpan(android.text.style.RelativeSizeSpan(.8f), o.length, x.length, 0); setSpan(android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), o.length, x.length, 0) } } v.setTextColor(if (k == at) G.text else G.faint) }
+                if (v.text.toString() != x) { v.maxLines = if (y == null) 2 else 4; v.text = if (y == null) x else android.text.SpannableString(x).apply { setSpan(android.text.style.RelativeSizeSpan(.8f), o.length, x.length, 0); setSpan(android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), o.length, x.length, 0) } }; v.setTextColor(if (k == at) G.text else G.faint) }
         }
     }
     private fun goArtist() { val s = Mus.song ?: return; val id = s.artistId ?: run { a.tToast("Essa música não diz qual é o artista no YouTube Music"); return }; close(); MHost.of(a)?.open(MCard(id, "artist", s.artist.substringBefore(","))) }

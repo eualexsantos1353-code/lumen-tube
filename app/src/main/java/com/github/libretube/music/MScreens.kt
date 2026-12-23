@@ -228,7 +228,8 @@ class MusicSearchFragment : MScreen() {
                 if (f != null && f.songs.isNotEmpty()) { if (whole) out += head("Músicas"); f.songs.forEach { s -> out += TItem.Track(s) { used(); host?.play(listOf(s), 0, "Pesquisar") } } }
                 fun cards(t: String, l: List<MCard>) { if (l.isNotEmpty()) { if (whole) out += head(t); l.forEach { c -> out += TItem.Lib(c.title, c.sub, c.art, c.kind == "artist") { used(); open(c) } } } }
                 if (f != null) { cards("Artistas", f.artists); cards("Álbuns", f.albums); cards("Playlists", f.lists) }
-                if (whole) { fun to(k: String): () -> Unit = { cat = k; chips.select(cats.indexOf(k)); draw(); list?.scrollToPosition(0) }; out += more.videoRows(false, to("Vídeos")); out += more.podRows(false, to("Podcasts")) }
+                fun to(k: String): () -> Unit = { cat = k; chips.select(cats.indexOf(k)); draw(); list?.scrollToPosition(0) }
+                if (whole) { out += more.videoRows(false, to("Vídeos")); out += more.podRows(false, to("Podcasts")) }
             }
         }
         list?.show(out)

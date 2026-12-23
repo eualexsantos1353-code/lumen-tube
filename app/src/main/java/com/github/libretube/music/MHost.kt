@@ -56,7 +56,6 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         Mus.onStart = { if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
         Mus.openEnd = { if (full.opened) full.openQueue(atEnd = true) }
         nav.addOnDestinationChangedListener { _, d, _ -> agree(d.id); content.post { mini() } }
-        a.findViewById<View>(R.id.fragment).foreground = veil
         a.supportFragmentManager.registerFragmentLifecycleCallbacks(object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
             override fun onFragmentViewCreated(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment, v: View, s: android.os.Bundle?) { mini() }
             override fun onFragmentDestroyed(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment) { content.post { mini() } }
@@ -69,7 +68,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
 
     /** the screen was built again (theme, language): the place where the user was comes back by itself */
-    fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)); started = true; nav.currentDestination?.id?.let { agree(it) } }
+    fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)); a.findViewById<View>(R.id.fragment).foreground = veil; started = true; nav.currentDestination?.id?.let { agree(it) } }
     private var started = false
     /** the bar always shows the mode of the tab on the screen, whatever way led to it */
     private fun agree(id: Int) {
@@ -137,7 +136,10 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
      * The tabs always stand right over Início do Vídeo, and no stack is ever saved and given back: the saved one of a mode
      * used to come back inside another mode, with the bar of one and the screen of the other.
      */
-    private fun go(id: Int, args: android.os.Bundle?) = if (id == R.id.homeFragment) { if (!nav.popBackStack(id, false)) nav.navigate(id) } else nav.navigate(id, args, navOptions { popUpTo(R.id.homeFragment); launchSingleTop = true })
+    private fun go(id: Int, args: android.os.Bundle?) {
+        if (id != R.id.homeFragment) nav.navigate(id, args, navOptions { popUpTo(R.id.homeFragment); launchSingleTop = true })
+        else if (!nav.popBackStack(id, false)) nav.navigate(id)
+    }
 
     /** leaving the app during a clip: it goes on in a small window, if the user turned that on */
     fun leaving() {
