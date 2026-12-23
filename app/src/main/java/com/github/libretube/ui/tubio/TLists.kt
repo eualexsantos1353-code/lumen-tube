@@ -26,12 +26,35 @@ object TLists {
         }
     }
 
+    /** two parts, never mixed: a like given here stays on this phone, the ones of the account are only read */
     fun liked(a: Activity) {
         TState.scope.launch {
-            val items = runCatching { TState.likedVideos() }.getOrDefault(emptyList())
-            if (!(a.isFinishing || a.isDestroyed)) TListSheet(a, "Vídeos curtidos", "Nada aqui ainda", "Curte um vídeo e ele aparece aqui.").show(items)
+            val mine = runCatching { TState.likedVideos() }.getOrDefault(emptyList())
+            if (a.isFinishing || a.isDestroyed) return@launch
+            val sheet = TSheet(a)
+            sheet.title("Vídeos curtidos")
+            fun head(t: String, n: Int) = sheet.body.put(a.tText(if (n > 0) "$t · $n" else t, 18f, 900).apply { padDp(22, 14, 22, 8) }, MATCH)
+            fun note(t: String) = a.tText(t, 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 4, 22, 14) }
+            fun rows(box: android.widget.LinearLayout, l: List<com.github.libretube.api.obj.StreamItem>) = l.forEach { i ->
+                box.addView(TNextItem(a).apply { bind(i) { sheet.dismiss(); a.openVideo(i) } }, android.widget.LinearLayout.LayoutParams(MATCH, WRAP))
+            }
+            head("Neste celular", mine.size)
+            if (mine.isEmpty()) sheet.body.put(note("Curte um vídeo no Lumen e ele aparece aqui."), MATCH) else rows(sheet.body, mine)
+            val online = TubioAccount.isLoggedIn || TDemo.on
+            val box = a.col()
+            if (online) { head("Da sua conta", 0); box.put(note("Buscando na sua conta…"), MATCH); sheet.body.put(box, MATCH) }
+            sheet.show()
+            if (!online) return@launch
+            val got = runCatching { if (TDemo.on) { kotlinx.coroutines.delay(700); TDemo.recs().drop(3).take(3) } else TubioAccount.likedVideos() }
+            if (!sheet.isShowing) return@launch
+            box.removeAllViews()
+            val l = got.getOrDefault(emptyList()).take(200)
+            if (l.isEmpty()) box.put(note(reason("os curtidos", got.exceptionOrNull())), MATCH) else rows(box, l)
         }
     }
+
+    private fun reason(what: String, e: Throwable?) =
+        if (e != null) "Não deu pra ler $what da conta agora (" + (e.message ?: e.javaClass.simpleName).take(80) + ")" else "O YouTube não devolveu nada em $what desta conta."
 
     private var accountLists: List<TubioAccount.AccountPlaylist> = emptyList()
 
@@ -65,7 +88,9 @@ object TLists {
             }
             val online = TubioAccount.isLoggedIn || TDemo.on
             draw(accountLists, if (online && accountLists.isEmpty()) "Buscando na sua conta…" else "")
-            sheet.show(saved, listOf(box))
+            val laterNote = a.tText("Buscando o Assistir depois da sua conta…", 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 8, 22, 0) }
+            sheet.inOrder = true
+            sheet.show(saved, if (online) listOf(laterNote, box) else listOf(box))
             if (!online) return@launch
             val got = runCatching { if (TDemo.on) TDemo.playlists() else TubioAccount.accountPlaylists() }
             got.getOrNull()?.let { accountLists = it }
@@ -75,18 +100,19 @@ object TLists {
                 accountLists.isEmpty() -> "O YouTube não devolveu nenhuma playlist desta conta."
                 else -> ""
             })
-            if (TDemo.on) return@launch
             // what was saved for later on the TV or in the official app
-            val have = saved.mapNotNull { it.url?.toID() }.toSet()
-            val more = runCatching { TubioAccount.watchLater() }.getOrDefault(emptyList()).filter { it.url?.toID() !in have }
-            if (more.isNotEmpty() && sheet.isShowing) sheet.show(saved + more, listOf(box))
+            val later2 = runCatching { if (TDemo.on) TDemo.recs().takeLast(2) else TubioAccount.watchLater() }
+            if (!sheet.isShowing) return@launch
+            val account = later2.getOrDefault(emptyList())
+            if (account.isEmpty()) { laterNote.text = reason("o Assistir depois", later2.exceptionOrNull()); return@launch }
+            sheet.show((account + saved).distinctBy { it.url?.toID() }, listOf(box))
         }
     }
 
     /** one playlist of the account, plus what was added to its copy on this phone */
     private fun accountList(a: Activity, p: TubioAccount.AccountPlaylist, localId: String?) {
         if (a.isFinishing || a.isDestroyed) return
-        val sheet = TListSheet(a, p.title, "Carregando…", "Buscando na sua conta").show(emptyList())
+        val sheet = TListSheet(a, p.title, "Carregando…", "Buscando na sua conta").apply { inOrder = true }.show(emptyList())
         TState.scope.launch {
             val got = runCatching { if (TDemo.on) TDemo.recs().take(4) else TubioAccount.playlistVideos(p.browseId) }
             val mine = if (localId == null) emptyList() else withContext(Dispatchers.IO) {

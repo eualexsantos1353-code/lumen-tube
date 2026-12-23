@@ -26,8 +26,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** opening a video always shows the cover first; it only plays after "Assistir" */
-fun Context.openVideo(item: StreamItem, offline: Boolean = false, autoStart: Boolean = false) {
+fun Context.openVideo(item: StreamItem, offline: Boolean = false, autoStart: Boolean = false, list: List<StreamItem>? = null) {
     val id = item.url?.toID() ?: return
+    if (list != null) TSeq.set(list) else if (!TSeq.has(id)) TSeq.clear()
+    // Shorts have their own screen; inside a playlist they play like the rest of it
+    if (item.isShort && !offline && list == null) { TShorts.open(this, item); return }
+    TShorts.cancel()
     if (autoStart) TPlay.startNext()
     TPlay.item = item
     NavigationHelper.navigateVideo(this, PlayerData(videoId = id, isOffline = offline))

@@ -183,6 +183,7 @@ class HomeFragment : TScreen() {
         chShown = chronological.take(10)
         chShown.size.let { if (it > 0) { chRow.show(it); out += TItem.Block(chSec) } }
         shShown = shorts
+        TShorts.feed = if (TubioHidden.hideShorts) emptyList() else feed.filter { it.isShort }.take(60)
         if (shShown.isNotEmpty()) { shRow.show(shShown.size); out += TItem.Block(shSec) }
         if (visible.size > 3) {
             out += TItem.Block(title("Mais pra você"))

@@ -23,7 +23,7 @@ object TTv {
         val sheet = TSheet(c)
         var job: Job? = null
         sheet.title("Conectar com a TV")
-        val steps = listOf("Abre o Lumen Tubio na TV", "Vai em Ajustes › Controle remoto", "Digita aqui o código que aparecer lá")
+        val steps = listOf("Abre o Lumen Tubio na TV", "Vai em Ajustes › Controle remoto › Conectar com código de TV", "Digita aqui o código que aparecer lá")
         steps.forEachIndexed { i, s ->
             sheet.body.put(c.row {
                 padDp(22, 6, 22, 6)

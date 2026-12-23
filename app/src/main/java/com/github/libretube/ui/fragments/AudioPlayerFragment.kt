@@ -174,8 +174,7 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
         binding.playbackOptions.setOnClickListener {
             playerController?.let {
-                PlaybackOptionsSheet(it)
-                    .show(childFragmentManager)
+                com.github.libretube.ui.tubio.TSpeedSheet(requireContext(), it).show()
             }
         }
 
@@ -200,13 +199,8 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         }
 
         binding.openChapters.setOnClickListener {
-            ChaptersBottomSheet()
-                .apply {
-                    arguments = bundleOf(
-                        IntentData.duration to playerController?.duration?.div(1000)
-                    )
-                }
-                .show(childFragmentManager)
+            val p = playerController ?: return@setOnClickListener
+            com.github.libretube.ui.tubio.TChaptersSheet(requireContext(), chaptersModel.chapters, p.duration.coerceAtLeast(0) / 1000, p.currentPosition / 1000) { p.seekTo(it) }.show()
         }
 
         binding.miniPlayerClose.setOnClickListener {

@@ -179,7 +179,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         object : Dialog(requireContext(), android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
             @Deprecated("Deprecated in Java", ReplaceWith("onbackpressedispatcher and callback"))
             override fun onBackPressed() {
-                unsetFullscreen()
+                if (shorts != null) leaveShorts() else unsetFullscreen()
             }
 
             override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
@@ -263,6 +263,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             // check if video has ended, next video is available and autoplay is enabled/the video is part of a played playlist.
             if (playbackState == Player.STATE_ENDED) {
                 playerBackgroundBinding.sbSkipBtn.isGone = true
+                // a Short starts over; the next one only comes with the finger
+                if (shorts != null) { playerController.seekTo(0); playerController.play(); return }
+                // a playlist goes on by itself, without asking
+                if (com.github.libretube.ui.tubio.TSeq.next(videoId) != null && PlayerHelper.autoPlayEnabled && !playerController.currentTracks.isEmpty) { goNext(); return }
 
                 // LUMEN TUBIO: "Próximo vídeo" sheet while the page is open; straight to the next one otherwise
                 // if the current tracks are empty, the player is transitioning at the moment
@@ -494,13 +498,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
         }
 
-        // the page already has the red progress bar and the time: the ones over the video are for full screen only
-        commonPlayerViewModel.isFullscreen.observe(viewLifecycleOwner) { full ->
-            val controls = playerControlsBinding
-            controls.progressBar.isVisible = full
-            controls.exoTime.isVisible = full
-            (controls.exoTime.parent as View).translationY = if (full) 0f else -14f * resources.displayMetrics.density
-        }
+        binding.player.onQueue = { page.queueAfter(null).firstOrNull()?.let { openNextSheet(it) } ?: requireContext().tToast("Não tem próximo vídeo na fila") }
+        binding.player.onTv = { pageHost.sendToTv() }
 
         chaptersViewModel.chaptersLiveData.observe(viewLifecycleOwner) {
             binding.player.setCurrentChapterName()
@@ -521,7 +520,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             }
         } else null
         // LUMEN TUBIO: a finished download plays from the phone, without asking
-        if (localDownloadVersion != null && localDownloadVersion.downloadItems.isNotEmpty() && localDownloadVersion.downloadItems.all { it.isFinished }) {
+        if (!com.github.libretube.ui.tubio.TShorts.waiting && localDownloadVersion != null && localDownloadVersion.downloadItems.isNotEmpty() && localDownloadVersion.downloadItems.all { it.isFinished }) {
             isOffline = true
         }
         attachToPlayerService(if (isOffline) playerData.copy(isOffline = true) else playerData, createNewSession)
@@ -555,6 +554,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
 
         toggleVideoInfoVisibility(false)
+        if (createNewSession) enterShorts()
     }
 
     private fun attachToPlayerService(playerData: PlayerData, startNewSession: Boolean) {
@@ -653,7 +653,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     // re-enable captions
                     binding.player.updateCurrentSubtitle(viewModel.currentCaptionId)
                     if (!playerBackgroundBinding.errorNoticeLayout.root.isVisible) {
-                        binding.player.useController = true
+                        binding.player.useController = shorts == null
                     }
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText
                         .isVisible = true
@@ -803,7 +803,63 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     private fun goNext() {
         val next = PlayingQueue.getNext() ?: page.queueAfter(null).firstOrNull { !it.isLive }?.url?.toID()
-        if (next != null) playOther(next)
+        if (next != null) {
+            com.github.libretube.ui.tubio.TSeq.after(videoId).firstOrNull { it.url?.toID() == next }?.let { page.preview(next, it) }
+            playOther(next)
+        }
+    }
+
+    // ---------------- LUMEN TUBIO: Shorts ----------------
+    private var shorts: com.github.libretube.ui.tubio.TShortsView? = null
+
+    /** the tall screen lives in the same full screen window as the video, over it */
+    private fun enterShorts() {
+        val start = com.github.libretube.ui.tubio.TShorts.take() ?: return
+        val view = com.github.libretube.ui.tubio.TShortsView(requireActivity(), start, object : com.github.libretube.ui.tubio.TShortsView.Host {
+            override fun play(item: com.github.libretube.api.obj.StreamItem) {
+                val id = item.url?.toID() ?: return
+                if (id == videoId || !::playerController.isInitialized) return
+                com.github.libretube.ui.tubio.TPlay.release()
+                playVideo(id)
+            }
+            override fun pause() { if (::playerController.isInitialized) playerController.pause() }
+            override fun toggle() { if (::playerController.isInitialized) playerController.togglePlayPauseState() }
+            override fun state(): com.github.libretube.ui.tubio.TShortsView.Now? {
+                if (_binding == null || !::playerController.isInitialized || !playerController.isConnected) return null
+                val size = playerController.videoSize
+                return com.github.libretube.ui.tubio.TShortsView.Now(videoId, playerController.isPlaying, playerController.playWhenReady,
+                    playerController.currentPosition, playerController.duration, size.width, size.height,
+                    playerController.playerError != null)
+            }
+            override fun fill(on: Boolean) {
+                val mode = if (on) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                if (binding.player.resizeMode != mode) binding.player.resizeMode = mode
+            }
+            override fun leave() = leaveShorts()
+            override fun share(item: com.github.libretube.api.obj.StreamItem) = ShareHelper.shareLink(childFragmentManager, requireContext(), item.url.orEmpty().toID(),
+                ShareObjectType.VIDEO, ShareData(title = item.title, previewImageUrl = item.thumbnail))
+        })
+        shorts = view
+        binding.player.keepResizeChoice = false
+        showCover(false)
+        if (commonPlayerViewModel.isFullscreen.value != true) setFullscreen()
+        baseActivity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        disableController()
+        fullscreenDialog.addContentView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        view.start()
+    }
+
+    private fun leaveShorts() {
+        val view = shorts ?: return
+        shorts = null
+        view.stop()
+        (view.parent as? ViewGroup)?.removeView(view)
+        if (_binding == null) return
+        if (::playerController.isInitialized) playerController.pause()
+        // the page under it is not shown on the way out
+        binding.root.alpha = 0f
+        unsetFullscreen()
+        killPlayerFragment()
     }
 
     /** a downloaded video runs in the offline player, which can't open an online one: start over in that case */
@@ -974,6 +1030,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private fun updateFullscreenOrientation() {
         if (PlayerHelper.autoFullscreenEnabled || !this::streams.isInitialized) return
 
+        if (shorts != null) return
         baseActivity.requestedOrientation = PlayerHelper.getFullscreenOrientation(streams.isShort)
     }
 
@@ -1250,6 +1307,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
      * video, i.e. either both are online or both are offline.
      */
     fun playVideo(videoId: String) {
+        // a Short opened while something else was playing
+        if (shorts == null && com.github.libretube.ui.tubio.TShorts.waiting) enterShorts()
         // LUMEN TUBIO: opened from a card while another one was playing -> its cover
         if (com.github.libretube.ui.tubio.TPlay.holding) {
             playerController.pause()
@@ -1309,7 +1368,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             // show controllers when not in picture in picture mode
             val inPipMode = PictureInPictureCompat.isInPictureInPictureMode(requireActivity())
             if (!inPipMode) {
-                binding.player.useController = true
+                binding.player.useController = shorts == null
             }
         }
 
@@ -1344,7 +1403,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             playerControlsBinding.exoProgress.addSeekBarListener(listener)
         }
 
-        if (binding.playerMotionLayout.progress == 0f && PlayerHelper.autoFullscreenShortsEnabled && streams.isShort) {
+        if (shorts == null && binding.playerMotionLayout.progress == 0f && PlayerHelper.autoFullscreenShortsEnabled && streams.isShort) {
             setFullscreen()
         }
 
@@ -1377,7 +1436,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             // could fail if the video already got closed before
             runCatching {
                 playerBackgroundBinding.autoplayCountdown.isGone = true
-                binding.player.useController = true
+                binding.player.useController = shorts == null
             }
         }
         playerBackgroundBinding.autoplayCountdown.startCountdown {
@@ -1485,9 +1544,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             playerBackgroundBinding.sbSkipBtn.isGone = true
 
             openOrCloseFullscreenDialog(true)
+            shorts?.isVisible = false
             pipActivity = activity
         } else {
-            binding.player.useController = true
+            binding.player.useController = shorts == null
+            shorts?.let { it.isVisible = true; it.bringToFront() }
 
             // close button got clicked in PiP mode
             // pause the video and keep the app alive
@@ -1598,6 +1659,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     override fun onDestroyView() {
         nextSheet?.dismissNow(); nextSheet = null
+        shorts?.stop(); shorts = null
         _binding?.playerMotionLayout?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
         super.onDestroyView()
         _binding = null

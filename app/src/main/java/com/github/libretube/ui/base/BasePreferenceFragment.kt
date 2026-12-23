@@ -28,6 +28,8 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        com.github.libretube.ui.tubio.TPrefs.style(listView)
+        setDivider(null)
         // add bottom padding to the list, to ensure that the last item is not overlapped by the system bars
         listView.onSystemInsets { v, systemInsets ->
             v.updatePadding(bottom = v.paddingBottom + systemInsets.bottom)

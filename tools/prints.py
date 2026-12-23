@@ -193,8 +193,38 @@ def tamanho():
 def novas():
     start("cheio"); tap("Mandar pra TV", wait=2.5); shot("60-tv-vazio"); sh("input text 12345"); time.sleep(1); shot("60-tv-digitando"); sh("input text 6789012"); time.sleep(4); shot("60-tv-erro"); back(); time.sleep(.6); back(); time.sleep(1)
     tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
-    sh("input tap 250 260"); time.sleep(.7); shot("61-pagina"); sh("input tap 972 645"); time.sleep(3.5); shot("61-cheia-limpa"); sh("input tap 1100 250"); time.sleep(.8); shot("61-cheia")
-    sh("input tap 1100 250"); time.sleep(1); sh("input tap 1100 250"); time.sleep(.5); sh("input tap 330 100"); time.sleep(.8); shot("61-travada")
+    sh("input tap 250 260"); time.sleep(.7); shot("61-pagina"); tap("Tela cheia", wait=3.5) or sh("input tap 990 640"); time.sleep(3); shot("61-cheia-limpa"); sh("input tap 1100 250"); time.sleep(.8); shot("61-cheia")
+    sh("input tap 1100 250"); time.sleep(1); sh("input tap 1100 250"); time.sleep(.3); tap("Velocidade", wait=1.5); shot("61-velocidade"); back()
+    sh("input tap 1100 250"); time.sleep(.3); tap("Opções do player", wait=1.5); shot("61-opcoes"); back()
+    sh("input tap 1100 250"); time.sleep(.3); tap("Fila", wait=1.5); shot("61-fila"); back()
+    sh("input tap 1100 250"); time.sleep(.3); tap("Travar a tela", wait=.8); shot("61-travada"); tap("Destravar a tela", wait=.5); back(); time.sleep(2.5); shot("61-voltou")
+    sh("input tap 250 260"); time.sleep(.5); tap("Começo", wait=1.5); shot("62-capitulos"); back()
+@step
+def shorts():
+    start("cheio"); 
+    for i in range(6):
+        b = find("Shorts")
+        if b and 300 < b[1] < 1500: break
+        swipe(700)
+    b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
+    tap("Curtir", wait=.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000")
+    for i in range(2): sh("input swipe 500 1700 500 500 220"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
+    sh("input swipe 500 500 500 1700 220"); time.sleep(3); shot("70-shorts-voltou")
+    for i in range(16):
+        sh("input swipe 500 1700 500 500 160"); time.sleep(.9)
+        if i % 4 == 3 and find("Acabou por aqui"): break
+    shot("70-shorts-fim"); tap("Sair dos Shorts", wait=2.5); shot("70-shorts-saiu")
+@step
+def folhas():
+    start("cheio"); tap("Eu", n=-1, wait=2); tap("Vídeos curtidos", wait=2); shot("71-curtidos"); back(); tap("Suas playlists", wait=3); shot("71-assistir-depois"); tap("Louvores", wait=2); shot("71-playlist"); tap("Tocar tudo", exact=False, wait=5); shot("71-tocar-tudo"); swipe(500, y=1700); shot("71-a-seguir"); back()
+    tap("Eu", n=-1, wait=2); tap("Ajustes", wait=1.5); tap("Avançado", wait=3); shot("72-avancado")
+    names = ("Appearance", "Player", "Audio and video", "Account", "General", "Backup and restore", "SponsorBlock", "Notifications")
+    for n in names:
+        if tap(n, wait=2): shot("72-" + n.lower().replace(" ", "-")); 
+        if n == "Player": swipe(900); shot("72-player-2")
+        if n == "Audio and video":
+            b = find("Default resolution", exact=False)
+        back()
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
