@@ -319,11 +319,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:paddingTop="6dp"
-                app:bar_height="2dp"
+                app:bar_height="4dp"
                 app:played_color="?attr/colorSecondary"
                 app:scrubber_color="?attr/colorSecondary"
-                app:scrubber_dragged_size="16dp"
-                app:scrubber_enabled_size="12dp"
+                app:scrubber_dragged_size="20dp"
+                app:scrubber_enabled_size="15dp"
                 app:touch_target_height="35dp" />
 
         </LinearLayout>

@@ -730,8 +730,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
         binding.closeImageView.scaleType = android.widget.ImageView.ScaleType.CENTER
         binding.playImageView.scaleType = android.widget.ImageView.ScaleType.CENTER
+        // the arrow leaves the full screen, and on the page it makes the video small (dragging that one down closes it)
         playerControlsBinding.closeImageButton.setOnClickListener {
-            killPlayerFragment()
+            if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen() else goBack()
         }
 
         binding.playImageView.setOnClickListener {

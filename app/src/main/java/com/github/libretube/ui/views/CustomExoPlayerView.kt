@@ -306,9 +306,7 @@ class CustomExoPlayerView(
         commonPlayerViewModel.isFullscreen.observe(viewLifecycleOwner) { isFullscreen ->
             updateTopBarMargin()
 
-            val fullscreenDrawable =
-                if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
-            binding.fullscreen.setImageResource(fullscreenDrawable)
+            com.github.libretube.ui.tubio.TPlayerSkin.fullscreen(this, isFullscreen)
 
             binding.exoTitle.isInvisible = !isFullscreen
 
@@ -365,9 +363,7 @@ class CustomExoPlayerView(
             }
         })
 
-        binding.playPauseBTN.setImageResource(
-            PlayerHelper.getPlayPauseActionIcon(player)
-        )
+        com.github.libretube.ui.tubio.TPlayerSkin.playPause(this, player)
 
         binding.exoProgress.setPlayer(player)
 
@@ -376,14 +372,13 @@ class CustomExoPlayerView(
         // locking the player
         binding.lockPlayer.setOnClickListener {
             // change the locked/unlocked icon
-            val icon = if (!isPlayerLocked) R.drawable.ic_locked else R.drawable.ic_unlocked
             val tooltip = if (!isPlayerLocked) {
                 R.string.tooltip_unlocked
             } else {
                 R.string.tooltip_locked
             }
 
-            binding.lockPlayer.setImageResource(icon)
+            com.github.libretube.ui.tubio.TPlayerSkin.lock(this, !isPlayerLocked)
             TooltipCompat.setTooltipText(binding.lockPlayer, context.getString(tooltip))
 
             // show/hide all the controls
@@ -392,10 +387,11 @@ class CustomExoPlayerView(
             // change locked status
             isPlayerLocked = !isPlayerLocked
 
-            if (isFullscreen()) toggleSystemBars(!isPlayerLocked)
         }
 
         updateCurrentPosition()
+        com.github.libretube.ui.tubio.TPlayerSkin.apply(this)
+        com.github.libretube.ui.tubio.TPlayerSkin.lock(this, isPlayerLocked)
     }
 
     /**
@@ -543,9 +539,7 @@ class CustomExoPlayerView(
             .setDuration(200)
             .start()
 
-        if (isFullscreen() && !isPlayerLocked) {
-            toggleSystemBars(true)
-        }
+        // the phone's clock and battery stay hidden in full screen: they were drawn over the title
     }
 
     fun showControllerPermanently() {
@@ -571,10 +565,8 @@ class CustomExoPlayerView(
             player?.seekBy(-PlayerHelper.seekIncrement)
         }
 
-        if (!PlayerHelper.doubleTapToSeek) {
-            binding.seekButtonForward.forwardBTN.isVisible = !isPlayerLocked
-            binding.seekButtonRewind.rewindBTN.isVisible = !isPlayerLocked
-        }
+        binding.seekButtonForward.forwardBTN.isVisible = !isPlayerLocked
+        binding.seekButtonRewind.rewindBTN.isVisible = !isPlayerLocked
     }
 
     private fun initializeAdvancedOptions() {
@@ -735,25 +727,14 @@ class CustomExoPlayerView(
         binding.exoCenterControls.isVisible = isLocked
         binding.bottomBar.isVisible = isLocked
         binding.closeImageButton.isVisible = isLocked
-        binding.exoTitle.isVisible = isLocked
+        binding.exoTitle.isInvisible = !isLocked || !isFullscreen()
         binding.playPauseBTN.isVisible = isLocked
 
-        if (!PlayerHelper.doubleTapToSeek) {
-            binding.seekButtonRewind.rewindBTN.isVisible = isLocked
-            binding.seekButtonForward.forwardBTN.isVisible = isLocked
-        }
+        binding.seekButtonRewind.rewindBTN.isVisible = isLocked
+        binding.seekButtonForward.forwardBTN.isVisible = isLocked
 
         // hide the dimming background overlay if locked
-        backgroundBinding.exoControlsBackground.setBackgroundColor(
-            if (isLocked) {
-                ContextCompat.getColor(
-                    context,
-                    androidx.media3.ui.R.color.exo_black_opacity_60
-                )
-            } else {
-                Color.TRANSPARENT
-            }
-        )
+        com.github.libretube.ui.tubio.TPlayerSkin.shade(this, isLocked)
 
         // disable tap and swipe gesture if the player is locked
         playerGestureController.areControlsLocked = !isLocked
@@ -1430,9 +1411,7 @@ class CustomExoPlayerView(
                 Player.EVENT_PLAY_WHEN_READY_CHANGED
             )
         ) {
-            binding.playPauseBTN.setImageResource(
-                PlayerHelper.getPlayPauseActionIcon(player)
-            )
+            com.github.libretube.ui.tubio.TPlayerSkin.playPause(this, player)
 
             // keep screen on if the video is playing
             keepScreenOn = player.isPlaying == true
@@ -1475,7 +1454,7 @@ class CustomExoPlayerView(
 
         private const val SUBTITLE_BOTTOM_PADDING_FRACTION = 0.158f
         private const val ANIMATION_DURATION = 100L
-        private const val AUTO_HIDE_CONTROLLER_DELAY = 2000L
+        private const val AUTO_HIDE_CONTROLLER_DELAY = 3000L
         private val LANDSCAPE_MARGIN_HORIZONTAL = 20f.dpToPx()
         private val LANDSCAPE_MARGIN_HORIZONTAL_NONE = 0f.dpToPx()
     }

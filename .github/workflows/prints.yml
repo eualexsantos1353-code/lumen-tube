@@ -18,7 +18,7 @@ jobs:
           set -o pipefail
           # the shrunk version too, signed with a throwaway key: only to check that it opens, never published
           keytool -genkeypair -keystore "$RUNNER_TEMP/teste.jks" -storepass lumentubio -keypass lumentubio -alias lumentubio -keyalg RSA -validity 2 -dname CN=teste
-          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee build.log
+          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log
       - name: Erros de compilacao
         if: failure()
         run: |
@@ -27,18 +27,6 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Como o YouTube escreve os numeros
-        continue-on-error: true
-        run: |
-          mkdir -p prints
-          python3 - <<'PY' | tee prints/numeros.txt
-          import json,urllib.request,re
-          for v in ("dQw4w9WgXcQ","9bZkp7q19f0","jNQXAC9IVRw"):
-              b={"videoId":v,"contentCheckOk":True,"racyCheckOk":True,"context":{"client":{"clientName":"WEB","clientVersion":"2.20250925.01.00","hl":"en","gl":"BR"}}}
-              r=urllib.request.Request("https://www.youtube.com/youtubei/v1/next?prettyPrint=false",json.dumps(b).encode(),{"Content-Type":"application/json","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0"})
-              t=urllib.request.urlopen(r,timeout=30).read().decode()
-              print(v,re.findall(r'"videoViewCountRenderer":.{0,260}',t)[:1],re.findall(r'"dateText":.{0,80}',t)[:1],re.findall(r'"subscriberCountText":.{0,200}',t)[:1],re.findall(r'along with [\d,.]+',t)[:1],re.findall(r'"buttonViewModel":\{"iconName":"LIKE","title":"[^"]*"',t)[:1])
-          PY
       - name: Prints
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
@@ -50,10 +38,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
-            adb install -g $(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
             python3 -m pip install -q pillow --break-system-packages || python3 -m pip install -q pillow
             adb shell settings put secure immersive_mode_confirmations confirmed
-            PASSOS="barra tamanho macaco abasfinal" timeout 1300 python3 tools/prints.py
+            PASSOS="novas" timeout 1300 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |

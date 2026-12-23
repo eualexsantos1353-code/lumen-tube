@@ -189,6 +189,12 @@ def tamanho():
         sh(f"am start -n {act}"); time.sleep(3); big(f"52-pip-{i}")
     for i in range(2):
         sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 645"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
+@step
+def novas():
+    start("cheio"); tap("Mandar pra TV", wait=2.5); shot("60-tv-vazio"); sh("input text 12345"); time.sleep(1); shot("60-tv-digitando"); sh("input text 6789012"); time.sleep(4); shot("60-tv-erro"); back(); time.sleep(.6); back(); time.sleep(1)
+    tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.7); shot("61-pagina"); sh("input tap 972 645"); time.sleep(3.5); shot("61-cheia-limpa"); sh("input tap 1100 250"); time.sleep(.8); shot("61-cheia")
+    sh("input tap 1100 250"); time.sleep(1); sh("input tap 1100 250"); time.sleep(.5); sh("input tap 330 100"); time.sleep(.8); shot("61-travada")
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
