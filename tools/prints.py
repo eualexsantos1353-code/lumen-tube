@@ -228,6 +228,7 @@ def shorts():
         swipe(700)
     b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
     sh("input tap 976 1302"); time.sleep(.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000"); time.sleep(.5)
+    q = subprocess.Popen(["adb", "shell", "input swipe 500 1700 500 900 2500"]); time.sleep(1.8); shot("70-shorts-meio"); q.wait(timeout=20); time.sleep(3); shot("70-shorts-1b")
     for i in range(2): sh("input swipe 500 1700 500 900 300"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
     sh("input swipe 500 700 500 1500 300"); time.sleep(3); shot("70-shorts-voltou")
     for i in range(5): sh("input swipe 500 1700 500 700 250"); time.sleep(1.5)
