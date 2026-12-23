@@ -116,6 +116,54 @@ object MApi {
     // ---------------- search ----------------
     private suspend fun find(q: String, params: String) = objs(yt("search", JSONObject().put("query", q).put("params", params)), "musicResponsiveListItemRenderer")
 
+    /** a clip card: opens a video, not a page */
+    private fun video(r: JSONObject): Song? {
+        val id = r.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")?.ifEmpty { null } ?: return null
+        val by = runList(r.optJSONObject("subtitle")); val a = by.filter { page(it)?.second == "MUSIC_PAGE_TYPE_ARTIST" }
+        return Song(id, text(r.optJSONObject("title")).ifEmpty { return null }, a.joinToString(", ") { it.optString("text") }.ifEmpty { by.firstOrNull()?.optString("text").orEmpty() }, a.firstOrNull()?.let { page(it)?.first },
+            art = art(r.optJSONObject("thumbnailRenderer"))?.replace("=w544-h544", "=w720-h405"), video = true)
+    }
+
+    /** the public pages of YouTube Music for Brazil; a part that fails or changes simply stays out */
+    class Explore(val albums: List<MCard> = emptyList(), val hot: List<Song> = emptyList(), val clips: List<Song> = emptyList())
+    private var explored: Explore? = null; private var exploredAt = 0L
+    suspend fun explore(force: Boolean = false): Explore {
+        if (TDemo.on) return MDemo.explore()
+        explored?.let { if (!force && System.currentTimeMillis() - exploredAt < 3 * 3_600_000L) return it }
+        val r = yt("browse", JSONObject().put("browseId", "FEmusic_explore")); val o = objs(r, "musicCarouselShelfRenderer").map { it.optJSONArray("contents") }
+        val e = Explore(o.firstNotNullOfOrNull { c -> objs(c, "musicTwoRowItemRenderer").mapNotNull { card(it) }.filter { it.kind == "album" }.ifEmpty { null } }.orEmpty(),
+            o.firstNotNullOfOrNull { c -> objs(c, "musicResponsiveListItemRenderer").mapNotNull { song(it) }.ifEmpty { null } }.orEmpty(),
+            o.firstNotNullOfOrNull { c -> objs(c, "musicTwoRowItemRenderer").mapNotNull { video(it) }.ifEmpty { null } }.orEmpty())
+        explored = e; exploredAt = System.currentTimeMillis(); return e
+    }
+    private var tops: List<Song> = emptyList(); private var topsAt = 0L
+    suspend fun top(force: Boolean = false): List<Song> {
+        if (TDemo.on) return MDemo.all.reversed()
+        if (!force && tops.isNotEmpty() && System.currentTimeMillis() - topsAt < 6 * 3_600_000L) return tops
+        val r = yt("browse", JSONObject().put("browseId", "FEmusic_charts").put("formData", JSONObject().put("selectedValues", JSONArray().put("BR"))))
+        val c = objs(r, "musicTwoRowItemRenderer").mapNotNull { card(it) }.firstOrNull { it.kind == "playlist" } ?: return emptyList()
+        tops = playlist(c, 1).songs; topsAt = System.currentTimeMillis(); return tops
+    }
+
+    private var moodParams: Map<String, String> = emptyMap()
+    /** the playlists YouTube Music keeps for a mood ("Festa", "Foco"…) */
+    suspend fun mood(name: String): List<MCard> {
+        if (TDemo.on) return MDemo.account().lists
+        if (moodParams.isEmpty()) moodParams = objs(yt("browse", JSONObject().put("browseId", "FEmusic_moods_and_genres")), "musicNavigationButtonRenderer").mapNotNull { b ->
+            val e = objs(b, "browseEndpoint").firstOrNull() ?: return@mapNotNull null; norm(text(b.optJSONObject("buttonText"))) to e.optString("params") }.filter { it.second.isNotEmpty() }.toMap()
+        val k = norm(name); val p = moodParams[k] ?: moodParams.entries.firstOrNull { k in it.key || it.key in k }?.value
+        val l = if (p == null) emptyList() else objs(yt("browse", JSONObject().put("browseId", "FEmusic_moods_and_genres_category").put("params", p)), "musicTwoRowItemRenderer").mapNotNull { card(it) }.filter { it.kind == "playlist" }
+        return l.ifEmpty { find("$name playlist", P_LISTS).mapNotNull { card(it) } }.distinctBy { it.id }
+    }
+
+    /** songs like the ones heard here, taking turns between a few of them */
+    suspend fun similar(seeds: List<Song>, n: Int = 30): List<Song> = coroutineScope {
+        if (TDemo.on) return@coroutineScope MDemo.all
+        val l = seeds.filter { !it.local }.distinctBy { it.artist }.take(4).map { s -> async { runCatchingIo { radio(s) }.orEmpty().drop(1) } }.map { it.await() }
+        val own = seeds.map { it.id }.toSet()
+        (0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { i -> l.mapNotNull { it.getOrNull(i) } }.distinctBy { it.id }.filter { it.id !in own }.take(n)
+    }
+
     suspend fun songs(q: String): List<Song> = if (TDemo.on) MDemo.songs(q) else find(q, P_SONGS).mapNotNull { song(it) }
 
     suspend fun search(q: String, cat: String): MFound = coroutineScope {
@@ -305,7 +353,7 @@ object MApi {
 
     private fun lrclib(s: Song, sec: Int): Lyrics? {
         fun e(t: String) = java.net.URLEncoder.encode(t, "UTF-8")
-        val a = JSONArray(fetch("https://lrclib.net/api/search?track_name=${e(s.title.substringBefore(" ("))}&artist_name=${e(s.artist.substringBefore(","))}", "LumenTubio/1.0", null))
+        val a = JSONArray(fetch("https://lrclib.net/api/search?track_name=${e(s.title.substringBefore(" ("))}&artist_name=${e(s.artist.substringBefore(","))}", "Vibe/1.0", null))
         val best = (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.isNull("syncedLyrics") && abs(it.optDouble("duration") - sec) <= 3 }
             .minByOrNull { abs(it.optDouble("duration") - sec) } ?: return null
         return Lyrics(Regex("""\[(\d+):(\d+(?:\.\d+)?)](.*)""").findAll(best.getString("syncedLyrics")).map {

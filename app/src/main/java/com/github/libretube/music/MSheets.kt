@@ -19,7 +19,7 @@ object MSheets {
             padDp(18, 10, 16, 10); minimumHeight = dp(58)
             put(context.tIcon(icon, 22f), 22, 22, r = 16)
             put(context.col { put(context.tText(title, 16f, 700, lines = 1), MATCH); if (sub.isNotEmpty()) put(context.tText(sub, 13f, 500, T.MUT, 2), MATCH, t = 3) }, weight = 1f)
-            if (on) put(context.tIcon("check", 20f, 0xFFFF5A52.toInt(), 2.2f), 20, 20, l = 10)
+            if (on) put(context.tIcon("check", 20f, T.ACC, 2.2f), 20, 20, l = 10)
             contentDescription = title; tap { act() }
         }, MATCH)
     }
@@ -49,13 +49,13 @@ object MSheets {
             row(if (MLib.liked(s.id)) "heartFull" else "heart", if (MLib.liked(s.id)) "Tirar das curtidas" else "Curtir", "Só neste celular", MLib.liked(s.id)) { MLib.toggleLike(c, s) }
         }
         val dl = s.id in MLib.downloads
-        row("download", if (MLib.downloaded(s.id)) "Baixada neste celular" else if (dl) "Baixando" else "Baixar neste celular", if (dl) "Toque pra remover o download" else "Som, capa e letra, pra ouvir sem internet", dl) { MLib.toggleDownload(c, s) }
+        if (!s.local) row("download", if (MLib.downloaded(s.id)) "Baixada neste celular" else if (dl) "Baixando" else "Baixar neste celular", if (dl) "Toque pra remover o download" else "Som, capa e letra, pra ouvir sem internet", dl) { MLib.toggleDownload(c, s) }
         row("playlist", "Adicionar à playlist", "Playlists deste celular", MLib.saved.lists.any { l -> l.songs.any { it.id == s.id } }) { pick(c, s) }
         if (list != null) row("close", "Tirar desta playlist", list.name) { MLib.toggleIn(list.id, s) }
-        if (player) row("moon", "Sleep timer", Mus.sleepLabel(), Mus.sleepAt != 0L) { sleep(c) }
-        row("share", "Compartilhar", "Mandar essa música pra alguém") { share(c, "${s.title} · ${s.artist}", "https://music.youtube.com/watch?v=${s.id}") }
+        if (player) row("moon", "Dormir", Mus.sleepLabel(), Mus.sleepAt != 0L) { sleep(c) }
+        if (!s.local) row("share", "Compartilhar", "Mandar essa música pra alguém") { share(c, "${s.title} · ${s.artist}", "https://music.youtube.com/watch?v=${s.id}") }
         if (s.artistId != null) row("person", "Ir pro artista", s.artist) { MHost.of(c)?.open(MCard(s.artistId, "artist", s.artist.substringBefore(","))) }
-        if (s.albumId != null) row("disc", "Ir pro álbum", s.album.orEmpty()) { MHost.of(c)?.open(MCard(s.albumId, "album", s.album.orEmpty(), "Álbum · ${s.artist}", s.art)) }
+        if (s.albumId != null) row("disc", "Ir pro álbum", s.album.orEmpty()) { MHost.of(c)?.open(MCard(s.albumId, if (s.local) "device" else "album", s.album.orEmpty(), s.artist, s.art)) }
         sheet.show()
     }
 
@@ -82,7 +82,7 @@ object MSheets {
         sheet.body.put(white(c, "Salvar") { ok() }, MATCH, 56, l = 20, t = 14, r = 20)
         sheet.show(); f.postDelayed({ f.showKeys() }, 350)
     }
-    fun white(c: Context, t: String, act: () -> Unit) = c.tText(t, 16f, 900, 0xFF000000.toInt(), 1).apply { gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), c.dp(99).toFloat()); tap { act() } }
+    fun white(c: Context, t: String, act: () -> Unit) = c.tText(t, 16f, 900, T.ONT, 1).apply { gravity = Gravity.CENTER; background = shape(T.ON, c.dp(99).toFloat()); tap { act() } }
 
     fun ask(c: Context, title: String, text: String, yes: String, act: () -> Unit) {
         val sheet = TSheet(c); sheet.title(title)
@@ -91,10 +91,10 @@ object MSheets {
     }
 
     fun sleep(c: Context) {
-        val sheet = TSheet(c); sheet.title("Sleep timer")
+        val sheet = TSheet(c); sheet.title("Dormir")
         val g = group(sheet)
         if (Mus.sleepAt != 0L) g.item("close", "Desligar", Mus.sleepLabel()) { sheet.dismiss(); Mus.sleep(0) }
-        listOf(5, 15, 30, 45, 60).forEach { m -> g.item("moon", "$m minutos") { sheet.dismiss(); Mus.sleep(m) } }
+        listOf(5, 10, 15, 30, 45, 60).forEach { m -> g.item("moon", "$m minutos") { sheet.dismiss(); Mus.sleep(m) } }
         g.item("music", "Fim da música", "Para quando essa acabar", Mus.sleepAt < 0) { sheet.dismiss(); Mus.sleep(-1) }
         sheet.show()
     }
@@ -105,18 +105,4 @@ object MSheets {
         sheet.show()
     }
 
-    /** the same rows at the end of Biblioteca and in Ajustes */
-    fun settings(box: LinearLayout) {
-        val c = box.context
-        fun again() { box.removeAllViews(); settings(box) }
-        fun cycle(v: Int) = (v + 1) % (MLib.topQuality + 1)
-        box.setting("Qualidade no Wi-Fi", "Pra tocar e baixar em casa", MLib.qualityNames[MLib.qualityWifi]) { MLib.qualityWifi = cycle(MLib.qualityWifi); again(); c.tToast("Vale a partir da próxima música") }
-        box.setting("Qualidade nos dados", "Fora do Wi-Fi, economiza internet", MLib.qualityNames[MLib.qualityData]) { MLib.qualityData = cycle(MLib.qualityData); again(); c.tToast("Vale a partir da próxima música") }
-        val fades = listOf(0, 3, 6, 9, 12)
-        box.setting("Crossfade", "Uma música entra enquanto a outra sai", if (MLib.crossfade == 0) "Desligado" else "${MLib.crossfade} s") { MLib.crossfade = fades[(fades.indexOf(MLib.crossfade) + 1) % fades.size]; again() }
-        box.setting("Clipe em loop nos dados", "No Wi-Fi ele já toca atrás do player", on = MLib.loopOnData) { MLib.loopOnData = !MLib.loopOnData; again(); Mus.image.follow() }
-        if (MApi.signedIn) box.setting("Gravar no histórico da conta", "O que você ouve aqui pode mudar as recomendações do modo Vídeo", on = MLib.history) { MLib.history = !MLib.history; again() }
-        box.setting("Sleep timer", "Para a música sozinho", Mus.sleepLabel()) { sleep(c) }
-    }
-    fun settingsSheet(c: Context) { val s = TSheet(c); s.title("Ajustes de música"); settings(group(s)); s.show() }
 }

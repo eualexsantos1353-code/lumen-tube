@@ -109,23 +109,23 @@ class VideoOptionsBottomSheet : DialogFragment() {
         private fun group(label: String, danger: Boolean, rows: LinearLayout.() -> Unit) {
             body.put(context.tText(label, 13f, 700, T.MUT2), l = 6, t = if (body.childCount == 0) 8 else 14, b = 9)
             body.put(context.col {
-                background = shape(0xFF18181C.toInt(), dp(22).toFloat(), dp(1), if (danger) 0x38FF5046 else T.LINE)
+                background = shape(T.PANEL, dp(22).toFloat(), dp(1), if (danger) 0x38FF5046 else T.LINE)
                 rows()
             }, MATCH)
         }
 
         private fun LinearLayout.opt(icon: String, label: String, sub: String = "", checked: Boolean = false, danger: Boolean = false, act: () -> Unit) {
             if (childCount > 0) put(View(context).apply { setBackgroundColor(T.LINE) }, MATCH, 1, l = 72)
-            val fg = if (danger) 0xFFFF8A80.toInt() else T.TXT
+            val fg = if (danger) T.ACC else T.TXT
             put(context.row {
                 minimumHeight = dp(62)
                 padDp(16, 10, 16, 10)
-                put(context.tIcon(icon, 22f, if (danger) fg else 0xFFE8E8EC.toInt()).apply { background = oval(if (danger) 0x1FFF3C32 else 0x12FFFFFF) }, 42, 42, r = 14)
+                put(context.tIcon(icon, 22f, if (danger) fg else T.SOFT).apply { background = oval(if (danger) 0x1FFF3C32 else T.VEIL) }, 42, 42, r = 14)
                 put(context.col {
                     put(context.tText(label, 15.5f, 600, fg, lineHeight = 1.3f), MATCH)
                     if (sub.isNotEmpty()) put(context.tText(sub, 13f, 500, T.MUT, lineHeight = 1.3f), MATCH, t = 2)
                 }, weight = 1f)
-                if (checked) put(context.tIcon("check", 15f, 0xFF000000.toInt(), 2.6f).apply { background = oval(0xFFFFFFFF.toInt()) }, 26, 26, l = 14)
+                if (checked) put(context.tIcon("check", 15f, T.ONT, 2.6f).apply { background = oval(T.ON) }, 26, 26, l = 14)
                 isClickable = true; isFocusable = true
                 background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x18FFFFFF), null, android.graphics.drawable.ColorDrawable(-1))
                 contentDescription = label + if (checked) ", ativado" else ""

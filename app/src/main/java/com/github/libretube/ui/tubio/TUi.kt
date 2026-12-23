@@ -38,25 +38,60 @@ import kotlin.math.abs
 
 /** LUMEN TUBIO: the approved prototype's tokens and building blocks. 1 px of the prototype = 1 dp here. */
 object T {
-    const val BG = 0xFF050506.toInt()
-    const val PANEL = 0xFF141416.toInt()
-    const val PANEL2 = 0xFF1D1D20.toInt()
-    const val LINE = 0x1AFFFFFF
-    const val TXT = 0xFFFFFFFF.toInt()
-    const val MUT = 0xFFB9B9C0.toInt()
-    const val MUT2 = 0xFF8E8E96.toInt()
-    const val RED = 0xFFFF1F1F.toInt()
-    const val THUMB = 0xFF16161A.toInt()
+    /** the two themes of Vibe: AMOLED (pure black, default) and Branca. Screens are built again when it changes. */
+    private class P(val bg: Int, val panel: Int, val panel2: Int, val line: Int, val txt: Int, val mut: Int, val mut2: Int, val red: Int, val acc: Int, val thumb: Int,
+        val on: Int, val onT: Int, val veil: Int, val soft: Int, val sheet: Int, val pill: Int, val track: Int, val icon: Int)
+    private fun c(v: Long) = v.toInt()
+    private val amoled = P(c(0xFF000000), c(0xFF171717), c(0xFF232323), c(0xFF2A2A2A), c(0xFFFFFFFF), c(0xFFA6A6A6), c(0xFF8A8A8A), c(0xFFFF453A), c(0xFFFF6B61), c(0xFF262626),
+        c(0xFFFFFFFF), c(0xFF000000), 0x14FFFFFF, c(0xFFECECEC), c(0xFF121214), c(0xF0111114), c(0xFF333333), c(0xFFC9C9D1))
+    private val branca = P(c(0xFFF7F8FA), c(0xFFFFFFFF), c(0xFFEDEFF3), c(0xFFE2E6EC), c(0xFF16222E), c(0xFF5B6F82), c(0xFF75899C), c(0xFFD81E10), c(0xFFB30F08), c(0xFFE5E9EF),
+        c(0xFF16222E), c(0xFFFFFFFF), 0x1216222E, c(0xFF1D3348), c(0xFFFFFFFF), c(0xF2FFFFFF), c(0xFFD8DDE5), c(0xFF64798C))
+    private var p = amoled
+    val light get() = p === branca
+    fun load() { p = if (com.github.libretube.helpers.PreferenceHelper.getString("vibe_theme", "amoled") == "branca") branca else amoled }
+    fun choose(a: Activity, branca: Boolean) {
+        if (branca == light) return
+        com.github.libretube.helpers.PreferenceHelper.putString("vibe_theme", if (branca) "branca" else "amoled")
+        com.github.libretube.helpers.PreferenceHelper.putString(com.github.libretube.constants.PreferenceKeys.THEME_MODE, if (branca) "L" else "D")
+        load()
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if (branca) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
+        a.window.decorView.post { if (!a.isDestroyed) a.recreate() }
+    }
+    val BG get() = p.bg
+    val PANEL get() = p.panel
+    val PANEL2 get() = p.panel2
+    val LINE get() = p.line
+    val TXT get() = p.txt
+    val MUT get() = p.mut
+    val MUT2 get() = p.mut2
+    val RED get() = p.red
+    /** red for text and small icons */
+    val ACC get() = p.acc
+    val THUMB get() = p.thumb
+    /** the strong button (white on black, dark on white) and what is written on it */
+    val ON get() = p.on
+    val ONT get() = p.onT
+    val VEIL get() = p.veil
+    val SOFT get() = p.soft
+    val SHEET get() = p.sheet
+    val PILL get() = p.pill
+    val TRACK get() = p.track
+    val ICON get() = p.icon
+    /** over pictures and videos the text is white in both themes */
+    const val W = 0xFFFFFFFF.toInt()
+    const val K = 0xFF000000.toInt()
     const val BLACK85 = 0xD9000000.toInt()
+    fun red(alpha: Int) = (RED and 0xFFFFFF) or (alpha shl 24)
+    fun bg(alpha: Int) = (BG and 0xFFFFFF) or (alpha shl 24)
 
     private val fonts = HashMap<Int, Typeface>()
     fun font(c: Context, weight: Int): Typeface = fonts.getOrPut(weight) {
         val id = when (weight) {
-            500 -> R.font.archivo_500
-            600 -> R.font.archivo_600
-            700 -> R.font.archivo_700
-            800 -> R.font.archivo_800
-            else -> R.font.archivo_900
+            500 -> R.font.nunito_500
+            600 -> R.font.nunito_600
+            700 -> R.font.nunito_700
+            800 -> R.font.nunito_800
+            else -> R.font.nunito_900
         }
         runCatching { ResourcesCompat.getFont(c, id) }.getOrNull() ?: Typeface.DEFAULT_BOLD
     }
@@ -174,6 +209,11 @@ fun Context.tText(
     }
 }
 
+/** the same, for what stands over a video or a photo: white in both themes */
+fun Context.dText(text: CharSequence = "", size: Float = 15f, weight: Int = 500, color: Int = T.W, lines: Int = 0, lineHeight: Float = 0f, tracking: Float = 0f) = tText(text, size, weight, color, lines, lineHeight, tracking)
+fun Context.dIcon(name: String, size: Float = 24f, color: Int = T.W, stroke: Float = 1.75f, filled: Boolean = false, text: String? = null) = tIcon(name, size, color, stroke, filled, text)
+fun ImageView.setDIcon(name: String, size: Float = 24f, color: Int = T.W, stroke: Float = 1.75f, filled: Boolean = false) = setTIcon(name, size, color, stroke, filled)
+
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
@@ -202,8 +242,12 @@ fun <V : View> FrameLayout.put(v: V, w: Int = WRAP, h: Int = WRAP, g: Int = Grav
 fun View.padDp(l: Int, t: Int, r: Int, b: Int) = setPadding(dp(l), dp(t), dp(r), dp(b))
 
 /** 48 dp round grey button of the headers */
-fun Context.roundIcon(icon: String, label: String, iconSize: Float = 23f, bg: Int = 0x12FFFFFF, action: (View) -> Unit): ImageView =
+fun Context.roundIcon(icon: String, label: String, iconSize: Float = 23f, bg: Int = T.VEIL, action: (View) -> Unit): ImageView =
     tIcon(icon, iconSize).apply { background = oval(bg); contentDescription = label; tap(action) }
+
+/** sun / moon: changes between AMOLED and Branca, on every main screen */
+fun Context.themeButton(): ImageView = tIcon(if (T.light) "moon" else "sun", 21f).apply { background = oval(T.PANEL, dp(1), T.LINE); contentDescription = if (T.light) "Mudar para o tema AMOLED" else "Mudar para o tema branco"
+    tap { act?.let { a -> T.choose(a, !T.light) } } }
 
 /** 34 px screen title with its buttons on the right */
 fun Context.screenHeader(title: CharSequence, top: Int, bottom: Int, vararg actions: View): LinearLayout = row {
@@ -234,10 +278,10 @@ class TChips(c: Context, private val round: Boolean = false, private val onPick:
         box.removeAllViews()
         labels.forEachIndexed { i, label ->
             val on = i == selected
-            val fg = if (on) 0xFF000000.toInt() else T.TXT
+            val fg = if (on) T.ONT else T.TXT
             box.put(context.row {
                 gravity = Gravity.CENTER
-                background = if (round) shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) 0xFFFFFFFF.toInt() else T.PANEL2, dp(12).toFloat())
+                background = if (round) shape(if (on) T.ON else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) T.ON else T.PANEL2, dp(12).toFloat())
                 padDp(16, 0, 16, 0)
                 icons.getOrNull(i)?.let { put(context.tIcon(it, 17f, fg, 2f), 17, 17, r = 8) }
                 put(context.tText(label, 14f, 700, fg, 1))
@@ -261,9 +305,9 @@ class TToggle(c: Context) : View(c) {
     fun set(v: Boolean, animate: Boolean) { if (animate) on = v else { on = v; anim?.cancel(); pos = if (v) 1f else 0f } }
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(dp(42), dp(24))
     override fun onDraw(canvas: Canvas) {
-        p.color = ev.evaluate(pos, 0xFF3A3A41.toInt(), T.RED) as Int
+        p.color = ev.evaluate(pos, T.TRACK, T.RED) as Int
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, p)
-        p.color = T.TXT
+        p.color = T.W
         val r = dp(9).toFloat()
         canvas.drawCircle(dp(12) + pos * dp(18), height / 2f, r, p)
     }
@@ -291,8 +335,8 @@ object TToast {
         val c = h.context
         insetBottom = androidx.core.view.ViewCompat.getRootWindowInsets(h)
             ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        val t = c.tText(msg, 14.5f, 800, 0xFF000000.toInt(), 3).apply {
-            background = shape(0xFFFFFFFF.toInt(), c.dp(99).toFloat())
+        val t = c.tText(msg, 14.5f, 800, T.ONT, 3).apply {
+            background = shape(T.ON, c.dp(99).toFloat())
             padDp(22, 13, 22, 13)
             gravity = Gravity.CENTER
             maxWidth = (h.width * 0.88f).toInt().coerceAtLeast(c.dp(200))

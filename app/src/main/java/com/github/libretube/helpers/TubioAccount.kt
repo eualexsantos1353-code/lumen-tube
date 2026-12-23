@@ -907,6 +907,7 @@ object TubioAccount {
         val video = select?.optJSONObject("watchEndpoint")?.optString("videoId").orEmpty()
         val content = tile.optString("contentId")
         val (kind, id) = when {
+            page.startsWith("MPSP") -> "podcast" to "VL" + page.removePrefix("MPSP")
             page.startsWith("MPRE") -> "album" to page
             page.startsWith("UC") -> "artist" to page
             page.startsWith("MPLAUC") -> "artist" to page.removePrefix("MPLA")
@@ -957,13 +958,13 @@ object TubioAccount {
     }
 
     /** tabs of the YouTube Music library (Playlists, Álbuns, Artistas…) -> what each one holds */
-    suspend fun musicLibrary(more: Int = 0): Map<String, List<MusicTile>> = withContext(Dispatchers.IO) {
+    suspend fun musicLibrary(more: Int = 0, want: Set<String> = setOf("Playlists", "Álbuns", "Artistas")): Map<String, List<MusicTile>> = withContext(Dispatchers.IO) {
         val token = accessToken()
         val res = browseOrThrow(JSONObject().put("browseId", "FEmusic_library_landing"), token)
         val out = LinkedHashMap<String, List<MusicTile>>()
         for (tab in nodes(res, "tabRenderer")) {
             val name = tab.optString("title")
-            if (name !in setOf("Playlists", "Álbuns", "Artistas")) continue
+            if (name !in want) continue
             val m = LinkedHashMap<String, MusicTile>().also { musicTiles(tab.opt("content"), it) }
             var from: Any? = tab.opt("content")
             if (m.isEmpty()) {
@@ -982,7 +983,7 @@ object TubioAccount {
             }
             out[name] = m.values.toList()
         }
-        if (out.isEmpty()) { // the answer came without tabs: sort by what each card is
+        if (out.isEmpty() && "Podcasts" !in want) { // the answer came without tabs: sort by what each card is
             val m = LinkedHashMap<String, MusicTile>().also { musicTiles(res, it) }
             m.values.groupBy { it.kind }.forEach { (k, l) -> mapOf("playlist" to "Playlists", "album" to "Álbuns", "artist" to "Artistas")[k]?.let { out[it] = l } }
         }

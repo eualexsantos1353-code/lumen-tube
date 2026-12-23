@@ -67,7 +67,7 @@ class HomeFragment : TScreen() {
         chips = TChips(ctx) { i -> pick(cats[i].label) }
         header = ctx.col {
             clipChildren = false; clipToPadding = false
-            put(ctx.screenHeader("Lumen Tubio", 22, 6, tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
+            put(ctx.screenHeader("Vibe", 22, 6, ctx.themeButton(), tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
             put(chips, MATCH)
         }
         // holding the title also switches to Música (the reserve of the gesture on the pill)

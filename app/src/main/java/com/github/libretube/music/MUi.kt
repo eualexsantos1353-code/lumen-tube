@@ -45,40 +45,42 @@ class MBars(c: Context) : View(c) {
 private fun panel(c: Context, r: Int = 22) = shape(T.PANEL, c.dp(r).toFloat(), c.dp(1), T.LINE)
 fun clock(sec: Int) = if (sec <= 0) "" else TFmt.time(sec.toLong())
 
-/** a song in a list */
+/** a song in a list: clean, without a card around it; the one that plays gets the card and the red name */
 @SuppressLint("ViewConstructor")
 class MTrackRow(c: Context) : LinearLayout(c) {
-    private val rank = c.tText("", 17f, 900, T.MUT2, 1).apply { gravity = Gravity.CENTER }
-    private val cover = MCover(c, 14f)
-    private val title = c.tText("", 15.5f, 700, lines = 1)
-    private val sub = c.tText("", 13f, 500, T.MUT, 1)
+    private val rank = c.tText("", 15f, 800, T.MUT2, 1).apply { gravity = Gravity.CENTER }
+    private val cover = MCover(c, 12f)
+    private val title = c.tText("", 14.5f, 700, lines = 1)
+    private val sub = c.tText("", 12.5f, 500, T.MUT, 1)
     private val bars = MBars(c)
-    private val dur = c.tText("", 13f, 600, T.MUT2, 1)
+    private val dur = c.tText("", 12.5f, 600, T.MUT2, 1)
     private var item: TItem.Track? = null
+    private fun menu() { item?.let { it.more?.invoke() ?: MSheets.song(context, it.song) } }
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = panel(c); padDp(16, 10, 16, 10); minimumHeight = dp(76)
-        put(rank, 26, r = 14); put(cover, 56, 56, r = 14)
-        put(c.col { put(title, MATCH); put(sub, MATCH, t = 3) }, weight = 1f)
+        padDp(8, 7, 0, 7); minimumHeight = dp(64)
+        put(rank, 22, r = 10); put(cover, 50, 50, r = 12)
+        put(c.col { put(title, MATCH); put(sub, MATCH, t = 2) }, weight = 1f)
         put(bars, l = 10); put(dur, l = 10)
-        layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(20), dp(4), dp(20), dp(4)) }
+        put(c.tIcon("dots", 20f, T.MUT2).apply { contentDescription = "Opções da música"; tap { menu() } }, 44, 48)
+        layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), 0, dp(6), 0) }
         tap { item?.open?.invoke() }
-        holdForMenu { item?.let { it.more?.invoke() ?: MSheets.song(c, it.song) } }
+        holdForMenu { menu() }
     }
     fun bind(i: TItem.Track) {
         item = i
         val s = i.song
         rank.visibility = if (i.rank > 0) VISIBLE else GONE; rank.text = i.rank.toString()
         cover.set(MLib.cover(s)); title.text = s.title
-        sub.text = (i.sub ?: listOfNotNull(s.artist.ifEmpty { null }, s.album).joinToString(" · ")) + if (MLib.downloaded(s.id)) " · baixada" else if (MLib.waiting(s.id)) " · na fila pra baixar" else ""
+        sub.text = (i.sub ?: s.artist) + if (MLib.downloaded(s.id)) " · baixada" else if (MLib.waiting(s.id)) " · na fila pra baixar" else ""
         dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE
         contentDescription = "Tocar ${s.title} de ${s.artist}"
         mark()
     }
     fun mark() {
-        val on = Mus.song?.id == item?.song?.id && Mus.active
-        bars.visibility = if (on) VISIBLE else GONE; title.setTextColor(if (on) 0xFFFF4D4D.toInt() else T.TXT)
-        rank.setTextColor(if (on) 0xFFFF4D4D.toInt() else T.MUT2); bars.invalidate()
+        val on = Mus.song?.id == item?.song?.id && Mus.active && !Now.pod
+        bars.visibility = if (on) VISIBLE else GONE; title.setTextColor(if (on) T.RED else T.TXT)
+        background = if (on) shape(T.PANEL, dp(16).toFloat(), dp(1), T.LINE) else null; bars.invalidate()
     }
 }
 
@@ -119,7 +121,7 @@ class MCardView(c: Context, private val wide: Boolean = false, private val round
     init {
         orientation = VERTICAL
         put(frame, MATCH, if (wide) 168 else if (round) 132 else 172)
-        if (play && !round) frame.put(FrameLayout(c).apply { background = oval(0xB8101013.toInt()); put(c.tIcon("play", 20f), MATCH, MATCH) }, 44, 44, Gravity.BOTTOM or Gravity.END, r = 10, b = 10)
+        if (play && !round) frame.put(FrameLayout(c).apply { background = oval(0xB8101013.toInt()); put(c.dIcon("play", 20f), MATCH, MATCH) }, 44, 44, Gravity.BOTTOM or Gravity.END, r = 10, b = 10)
         frame.put(bar, MATCH, 4, Gravity.BOTTOM); bar.visibility = GONE
         if (round) { title.gravity = Gravity.CENTER_HORIZONTAL; sub.gravity = Gravity.CENTER_HORIZONTAL }
         put(title, MATCH, t = 11); put(sub, MATCH, t = 3)
@@ -160,20 +162,19 @@ fun Context.mHeader(title: CharSequence, sub: String, vararg actions: View): Lin
 fun Context.mIcon(icon: String, label: String, act: () -> Unit) = tIcon(icon, 23f).apply { background = oval(T.PANEL2, dp(1), T.LINE); contentDescription = label; tap { act() } }
 
 /** the red line of the player: thin, with a large knob and 48 dp of touch */
-class MSeek(c: Context) : View(c) {
+class MSeek(c: Context, private val side: Int = 24, var line: Int = 0) : View(c) {
     var onSeek: (Float) -> Unit = {}
     var onDrag: (Float?) -> Unit = {}
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var drag: Float? = null
     var fraction = 0f; set(v) { val n = v.coerceIn(0f, 1f); if (n != field) { field = n; if (drag == null) invalidate() } }
-    private val pad get() = dp(24).toFloat()
+    private val pad get() = dp(side).toFloat()
     override fun onDraw(cv: Canvas) {
         val y = height / 2f; val h = dp(2).toFloat(); val x1 = width - pad
         val x = pad + (x1 - pad) * (drag ?: fraction)
-        p.color = 0x47FFFFFF; cv.drawRoundRect(pad, y - h, x1, y + h, h, h, p)
-        p.color = T.RED; cv.drawRoundRect(pad, y - h, x, y + h, h, h, p)
-        p.color = T.TXT; cv.drawCircle(x, y, dp(9.5f).toFloat(), p)
-        p.color = T.RED; cv.drawCircle(x, y, dp(7f).toFloat(), p)
+        p.color = if (line != 0) (line and 0xFFFFFF) or 0x57000000 else T.TRACK; cv.drawRoundRect(pad, y - h, x1, y + h, h, h, p)
+        p.color = if (line != 0) line else T.RED; cv.drawRoundRect(pad, y - h, x, y + h, h, h, p)
+        if (line == 0) { p.color = T.RED; cv.drawCircle(x, y, dp(8.5f).toFloat(), p); p.color = T.W; cv.drawCircle(x, y, dp(5.5f).toFloat(), p) } else cv.drawCircle(x, y, dp(7.5f).toFloat(), p)
     }
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -198,7 +199,7 @@ class MField(c: Context, hint: String, private val typed: (String) -> Unit) : Li
         contentDescription = hint
         setOnEditorActionListener { _, _, _ -> hideKeys(); true }
     }
-    private val clear = c.tIcon("close", 19f, T.MUT).apply { background = oval(0x14FFFFFF); contentDescription = "Limpar busca"; visibility = GONE; tap { input.setText(""); showKeys() } }
+    private val clear = c.tIcon("close", 19f, T.MUT).apply { background = oval(T.VEIL); contentDescription = "Limpar busca"; visibility = GONE; tap { input.setText(""); showKeys() } }
     init {
         gravity = Gravity.CENTER_VERTICAL
         background = shape(T.PANEL, dp(99).toFloat(), dp(1), T.LINE); padDp(20, 0, 5, 0)
@@ -221,7 +222,7 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
     private val tags = TFlow(c, 8)
     private val name = c.tText("", 35f, 900, lines = 3, tracking = -0.6f, lineHeight = 1.04f)
     private val sub = c.tText("", 14f, 600, T.MUT, 2)
-    private val desc = c.tText("", 15f, 500, 0xFFE3E3E8.toInt(), 3, 1.55f)
+    private val desc = c.tText("", 15f, 500, T.SOFT, 3, 1.55f)
     val pills = TFlow(c, 9)
     private val note = c.tText("", 13f, 600, T.MUT2, lineHeight = 1.5f)
     private var open = false
@@ -230,7 +231,7 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
         put(FrameLayout(c).apply {
             round(0f); setBackgroundColor(T.THUMB)
             put(hero, MATCH, MATCH)
-            put(View(c).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x85050506.toInt(), 0x00050506, 0x00050506, 0x99050506.toInt(), T.BG)) }, MATCH, MATCH)
+            put(View(c).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(T.bg(0x70), T.bg(0), T.bg(0), T.bg(0x99), T.BG)) }, MATCH, MATCH)
         }, MATCH, if (tall) 340 else 290)
         put(c.col {
             clipChildren = false; clipToPadding = false
@@ -247,16 +248,16 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
         }, MATCH)
     }
     private val follow = c.row { gravity = Gravity.CENTER; padDp(12, 0, 12, 0) }
-    private val main = c.row { gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), dp(99).toFloat()); padDp(16, 0, 16, 0) }
+    private val main = c.row { gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat()); padDp(16, 0, 16, 0) }
     val actions = c.row {
-        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00050506, 0xF2050506.toInt(), T.BG))
+        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(T.bg(0), T.bg(0xF2), T.BG))
         padDp(20, 26, 20, 16); isClickable = true
         put(follow, h = 57, weight = .43f, r = 12); put(main, h = 57, weight = .57f)
     }
     private val barName = c.tText("", 17f, 900, lines = 1)
-    private val bar = android.graphics.drawable.ColorDrawable(0xF20A0A0C.toInt()).apply { alpha = 0 }
+    private val bar = android.graphics.drawable.ColorDrawable(T.bg(0xF2)).apply { alpha = 0 }
     val top = FrameLayout(c)
-    private fun circle(icon: String, label: String, act: () -> Unit) = c.tIcon(icon, 23f).apply { background = oval(0x9E141416.toInt(), dp(1), 0x2EFFFFFF); contentDescription = label; tap { act() } }
+    private fun circle(icon: String, label: String, act: () -> Unit) = c.tIcon(icon, 23f).apply { background = oval(T.PILL, dp(1), T.LINE); contentDescription = label; tap { act() } }
 
     fun chrome(root: FrameLayout, list: TList, back: () -> Unit, more: (() -> Unit)?) {
         barName.alpha = 0f
@@ -288,8 +289,8 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
         this.tags.removeAllViews()
         tags.filter { it.isNotBlank() }.forEach { t ->
             this.tags.addView(c.row {
-                background = shape(0x14FFFFFF, dp(99).toFloat(), dp(1), T.LINE); padDp(13, 8, 13, 8)
-                put(c.tIcon("tag", 15f, 0xFFFF5A52.toInt()), 15, 15, r = 7); put(c.tText(t, 13f, 700, 0xFFECECF0.toInt(), 1))
+                background = shape(T.VEIL, dp(99).toFloat(), dp(1), T.LINE); padDp(13, 8, 13, 8)
+                put(c.tIcon("tag", 15f, T.ACC), 15, 15, r = 7); put(c.tText(t, 13f, 700, T.SOFT, 1))
             })
         }
         pills.removeAllViews(); facts.forEach { (i, t) -> pill(i, t) }
@@ -297,18 +298,18 @@ class MProfile(private val c: Context, private val tall: Boolean, private val ro
         if (roundPhoto) this.photo.set(photo, name) else cover.set(photo)
     }
     fun pill(icon: String, text: String, act: (() -> Unit)? = null): LinearLayout = c.row {
-        background = shape(T.PANEL2, dp(99).toFloat(), dp(1), if (act != null) 0x40FFFFFF else T.LINE); padDp(15, 0, 15, 0); minimumHeight = dp(43)
-        put(c.tIcon(icon, 17f, 0xFFFF5A52.toInt()), 17, 17, r = 8); put(c.tText(text, 13.5f, 800, lines = 1))
+        background = shape(T.PANEL2, dp(99).toFloat(), dp(1), if (act != null) T.MUT2 else T.LINE); padDp(15, 0, 15, 0); minimumHeight = dp(43)
+        put(c.tIcon(icon, 17f, T.ACC), 17, 17, r = 8); put(c.tText(text, 13.5f, 800, lines = 1))
         if (act != null) tap { act() }
     }.also { pills.addView(it); pills.visibility = View.VISIBLE }
 
     fun left(icon: String, text: String, on: Boolean, act: () -> Unit) {
-        follow.removeAllViews(); val col = if (on) 0xFFFF8A80.toInt() else T.TXT
-        follow.background = shape(T.PANEL2, c.dp(99).toFloat(), c.dp(1), if (on) 0x8CFF1F1F.toInt() else 0x2EFFFFFF)
+        follow.removeAllViews(); val col = if (on) T.ACC else T.TXT
+        follow.background = shape(T.PANEL2, c.dp(99).toFloat(), c.dp(1), if (on) T.red(0x8C) else T.LINE)
         follow.put(c.tIcon(icon, 20f, col), 20, 20, r = 8); follow.put(c.tText(text, 15.5f, 800, col, 1)); follow.contentDescription = text; follow.tap { act() }
     }
     fun right(icon: String, text: String, act: () -> Unit) {
         main.removeAllViews()
-        main.put(c.tIcon(icon, 20f, 0xFF000000.toInt()), 20, 20, r = 9); main.put(c.tText(text, 16.5f, 900, 0xFF000000.toInt(), 1)); main.contentDescription = text; main.tap { act() }
+        main.put(c.tIcon(icon, 20f, T.ONT), 20, 20, r = 9); main.put(c.tText(text, 16.5f, 900, T.ONT, 1)); main.contentDescription = text; main.tap { act() }
     }
 }

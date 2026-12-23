@@ -107,14 +107,9 @@ object MLib {
     fun mixes(): List<Song> = (recent.take(40) + saved.likes.take(40)).distinctBy { it.artist.substringBefore(",").trim().lowercase() }.filter { it.artist.isNotBlank() }.take(8)
 
     // ---------------- settings ----------------
-    /** 0 Normal, 1 Alta, 2 Muito alta (only offered once an account answer really had it) */
-    var qualityWifi get() = PreferenceHelper.getInt("lumen_music_q_wifi", 2).coerceAtMost(topQuality); set(v) = PreferenceHelper.putInt("lumen_music_q_wifi", v)
-    var qualityData get() = PreferenceHelper.getInt("lumen_music_q_data", 0).coerceAtMost(topQuality); set(v) = PreferenceHelper.putInt("lumen_music_q_data", v)
-    val topQuality get() = if (local.getBoolean("premium", false)) 2 else 1
-    fun sawPremium() { if (!local.getBoolean("premium", false)) { local.edit().putBoolean("premium", true).apply(); bump() } }
-    val qualityNames = listOf("Normal", "Alta", "Muito alta")
-    var crossfade get() = PreferenceHelper.getInt("lumen_music_crossfade", 0); set(v) = PreferenceHelper.putInt("lumen_music_crossfade", v)
-    var loopOnData get() = PreferenceHelper.getBoolean("lumen_music_loop_data", false); set(v) = PreferenceHelper.putBoolean("lumen_music_loop_data", v)
+    /** 0 saves data, 1 medium, 2 the best the account frees */
+    val playQuality get() = 2 - V.quality
+    fun sawPremium() {}
     var history get() = PreferenceHelper.getBoolean("lumen_music_history", false); set(v) = PreferenceHelper.putBoolean("lumen_music_history", v)
 
     // ---------------- downloads (sound, cover and lyrics) ----------------
@@ -143,8 +138,9 @@ object MLib {
     private var batch: Set<String> = emptySet()
 
     fun download(c: Context, songs: List<Song>) {
-        val todo = songs.filter { it.id !in TState.downloaded || it.id !in downloads }
+        val todo = songs.filter { !it.local }.filter { it.id !in TState.downloaded || it.id !in downloads }
         if (todo.isEmpty()) { c.tToast("Já está tudo baixado"); return }
+        V.blocked()?.let { c.tToast(it); return }
         saveDownloads(downloads + todo.associateBy { it.id })
         batch = batch + todo.map { it.id }
         c.tToast(if (todo.size == 1) "Baixando ${todo[0].title}" else "Baixando ${todo.size} músicas")
@@ -159,6 +155,7 @@ object MLib {
             TState.reload()
             val failed = mutableSetOf<String>()
             while (true) {
+                if (withContext(Dispatchers.IO) { V.blocked() }?.also { m -> if (downloads.keys.any { it !in TState.downloaded }) app.tToast(m) } != null) break
                 val s = downloads.values.firstOrNull { it.id !in TState.downloaded && it.id !in failed } ?: break
                 if (batch.isEmpty()) batch = downloads.keys.filter { it !in TState.downloaded }.toSet()
                 progress = Progress(batch.count { it in TState.downloaded }, batch.size); bump()
@@ -200,7 +197,7 @@ object MLib {
     /** the best sound the chosen Wi-Fi quality allows */
     private suspend fun pick(id: String): DownloadData? {
         val st = MediaServiceRepository.instance.getStreams(id)
-        val a = bestAudio(st.audioStreams.filter { !it.quality.isNullOrEmpty() && !it.format.isNullOrEmpty() }, maxBitrate(qualityWifi)) ?: return null
+        val a = bestAudio(st.audioStreams.filter { !it.quality.isNullOrEmpty() && !it.format.isNullOrEmpty() }, maxBitrate(2 - V.dlQuality)) ?: return null
         return DownloadData(id, null, null, a.format, a.quality, a.audioTrackLocale, null)
     }
     fun maxBitrate(q: Int) = when (q) { 0 -> 96_000; 1 -> 175_000; else -> Int.MAX_VALUE }

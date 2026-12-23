@@ -24,7 +24,7 @@
 
     <style name="SplashScreenTheme" parent="Theme.SplashScreen">
 
-        <item name="windowSplashScreenBackground">#050506</item>
+        <item name="windowSplashScreenBackground">#000000</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/tubio_splash_empty</item>
         <item name="postSplashScreenTheme">@style/BaseTheme</item>
 
@@ -260,41 +260,41 @@
 
     <!-- LUMEN TUBIO: dark cinematic look (same in light and night) -->
     <style name="Theme.Tubio" parent="BaseTheme">
-        <item name="colorPrimary">#FF1F1F</item>
+        <item name="colorPrimary">@color/vb_red</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#E50914</item>
         <item name="colorOnPrimaryContainer">#FFFFFF</item>
-        <item name="colorSecondary">#D9D9DE</item>
-        <item name="colorOnSecondary">#111114</item>
-        <item name="colorSecondaryContainer">#1D1D20</item>
-        <item name="colorOnSecondaryContainer">#F5F5F7</item>
+        <item name="colorSecondary">@color/vb_txt</item>
+        <item name="colorOnSecondary">@color/vb_bg</item>
+        <item name="colorSecondaryContainer">@color/vb_panel2</item>
+        <item name="colorOnSecondaryContainer">@color/vb_txt</item>
         <item name="colorTertiary">#F5C518</item>
         <item name="colorOnTertiary">#111114</item>
-        <item name="colorTertiaryContainer">#2E2E33</item>
-        <item name="colorOnTertiaryContainer">#FFFFFF</item>
+        <item name="colorTertiaryContainer">@color/vb_panel2</item>
+        <item name="colorOnTertiaryContainer">@color/vb_txt</item>
         <item name="colorError">#FF6B6B</item>
         <item name="colorErrorContainer">#5C1F1F</item>
         <item name="colorOnError">#111114</item>
         <item name="colorOnErrorContainer">#FFDAD6</item>
-        <item name="android:colorBackground">#050506</item>
-        <item name="colorOnBackground">#FFFFFF</item>
-        <item name="colorSurface">#050506</item>
-        <item name="colorOnSurface">#FFFFFF</item>
-        <item name="colorSurfaceVariant">#1D1D20</item>
-        <item name="colorOnSurfaceVariant">#A7A7AE</item>
-        <item name="colorSurfaceContainerLowest">#050506</item>
-        <item name="colorSurfaceContainerLow">#0F0F11</item>
-        <item name="colorSurfaceContainer">#141416</item>
-        <item name="colorSurfaceContainerHigh">#1D1D20</item>
-        <item name="colorSurfaceContainerHighest">#26262A</item>
+        <item name="android:colorBackground">@color/vb_bg</item>
+        <item name="colorOnBackground">@color/vb_txt</item>
+        <item name="colorSurface">@color/vb_bg</item>
+        <item name="colorOnSurface">@color/vb_txt</item>
+        <item name="colorSurfaceVariant">@color/vb_panel2</item>
+        <item name="colorOnSurfaceVariant">@color/vb_mut</item>
+        <item name="colorSurfaceContainerLowest">@color/vb_bg</item>
+        <item name="colorSurfaceContainerLow">@color/vb_panel</item>
+        <item name="colorSurfaceContainer">@color/vb_panel</item>
+        <item name="colorSurfaceContainerHigh">@color/vb_panel2</item>
+        <item name="colorSurfaceContainerHighest">@color/vb_panel2</item>
         <item name="colorOutline">#55555C</item>
-        <item name="colorOutlineVariant">#26262A</item>
+        <item name="colorOutlineVariant">@color/vb_panel2</item>
         <item name="colorOnSurfaceInverse">#111114</item>
         <item name="colorSurfaceInverse">#EDEDF0</item>
         <item name="colorPrimaryInverse">#E50914</item>
         <item name="chipStyle">@style/TubioChip</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightStatusBar">@bool/vb_light</item>
+        <item name="android:windowLightNavigationBar">@bool/vb_light</item>
     </style>
 
     <style name="Pure">

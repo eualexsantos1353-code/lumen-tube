@@ -55,12 +55,12 @@ object TTv {
             cells.forEachIndexed { i, t ->
                 val part = d.drop(i * 3).take(3)
                 t.text = part.padEnd(3, '0')
-                t.setTextColor(if (part.isEmpty()) 0xFF4A4A52.toInt() else T.TXT)
+                t.setTextColor(if (part.isEmpty()) T.MUT2 else T.TXT)
                 if (part.length in 1..2) t.text = android.text.SpannableString(part.padEnd(3, '0')).apply {
-                    setSpan(android.text.style.ForegroundColorSpan(0xFF4A4A52.toInt()), part.length, 3, 0)
+                    setSpan(android.text.style.ForegroundColorSpan(T.MUT2), part.length, 3, 0)
                 }
                 val now = d.length / 3 == i && d.length < 12
-                t.background = shape(T.PANEL2, c.dp(16).toFloat(), c.dp(1.5f), if (error) T.RED else if (now) 0x80FFFFFF.toInt() else T.LINE)
+                t.background = shape(T.PANEL2, c.dp(16).toFloat(), c.dp(1.5f), if (error) T.RED else if (now) T.MUT else T.LINE)
             }
             val ready = d.length == 12 && job?.isActive != true
             button.text = if (job?.isActive == true) "Conectando…" else "Conectar"
@@ -78,7 +78,7 @@ object TTv {
                 if (!sheet.isShowing) return@launch
                 if (r.isSuccess) { sheet.dismiss(); done() } else {
                     draw(error = true)
-                    note.text = c.getString(R.string.tubio_tv_pair_failed); note.setTextColor(0xFFFF8A80.toInt())
+                    note.text = c.getString(R.string.tubio_tv_pair_failed); note.setTextColor(T.ACC)
                 }
             }
             draw()
@@ -114,7 +114,7 @@ object TTv {
         options.forEach { (icon, label, act) ->
             sheet.body.put(c.row {
                 padDp(22, 0, 22, 0)
-                put(c.tIcon(icon, 22f).apply { background = oval(0x12FFFFFF) }, 42, 42, r = 14)
+                put(c.tIcon(icon, 22f).apply { background = oval(T.VEIL) }, 42, 42, r = 14)
                 put(c.tText(label, 16f, 600, lines = 1), weight = 1f)
                 put(c.tIcon("chev", 20f, T.MUT2), 20, 20, l = 10)
                 tap { sheet.dismiss(); act() }

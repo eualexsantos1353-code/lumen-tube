@@ -1,0 +1,172 @@
+package com.github.libretube.music
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Equalizer
+import androidx.lifecycle.MutableLiveData
+import com.github.libretube.LibreTubeApp
+import com.github.libretube.helpers.NetworkHelper
+import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.ui.tubio.TDemo
+import com.github.libretube.ui.tubio.TState
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlin.io.path.fileSize
+
+/** VIBE: everything of "Configurações". The choices are inside the app's settings, so the backup takes them along. */
+object V {
+    private fun b(k: String, d: Boolean) = PreferenceHelper.getBoolean("vibe_$k", d)
+    private fun b(k: String, v: Boolean, x: Unit) = PreferenceHelper.putBoolean("vibe_$k", v)
+    private fun i(k: String, d: Int) = PreferenceHelper.getInt("vibe_$k", d)
+    private fun set(k: String, v: Int) = PreferenceHelper.putInt("vibe_$k", v)
+
+    /** 0 Alta, 1 Média, 2 Economizar */
+    var quality get() = i("quality", 0); set(v) = set("quality", v)
+    var level get() = b("level", true); set(v) { b("level", v, Unit); Sound.apply() }
+    var screenOff get() = b("screen_off", true); set(v) = b("screen_off", v, Unit)
+    var floating get() = b("floating", false); set(v) = b("floating", v, Unit)
+    var crossfade get() = PreferenceHelper.getInt("lumen_music_crossfade", 0); set(v) = PreferenceHelper.putInt("lumen_music_crossfade", v)
+    var smart get() = b("smart", true); set(v) = b("smart", v, Unit)
+    var loop get() = b("loop", true); set(v) = b("loop", v, Unit)
+    var skipSilence get() = b("skip_silence", false); set(v) { b("skip_silence", v, Unit); Pod.applySilence() }
+    var skipIntro get() = b("skip_intro", false); set(v) = b("skip_intro", v, Unit)
+    var skipSponsor get() = b("skip_sponsor", false); set(v) = b("skip_sponsor", v, Unit)
+    var skipOutro get() = b("skip_outro", false); set(v) = b("skip_outro", v, Unit)
+    var wifiOnly get() = b("wifi_only", true); set(v) = b("wifi_only", v, Unit)
+    var dlQuality get() = i("dl_quality", 0); set(v) = set("dl_quality", v)
+    var limitGb get() = i("limit_gb", 8); set(v) = set("limit_gb", v)
+    var noticeMusic get() = b("notice_music", true); set(v) = b("notice_music", v, Unit)
+    var noticePod get() = b("notice_pod", true); set(v) = b("notice_pod", v, Unit)
+    var preset get() = PreferenceHelper.getString("vibe_eq", "Normal"); set(v) = PreferenceHelper.putString("vibe_eq", v)
+    fun eq(band: Int) = i("eq_$band", 0)
+    fun eq(band: Int, v: Int) { set("eq_$band", v); Sound.apply() }
+
+    /** null = may download now; otherwise why it can't, in plain words. Nothing is ever deleted by itself. */
+    fun blocked(): String? = when {
+        TDemo.on -> null
+        used() >= limitGb * 1_000_000_000L -> "O limite de $limitGb GB dos downloads encheu. Apaga algo ou aumenta em Configurações"
+        wifiOnly && NetworkHelper.isNetworkMetered(LibreTubeApp.instance) -> "Baixar só no Wi-Fi está ligado"
+        else -> null
+    }
+    /** bytes of everything downloaded, as last measured */
+    @Volatile var usedNow = 0L
+    fun used(): Long = runCatching {
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            com.github.libretube.db.DatabaseHolder.Database.downloadDao().getAll().sumOf { d -> d.downloadItems.sumOf { runCatching { it.path.fileSize() }.getOrDefault(0L) } } + PLib.usedBytes()
+        }.also { usedNow = it }
+    }.getOrDefault(usedNow)
+    fun size(b: Long): String = if (b >= 1_000_000_000L) "%.2f GB".format(b / 1e9).replace(".", ",") else "${(b + 500_000) / 1_000_000} MB"
+}
+
+/** equalizer and "volume igualado", over the one audio session that music and podcast share */
+object Sound {
+    val session: Int by lazy { LibreTubeApp.instance.getSystemService(AudioManager::class.java)?.generateAudioSessionId() ?: 0 }
+    private var eq: Equalizer? = null
+    private var dyn: DynamicsProcessing? = null
+    val presets = listOf("Normal" to listOf(0, 0, 0), "Grave forte" to listOf(8, 2, -1), "Voz" to listOf(-2, 7, 3), "Festa" to listOf(6, 3, 7))
+
+    /** some phones refuse sound effects: the music then plays without them */
+    fun apply() {
+        val v = List(3) { V.eq(it) }
+        runCatching {
+            if (v.all { it == 0 }) { eq?.enabled = false; return@runCatching }
+            val e = eq ?: Equalizer(10, session).also { eq = it }
+            val lo = e.bandLevelRange[0].toInt(); val hi = e.bandLevelRange[1].toInt()
+            for (n in 0 until e.numberOfBands) {
+                val hz = e.getCenterFreq(n.toShort()) / 1000
+                val db = when { hz < 400 -> v[0]; hz < 3500 -> v[1]; else -> v[2] }
+                e.setBandLevel(n.toShort(), (db * 100).coerceIn(lo, hi).toShort())
+            }
+            e.enabled = true
+        }.onFailure { runCatching { eq?.release() }; eq = null }
+        if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+            if (!V.level) { dyn?.enabled = false; return@runCatching }
+            val d = dyn ?: DynamicsProcessing(9, session, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true).build()).also { d ->
+                // quiet parts come up a little and the loud ones are held: songs get closer, never identical
+                d.setMbcAllChannelsTo(DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, DynamicsProcessing.MbcBand(true, 20000f, 12f, 240f, 2.2f, -20f, 8f, -90f, 1f, 0f, 4f)) })
+                d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 2f, 80f, 10f, -1f, 0f))
+                dyn = d
+            }
+            d.enabled = true
+        }.onFailure { runCatching { dyn?.release() }; dyn = null }
+    }
+}
+
+@Serializable data class VCount(val song: Song, val n: Int)
+@Serializable data class VStatsData(val days: Map<String, Int> = emptyMap(), val songs: List<VCount> = emptyList(), val artists: Map<String, Int> = emptyMap(), val plays: Int = 0)
+
+/** "Sua experiência de escuta": counted only from what plays in Vibe, on this phone, starting at zero */
+object VStats {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val prefs by lazy { LibreTubeApp.instance.getSharedPreferences("vibe_stats", Context.MODE_PRIVATE) }
+    private var cache: VStatsData? = null
+    val changed = MutableLiveData(0)
+    val data: VStatsData get() = cache ?: runCatching { json.decodeFromString<VStatsData>(prefs.getString("d", "").orEmpty()) }.getOrDefault(VStatsData()).also { cache = it }
+    private fun save(d: VStatsData) { cache = d; prefs.edit().putString("d", json.encodeToString(d)).apply(); changed.postValue((changed.value ?: 0) + 1) }
+
+    private var last = 0L; private var carry = 0L
+    /** called while something really plays */
+    fun tick() {
+        val now = android.os.SystemClock.elapsedRealtime(); val d = now - last; last = now
+        if (d in 1..3000) carry += d
+        if (carry >= 15_000) { val s = (carry / 1000).toInt(); carry -= s * 1000L; val k = LocalDate.now().toString(); save(data.copy(days = data.days + (k to (data.days[k] ?: 0) + s))) }
+    }
+    fun played(s: Song) {
+        val d = data; val old = d.songs.firstOrNull { it.song.id == s.id }; val a = s.artist.substringBefore(",").trim()
+        save(d.copy(plays = d.plays + 1, songs = (d.songs.filter { it.song.id != s.id } + VCount(s, (old?.n ?: 0) + 1)).sortedByDescending { it.n }.take(400),
+            artists = if (a.isEmpty()) d.artists else d.artists + (a to (d.artists[a] ?: 0) + 1)))
+    }
+    fun episode() = save(data.copy(plays = data.plays + 1))
+
+    val minutes get() = data.days.values.sum() / 60
+    private fun monday(d: LocalDate) = d.with(DayOfWeek.MONDAY)
+    private fun weeks() = data.days.entries.groupBy { monday(LocalDate.parse(it.key)) }.mapValues { e -> e.value.sumOf { it.value } }
+    val thisWeek get() = (weeks()[monday(LocalDate.now())] ?: 0) / 60
+    val bestWeek get() = (weeks().values.maxOrNull() ?: 0) / 60
+    /** this week against the best one */
+    val weekPct get() = weeks().let { w -> val b = w.values.maxOrNull() ?: 0; if (b == 0) 0 else (w[monday(LocalDate.now())] ?: 0) * 100 / b }
+    fun week(): List<Int> { val m = monday(LocalDate.now()); return List(7) { (data.days[m.plusDays(it.toLong()).toString()] ?: 0) / 60 } }
+    val streak: Int get() {
+        var d = LocalDate.now(); val on = data.days.filter { it.value >= 60 }.keys
+        if (d.toString() !in on) d = d.minusDays(1)
+        var n = 0; while (d.toString() in on) { n++; d = d.minusDays(1) }
+        return n
+    }
+}
+
+/** music that is already on the phone, outside the app (asks permission the first time) */
+object VLocal {
+    val permission = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    fun allowed(c: Context) = androidx.core.content.ContextCompat.checkSelfPermission(c, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    fun load(c: Context): List<Song> = if (!allowed(c)) emptyList() else runCatching {
+        val m = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI; val out = mutableListOf<Song>()
+        c.contentResolver.query(m, arrayOf("_id", "title", "artist", "album", "album_id", "duration"), "is_music != 0 AND duration > 30000", null, "title COLLATE NOCASE")?.use { q ->
+            while (q.moveToNext()) out += Song("local:" + q.getLong(0), q.getString(1).orEmpty().ifEmpty { "Sem nome" }, q.getString(2).orEmpty().takeIf { it != "<unknown>" } ?: "Artista desconhecido", null,
+                q.getString(3), "localalbum:" + q.getLong(4), (q.getLong(5) / 1000).toInt(), "content://media/external/audio/albumart/" + q.getLong(4))
+        }
+        out
+    }.getOrDefault(emptyList())
+    fun albums(l: List<Song>) = l.groupBy { it.albumId }.values.map { g -> MCard(g[0].albumId!!, "device", g[0].album ?: "Sem álbum", g[0].artist + " · " + MSheets.count(g.size), g[0].art) }.sortedBy { it.title.lowercase() }
+    fun uri(id: String) = android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id.removePrefix("local:").toLong())
+}
+val Song.local get() = id.startsWith("local:")
+
+/** which side the mini player, the notification and the widget talk to: the last one that played */
+object Now {
+    var pod = false
+    val changed = MutableLiveData(0)
+    fun bump() { changed.value = (changed.value ?: 0) + 1; VWidget.refresh() }
+    val active get() = if (pod) Pod.ep != null else Mus.song != null
+    val title get() = if (pod) Pod.ep?.title else Mus.song?.title
+    val sub get() = if (pod) Pod.ep?.showTitle else Mus.song?.artist
+    val art get() = if (pod) Pod.ep?.art else Mus.song?.let { MLib.cover(it) }
+    val wanted get() = if (pod) Pod.wanted else Mus.wanted
+    fun toggle() { if (pod) Pod.toggle() else if (Mus.song != null) Mus.toggle() else Mus.resumePlace() }
+    fun next() { if (pod) Pod.next() else Mus.next() }
+    fun prev() { if (pod) Pod.seekBy(-15) else Mus.prev() }
+    val fraction get() = if (pod) (if (Pod.duration > 0) Pod.position.toFloat() / Pod.duration else 0f) else if (Mus.duration > 0) Mus.position.toFloat() / Mus.duration else 0f
+}

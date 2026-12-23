@@ -35,7 +35,7 @@ object TPrefs {
         v.findViewById<TextView>(android.R.id.summary)?.apply { typeface = T.font(c, 500); sizePx(13.5f); setTextColor(if (on) T.MUT else T.MUT2) }
         v.findViewById<ImageView>(android.R.id.icon)?.apply {
             if (drawable == null || pref is PreferenceCategory) return@apply
-            background = oval(0x12FFFFFF); imageTintList = ColorStateList.valueOf(0xFFE8E8EC.toInt())
+            background = oval(T.VEIL); imageTintList = ColorStateList.valueOf(T.SOFT)
             maxWidth = Int.MAX_VALUE; maxHeight = Int.MAX_VALUE
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             padDp(10, 10, 10, 10)

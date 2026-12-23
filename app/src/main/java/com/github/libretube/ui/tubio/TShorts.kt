@@ -89,9 +89,9 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
         // the way out never depends on a gesture
         addView(a.row {
             padDp(16, 10, 16, 0)
-            put(a.tIcon("back", 24f).apply { background = glass(); contentDescription = "Sair dos Shorts"; tap { host.leave() } }, 48, 48, r = 14)
-            put(a.tText("Shorts", 24f, 900, lines = 1, tracking = -0.4f).apply { setShadowLayer(14f, 0f, 2f, 0x88000000.toInt()) }, weight = 1f)
-            put(a.tIcon("dots", 22f).apply { background = glass(); contentDescription = "Opções do vídeo"; tap { items.getOrNull(cur)?.let { a.openVideoMenu(it) } } }, 48, 48)
+            put(a.dIcon("back", 24f).apply { background = glass(); contentDescription = "Sair dos Shorts"; tap { host.leave() } }, 48, 48, r = 14)
+            put(a.dText("Shorts", 24f, 900, lines = 1, tracking = -0.4f).apply { setShadowLayer(14f, 0f, 2f, 0x88000000.toInt()) }, weight = 1f)
+            put(a.dIcon("dots", 22f).apply { background = glass(); contentDescription = "Opções do vídeo"; tap { items.getOrNull(cur)?.let { a.openVideoMenu(it) } } }, 48, 48)
         }, LayoutParams(MATCH, WRAP).apply { topMargin = topInset })
     }
 
@@ -206,19 +206,19 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
     private inner class Page : FrameLayout(a) {
         var id: String? = null
         private var item: StreamItem? = null
-        private val image = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(T.BG) }
+        private val image = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(TD.BG) }
         private val like = side("like", "Curtir") { TState.toggleLiked(a, it) }
         private val save = side("plus", "Salvar") { TState.toggleSaved(a, it) }
         private val down = side("download", "Baixar") { TState.toggleDownload(a, it) }
         private val send = side("share", "Enviar") { host.share(it) }
         private val face = TAvatar(a, 15f)
-        private val name = a.tText("", 15f, 700, lines = 1)
-        private val follow = a.tText("", 13f, 800, lines = 1).apply { gravity = Gravity.CENTER; padDp(15, 0, 15, 0) }
-        private val title = a.tText("", 20f, 900, lines = 3, lineHeight = 1.2f, tracking = -0.2f)
-        private val views = a.tText("", 13.5f, 600, 0xFFDCDCE2.toInt(), 2, 1.35f)
-        private val bar = View(a).apply { background = shape(T.RED, a.dp(9).toFloat()); pivotX = 0f; scaleX = 0f }
-        private val badge = a.tIcon("play", 38f).apply { background = oval(T.RED); alpha = 0f; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-        private val error = a.tText("Não deu pra tocar este Short agora.\nArrasta pra cima pra ver o próximo.", 15f, 700, lineHeight = 1.5f).apply {
+        private val name = a.dText("", 15f, 700, lines = 1)
+        private val follow = a.dText("", 13f, 800, lines = 1).apply { gravity = Gravity.CENTER; padDp(15, 0, 15, 0) }
+        private val title = a.dText("", 20f, 900, lines = 3, lineHeight = 1.2f, tracking = -0.2f)
+        private val views = a.dText("", 13.5f, 600, 0xFFDCDCE2.toInt(), 2, 1.35f)
+        private val bar = View(a).apply { background = shape(TD.RED, a.dp(9).toFloat()); pivotX = 0f; scaleX = 0f }
+        private val badge = a.dIcon("play", 38f).apply { background = oval(TD.RED); alpha = 0f; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+        private val error = a.dText("Não deu pra tocar este Short agora.\nArrasta pra cima pra ver o próximo.", 15f, 700, lineHeight = 1.5f).apply {
             gravity = Gravity.CENTER; visibility = GONE; padDp(22, 16, 22, 16); background = shape(0xE6101013.toInt(), a.dp(22).toFloat())
         }
 
@@ -250,8 +250,8 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
 
         private fun side(icon: String, label: String, act: (StreamItem) -> Unit): LinearLayout = a.col {
             gravity = Gravity.CENTER_HORIZONTAL
-            put(a.tIcon(icon, 25f).apply { background = glass() }, 52, 52)
-            put(a.tText(label, 12f, 700, lines = 1).apply { setShadowLayer(8f, 0f, 1f, 0xFF000000.toInt()) }, t = 6)
+            put(a.dIcon(icon, 25f).apply { background = glass() }, 52, 52)
+            put(a.dText(label, 12f, 700, lines = 1).apply { setShadowLayer(8f, 0f, 1f, 0xFF000000.toInt()) }, t = 6)
             contentDescription = label
             tap { item?.let(act) }
         }
@@ -272,7 +272,7 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
 
         private fun mark(v: LinearLayout, on: Boolean, icon: String, filled: Boolean = false) = (v.getChildAt(0) as ImageView).let {
             it.background = if (on) oval(0xFFFFFFFF.toInt()) else glass()
-            it.setTIcon(icon, 25f, if (on) 0xFF000000.toInt() else T.TXT, filled = filled)
+            it.setDIcon(icon, 25f, if (on) 0xFF000000.toInt() else TD.TXT, filled = filled)
         }
 
         fun sync() {
@@ -284,7 +284,7 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
             val on = TState.isSubscribed(i.uploaderUrl)
             follow.visibility = if (i.uploaderUrl.isNullOrEmpty()) GONE else VISIBLE
             follow.text = if (on) "Inscrito" else "Inscrever-se"
-            follow.background = shape(if (on) 0xD91D1D20.toInt() else T.RED, a.dp(99).toFloat())
+            follow.background = shape(if (on) 0xD91D1D20.toInt() else TD.RED, a.dp(99).toFloat())
         }
 
         private var covered = true
@@ -300,10 +300,10 @@ class TShortsView(private val a: FragmentActivity, start: TShorts.Start, private
     }
 
     private fun end() = a.col {
-        gravity = Gravity.CENTER; setBackgroundColor(T.BG); padDp(34, 0, 34, 0)
-        put(a.tText("Acabou por aqui", 28f, 900, tracking = -0.4f).apply { gravity = Gravity.CENTER }, MATCH)
-        put(a.tText("Você viu todos os Shorts novos dos canais que segue.", 15f, 500, T.MUT, lineHeight = 1.5f).apply { gravity = Gravity.CENTER }, MATCH, t = 10, b = 24)
-        put(a.tText("Voltar pro Início", 16f, 800, 0xFF000000.toInt()).apply { gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), a.dp(99).toFloat()); tap { host.leave() } }, MATCH, 54)
-        put(a.tText("Ver de novo", 16f, 800).apply { gravity = Gravity.CENTER; background = shape(T.PANEL2, a.dp(99).toFloat()); tap { post { show(0); settle(0) } } }, MATCH, 54, t = 10)
+        gravity = Gravity.CENTER; setBackgroundColor(TD.BG); padDp(34, 0, 34, 0)
+        put(a.dText("Acabou por aqui", 28f, 900, tracking = -0.4f).apply { gravity = Gravity.CENTER }, MATCH)
+        put(a.dText("Você viu todos os Shorts novos dos canais que segue.", 15f, 500, TD.MUT, lineHeight = 1.5f).apply { gravity = Gravity.CENTER }, MATCH, t = 10, b = 24)
+        put(a.dText("Voltar pro Início", 16f, 800, 0xFF000000.toInt()).apply { gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), a.dp(99).toFloat()); tap { host.leave() } }, MATCH, 54)
+        put(a.dText("Ver de novo", 16f, 800).apply { gravity = Gravity.CENTER; background = shape(TD.PANEL2, a.dp(99).toFloat()); tap { post { show(0); settle(0) } } }, MATCH, 54, t = 10)
     }
 }

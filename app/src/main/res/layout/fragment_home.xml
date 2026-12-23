@@ -44,9 +44,9 @@
                     app:tabPaddingEnd="4dp"
                     app:tabPaddingStart="4dp"
                     app:tabRippleColor="@android:color/transparent"
-                    app:tabSelectedTextColor="#0B0B0D"
+                    app:tabSelectedTextColor="@color/vb_bg"
                     app:tabTextAppearance="@style/TubioTabText"
-                    app:tabTextColor="#F5F5F7" />
+                    app:tabTextColor="@color/vb_txt" />
 
                 <!-- LUMEN TUBIO: "Destaque de hoje" carousel + category tabs -->
                 <androidx.viewpager2.widget.ViewPager2

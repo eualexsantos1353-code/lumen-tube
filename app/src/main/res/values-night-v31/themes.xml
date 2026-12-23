@@ -4,8 +4,8 @@
         <item name="colorSurface">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
 
-        <item name="android:windowSplashScreenBackground">#050506</item>
-        <item name="android:windowBackground">#050506</item>
+        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowBackground">#000000</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/tubio_splash_empty</item>
     </style>
 </resources>

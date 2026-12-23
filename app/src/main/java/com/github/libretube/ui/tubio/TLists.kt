@@ -39,7 +39,7 @@ object TLists {
                 box.addView(TNextItem(a).apply { bind(i) { sheet.dismiss(); a.openVideo(i) } }, android.widget.LinearLayout.LayoutParams(MATCH, WRAP))
             }
             head("Neste celular", mine.size)
-            if (mine.isEmpty()) sheet.body.put(note("Curte um vídeo no Lumen e ele aparece aqui."), MATCH) else rows(sheet.body, mine)
+            if (mine.isEmpty()) sheet.body.put(note("Curte um vídeo no Vibe e ele aparece aqui."), MATCH) else rows(sheet.body, mine)
             val online = TubioAccount.isLoggedIn || TDemo.on
             val box = a.col()
             if (online) { head("Da sua conta", 0); box.put(note("Buscando na sua conta…"), MATCH); sheet.body.put(box, MATCH) }

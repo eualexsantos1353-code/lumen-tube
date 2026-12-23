@@ -136,6 +136,34 @@
         tools:layout="@layout/fragment_downloads" />
 
     <fragment
+        android:id="@+id/musicExploreFragment"
+        android:name="com.github.libretube.music.MusicExploreFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/podHomeFragment"
+        android:name="com.github.libretube.music.PodHomeFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/podExploreFragment"
+        android:name="com.github.libretube.music.PodExploreFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/podSearchFragment"
+        android:name="com.github.libretube.music.PodSearchFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/podLibraryFragment"
+        android:name="com.github.libretube.music.PodLibraryFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/podShowFragment"
+        android:name="com.github.libretube.music.PodShowFragment"
+        android:label="Vibe" />
+    <fragment
+        android:id="@+id/vibePageFragment"
+        android:name="com.github.libretube.music.VibePageFragment"
+        android:label="Vibe" />
+    <fragment
         android:id="@+id/musicHomeFragment"
         android:name="com.github.libretube.music.MusicHomeFragment"
         android:label="musicHomeFragment" />

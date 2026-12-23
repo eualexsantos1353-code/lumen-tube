@@ -42,7 +42,7 @@ class TubioYearGrid @JvmOverloads constructor(context: Context, attrs: Attribute
                 if (day.isAfter(today)) continue
                 val sec = data[day] ?: 0
                 paint.color = when {
-                    sec <= 0 -> 0xFF1D1D20.toInt()
+                    sec <= 0 -> com.github.libretube.ui.tubio.T.PANEL2
                     sec < 15 * 60 -> 0xFF5A1414.toInt()
                     sec < 45 * 60 -> 0xFF9A1C1C.toInt()
                     sec < 2 * 3600 -> 0xFFD42424.toInt()

@@ -68,9 +68,9 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     // ---------------- cover ----------------
     private val coverImg = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val coverTitle = c.tText("", 38f, 900, lines = 4, lineHeight = 1.06f, tracking = -0.6f).apply { setShadowLayer(dp(12).toFloat(), 0f, dp(3).toFloat(), 0xA6000000.toInt()) }
+    private val coverTitle = c.dText("", 38f, 900, lines = 4, lineHeight = 1.06f, tracking = -0.6f).apply { setShadowLayer(dp(12).toFloat(), 0f, dp(3).toFloat(), 0xA6000000.toInt()) }
     private val coverMeta = Meta(true)
-    private val coverPlay = c.tIcon("play", 32f).apply { background = oval(0x80000000.toInt(), dp(1), 0x59FFFFFF); contentDescription = "Reproduzir ou pausar"; tap { host.play() } }
+    private val coverPlay = c.dIcon("play", 32f).apply { background = oval(0x80000000.toInt(), dp(1), 0x59FFFFFF); contentDescription = "Reproduzir ou pausar"; tap { host.play() } }
     private val coverTop: LinearLayout = c.row {
         padDp(16, 16, 16, 0)
         put(glass("back", "Voltar") { host.back() }, 48, 48)
@@ -80,9 +80,9 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     }
     private val coverCtr = c.row {
         gravity = Gravity.CENTER
-        put(c.tIcon("back10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Voltar 10 segundos"; tap { host.seekBy(-10) } }, 56, 56)
+        put(c.dIcon("back10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Voltar 10 segundos"; tap { host.seekBy(-10) } }, 56, 56)
         put(coverPlay, 74, 74, l = 44, r = 44)
-        put(c.tIcon("fwd10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Avançar 10 segundos"; tap { host.seekBy(10) } }, 56, 56)
+        put(c.dIcon("fwd10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Avançar 10 segundos"; tap { host.seekBy(10) } }, 56, 56)
     }
     val coverHeight: Int get() {
         val h = c.resources.displayMetrics.heightPixels
@@ -103,13 +103,13 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     }
 
     private fun glass(icon: String, label: String, act: () -> Unit) =
-        c.tIcon(icon).apply { background = oval(0x7A000000); contentDescription = label; tap { act() } }
+        c.dIcon(icon).apply { background = oval(0x7A000000); contentDescription = label; tap { act() } }
 
     /** avatar • channel • views • duration */
     private inner class Meta(val withLength: Boolean) {
         val avatar = TAvatar(c, 14f)
-        val name = c.tText("", 14.5f, 600, 0xFFECECF0.toInt(), 1)
-        val rest = c.tText("", 14.5f, 600, 0xFFECECF0.toInt(), 1)
+        val name = c.tText("", 14.5f, 600, if (withLength) T.W else T.SOFT, 1)
+        val rest = c.tText("", 14.5f, 600, if (withLength) T.W else T.SOFT, 1)
         val view = c.row {
             put(avatar, 34, 34, r = 10)
             put(name)
@@ -145,7 +145,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private val actions = c.row {
         padDp(20, 16, 20, 4)
         put(c.row {
-            gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), dp(99).toFloat())
+            gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat())
             put(watchIcon, 19, 19, r = 9); put(watchLabel)
             tap { host.play() }
         }, h = 56, weight = 1f)
@@ -166,7 +166,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         }, ViewGroup.LayoutParams(WRAP, dp(48)))
         addView(likePill, ViewGroup.LayoutParams(WRAP, dp(48)))
     }
-    private val desc = c.tText("", 15f, 500, 0xFFE3E3E8.toInt(), 3, 1.55f)
+    private val desc = c.tText("", 15f, 500, T.SOFT, 3, 1.55f)
     private val descMore = c.tText("", 13.5f, 700, T.MUT, 2)
     private val descBox = c.col { put(desc, MATCH); put(descMore, MATCH, t = 8); isClickable = true; setOnClickListener { toggleDesc() } }
     private val auto = TToggle(c)
@@ -284,9 +284,9 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     fun sync() {
         val id = item?.url?.toID() ?: return
         val down = id in TState.downloaded; val busy = id in TState.downloading
-        fun round(v: ImageView, on: Boolean, red: Boolean) { v.background = if (on) oval(0xFFFFFFFF.toInt()) else oval(0, v.dp(1.5f), if (red) T.RED else 0x57FFFFFF) }
+        fun round(v: ImageView, on: Boolean, red: Boolean) { v.background = if (on) oval(T.ON) else oval(0, v.dp(1.5f), if (red) T.RED else T.MUT2) }
         round(dl, down, true)
-        dl.setTIcon(if (down) "checkBig" else "download", 24f, if (down) BLACK else 0xFFFF4D4D.toInt())
+        dl.setTIcon(if (down) "checkBig" else "download", 24f, if (down) BLACK else T.ACC)
         dl.alpha = if (busy) 0.45f else 1f
         dl.contentDescription = if (down) "Remover download" else if (busy) "Baixando" else "Baixar"
         val saved = id in TState.saved
@@ -298,7 +298,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         like.setTIcon("like", 24f, if (liked) BLACK else T.TXT, filled = liked)
         like.contentDescription = if (liked) "Curtido" else "Curtir"
         val dis = id in TState.disliked
-        dislike.background = shape(if (dis) 0xFFFFFFFF.toInt() else T.PANEL2, c.dp(99).toFloat())
+        dislike.background = shape(if (dis) T.ON else T.PANEL2, c.dp(99).toFloat())
         dislikeText.setTextColor(if (dis) BLACK else T.TXT)
         dislikeIcon.setImageDrawable(TIconDrawable(c, "like", 20f, if (dis) BLACK else T.TXT).apply { flip = true })
         val on = TState.isSubscribed(item?.uploaderUrl)
@@ -347,7 +347,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         val out = SpannableStringBuilder(t)
         fun span(from: Int, to: Int, act: () -> Unit) = out.setSpan(object : ClickableSpan() {
             override fun onClick(widget: View) = act()
-            override fun updateDrawState(ds: TextPaint) { ds.color = 0xFFFF8A80.toInt(); ds.isUnderlineText = false }
+            override fun updateDrawState(ds: TextPaint) { ds.color = T.ACC; ds.isUnderlineText = false }
         }, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         Regex("https?://[^\\s<>\"]+").findAll(t).forEach { m -> span(m.range.first, m.range.last + 1) { host.openLink(m.value.trimEnd('.', ',', ')')) } }
         Regex("(?<![\\d:/])(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{2})(?![\\d:])").findAll(t).forEach { m ->
@@ -457,7 +457,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     val current: StreamItem? get() = item
 
-    private companion object { const val BLACK = 0xFF000000.toInt() }
+    private companion object { val BLACK get() = T.ONT }
 }
 
 /** row that wraps to the next line, like the prototype's flex-wrap */

@@ -32,7 +32,7 @@
             android:background="@drawable/tubio_live_tag"
             android:paddingHorizontal="6dp"
             android:text="@string/tubio_live"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/vb_txt"
             android:textSize="10sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -47,7 +47,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#A7A7AE"
+        android:textColor="@color/vb_mut"
         android:textSize="12.5sp" />
 
 </LinearLayout>

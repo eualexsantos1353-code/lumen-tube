@@ -224,10 +224,12 @@ class MainActivity : AbstractPlayerHostActivity() {
         binding.tubioBar.onTab = { id ->
             // from the video screen: the video goes to the mini player and the tab opens
             val fromVideo = binding.mainMotionLayout.progress < 0.5f && runOnPlayerFragment { minimize(); true }
+            music?.shutPlayers()
             if (fromVideo && navController.currentDestination?.id == id) Unit
             else if (navController.currentDestination?.id == id) {
                 (navHostFragment.childFragmentManager.fragments.firstOrNull() as? com.github.libretube.ui.tubio.TScreen)?.scrollToTop()
-            } else if (id == R.id.musicHomeFragment || id == R.id.musicSearchFragment || id == R.id.musicLibraryFragment) music?.tab(id)
+            } else if (id == 0) music?.page("account")
+            else if (music?.music == true) music?.tab(id)
             else binding.bottomNav.selectedItemId = id
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
@@ -236,7 +238,8 @@ class MainActivity : AbstractPlayerHostActivity() {
             // the main screens draw their own big title; the others keep the app's top bar
             binding.appBarLayout.isGone = dest.id in listOf(R.id.homeFragment, R.id.subscriptionsFragment,
                 R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment, R.id.musicHomeFragment, R.id.musicSearchFragment,
-                R.id.musicLibraryFragment, R.id.musicPageFragment, R.id.channelFragment)
+                R.id.musicLibraryFragment, R.id.musicPageFragment, R.id.channelFragment, R.id.musicExploreFragment, R.id.podHomeFragment,
+                R.id.podExploreFragment, R.id.podSearchFragment, R.id.podLibraryFragment, R.id.podShowFragment, R.id.vibePageFragment)
             binding.toolbar.title = getString(R.string.app_name)
         }
         com.github.libretube.ui.tubio.TToast.push(findViewById(android.R.id.content))
@@ -253,8 +256,8 @@ class MainActivity : AbstractPlayerHostActivity() {
         navController.graph = navController.navInflater.inflate(R.navigation.nav).also {
             it.setStartDestination(R.id.homeFragment) // the modes count on Início being the first screen
         }
-        if (startFragmentId != R.id.homeFragment && binding.bottomNav.menu.children.any { it.itemId == startFragmentId } && !PreferenceHelper.getBoolean("tubio_mode_music", false)) binding.bottomNav.post { binding.bottomNav.selectedItemId = startFragmentId }
-        music = com.github.libretube.music.MHost(this, navController, binding.tubioBar).also { it.start() }
+        if (startFragmentId != R.id.homeFragment && binding.bottomNav.menu.children.any { it.itemId == startFragmentId } && PreferenceHelper.getInt("vibe_mode", 0) == 0) binding.bottomNav.post { binding.bottomNav.selectedItemId = startFragmentId }
+        music = com.github.libretube.music.MHost(this, navController, binding.tubioBar).also { it.start(savedInstanceState != null) }
 
         // Prevent duplicate entries into backstack, if selected item and current
         // visible fragment is different, then navigate to selected item.
@@ -557,6 +560,7 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     private fun loadIntentData() {
+        intent?.getStringExtra(com.github.libretube.music.VNews.NEWS)?.let { n -> intent?.removeExtra(com.github.libretube.music.VNews.NEWS); binding.root.post { music?.openNews(n) }; return }
         // the notification of the music opens its player
         if (intent?.getBooleanExtra(com.github.libretube.music.MusicService.OPEN, false) == true) { intent?.removeExtra(com.github.libretube.music.MusicService.OPEN); binding.root.post { music?.openPlayer() }; return }
         // If activity is running in PiP mode, then start it in front.
@@ -698,12 +702,15 @@ class MainActivity : AbstractPlayerHostActivity() {
         super.onResume()
         // LUMEN TUBIO: always a black app, whatever the phone's theme is
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = com.github.libretube.ui.tubio.T.light; isAppearanceLightNavigationBars = com.github.libretube.ui.tubio.T.light
         }
     }
 
+    override fun onPictureInPictureModeChanged(on: Boolean, newConfig: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, newConfig); music?.pip(on) }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        music?.leaving()
 
         runOnPlayerFragment {
             onUserLeaveHint()

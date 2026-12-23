@@ -1,5 +1,6 @@
 package com.github.libretube.helpers
 
+import com.github.libretube.ui.tubio.tToast
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -53,6 +54,8 @@ object DownloadHelper {
     }
 
     fun startDownloadService(context: Context, downloadData: DownloadData? = null) {
+        // VIBE: "Limite de espaço" and "Baixar só no Wi-Fi" hold for every kind of download
+        if (downloadData != null) com.github.libretube.music.V.blocked()?.let { m -> context.tToast(m); return }
         val intent = Intent(context, DownloadService::class.java)
             .putExtra(IntentData.downloadData, downloadData)
 

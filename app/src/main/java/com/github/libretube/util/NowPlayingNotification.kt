@@ -55,7 +55,7 @@ class NowPlayingNotification(
         onNotificationChangedCallback: MediaNotification.Provider.Callback
     ): MediaNotification {
         createCurrentContentIntent()?.let { mediaSession.setSessionActivity(it) }
-        nProvider.setSmallIcon(R.drawable.ic_launcher_lockscreen)
+        nProvider.setSmallIcon(R.drawable.vibe_status)
         return nProvider.createNotification(mediaSession, customLayout, actionFactory, onNotificationChangedCallback)
     }
 
