@@ -50,7 +50,7 @@ object TubioAccount {
     const val KEY_AVATAR = "tubio_account_avatar"
     const val KEY_HANDLE = "tubio_account_handle"
 
-    private const val TV_UA = "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold " +
+    const val TV_UA = "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold " +
         "(unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) " +
         "com.amazon.firetv.youtube/22.3.r2.v66.0"
     const val TV_CLIENT_VERSION = "7.20260901.15.00"
@@ -564,16 +564,14 @@ object TubioAccount {
      * or throws when YouTube refuses. Stream URLs still need [deobfuscate] before playing.
      */
     /**
-     * Player answer for [videoId], trying in order: the TV app with the account, the embedded TV player with the
-     * account, then the VR app (no account, but YouTube's bot check usually lets it through). An answer only counts
-     * if it has formats with links (not SABR-only). If all fail, the error lists why each one failed.
+     * Player answer for [videoId], trying in order: the TV app with the account (SABR), then the VR app (no
+     * account). If all fail, the error lists why each one failed.
      */
     fun tvPlayer(videoId: String): JSONObject {
         val token = runCatching { accessToken() }.getOrNull()
-        val sts = runCatching {
-            org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId)
-        }.getOrNull()
         val errors = mutableListOf<String>()
+        // must come from the TV's own player script (the website's number makes the server refuse the links)
+        val sts = runCatching { TubioTvPlayer.current().sts }.onFailure { errors += "player TV: ${it.message}" }.getOrNull()
 
         fun attempt(name: String, client: JSONObject, ua: String, auth: Boolean, extraCtx: JSONObject? = null, withSts: Boolean = true, linksOnly: Boolean = false): JSONObject? {
             if (auth && token == null) { errors += "$name: sem login"; return null }
@@ -609,17 +607,6 @@ object TubioAccount {
         val tv = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
             .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
             .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
-        // 1) TV app variants that usually still get regular links (yt-dlp's "tv" settings), links only
-        val cobaltUa = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
-        for ((label, version, ua) in listOf(
-            Triple("TV 2025", "7.20250923.13.00", cobaltUa),
-            Triple("TV 2024", "7.20240813.07.00", TV_UA)
-        )) {
-            val c = JSONObject().put("clientName", "TVHTML5").put("clientVersion", version)
-                .put("hl", "pt").put("gl", "BR").put("userAgent", ua)
-            attempt(label, c, ua, auth = true, linksOnly = true)?.let { return it }
-        }
-        // 2) current TV app (may answer SABR only; the SABR player handles that)
         attempt("TV", tv, TV_UA, auth = true)?.let { return it }
 
 
@@ -831,17 +818,20 @@ object TubioAccount {
             ?.optJSONObject("mediaUstreamerRequestConfig")?.optString("videoPlaybackUstreamerConfig")
             ?.takeIf { it.isNotEmpty() }?.replace('+', '-')?.replace('/', '_')
 
-    /** SABR server link with its "n" parameter solved, like the regular links */
-    fun sabrUrl(videoId: String, res: JSONObject): String? {
-        val url = res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl")?.takeIf { it.isNotEmpty() } ?: return null
-        return runCatching {
-            org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
-                .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
-        }.getOrDefault(url)
-    }
+    /** SABR server link with its "n" solved by the TV player script; without that the server answers 403 */
+    fun sabrUrl(res: JSONObject): String? =
+        res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl")?.takeIf { it.isNotEmpty() }
+            ?.let { TubioTvPlayer.solveUrl(it) }
 
     /** title / channel / thumbnail when the player answer has no details (public oEmbed, no bot check) */
     fun oembed(videoId: String): JSONObject? = runCatching {
         JSONObject(get("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$videoId"))
     }.getOrNull()
+
+    fun warmUpPlayback() {
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(5_000) // let the app open first
+            if (authPlaybackEnabled) TubioTvPlayer.warmUp()
+        }
+    }
 }

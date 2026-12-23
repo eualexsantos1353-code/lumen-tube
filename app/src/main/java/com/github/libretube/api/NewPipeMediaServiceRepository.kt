@@ -284,40 +284,39 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
     }
 
     /**
-     * LUMEN TUBIO: signed in + "Tocar com a sua conta" -> formats come from the account (TV app), which YouTube
-     * doesn't block as a bot; NewPipe still loads the page details in parallel and is the fallback when the account
-     * route fails.
+     * LUMEN TUBIO: the anonymous way first (complete details, downloadable links); when YouTube blocks it and
+     * "Tocar com a sua conta" is on, the video plays through the signed-in TV app instead.
      */
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
         if (!com.github.libretube.helpers.TubioAccount.authPlaybackEnabled) return@withContext getStreamsNewPipe(videoId)
-        val newPipe = async { runCatching { getStreamsNewPipe(videoId) } }
-        val account = async { runCatching { TubioAuthStreams.streams(videoId, null) } }
-        val np = newPipe.await()
-        val acc = account.await()
-        val accStreams = acc.getOrNull()
-        val npStreams = np.getOrNull()
-        when {
-            accStreams != null && npStreams != null -> npStreams.copy(
-                videoStreams = accStreams.videoStreams,
-                audioStreams = accStreams.audioStreams,
-                hls = accStreams.hls ?: npStreams.hls,
-                dash = null,
-                serverAbrStreamingUrl = accStreams.serverAbrStreamingUrl,
-                videoPlaybackUstreamerConfig = accStreams.videoPlaybackUstreamerConfig
-            )
-            accStreams != null -> accStreams
-            npStreams != null -> npStreams.also {
-                android.util.Log.w("TubioPlayback", "account route failed: ${acc.exceptionOrNull()?.message}")
-            }
-            // LUMEN TUBIO: show why the account route failed too (anonymous error alone hides it)
-            else -> {
-                val npErr = np.exceptionOrNull()
-                val accErr = acc.exceptionOrNull()?.message?.take(220)
-                if (npErr != null && accErr != null) throw Exception("[Lumen] $accErr\n\n${npErr.message?.take(120)}", npErr)
-                throw npErr ?: acc.exceptionOrNull() ?: IllegalStateException("no streams")
-            }
+        val blocked = System.currentTimeMillis() < tubioBlockedUntil
+        // 1) the usual way: complete page details and links that can be downloaded
+        var npErr: Throwable? = null
+        if (!blocked) {
+            runCatching { getStreamsNewPipe(videoId) }
+                .onSuccess { com.github.libretube.helpers.TubioAccount.sabrTvVideos.remove(videoId); return@withContext it }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it // the user left the video
+                    npErr = it
+                }
+            // YouTube took this network for a bot: go straight to the account for a while instead of insisting
+            val text = npErr.toString()
+            if ("LOGIN_REQUIRED" in text || "not a bot" in text) tubioBlockedUntil = System.currentTimeMillis() + 15 * 60_000L
         }
+        // 2) blocked: play with the account
+        val acc = runCatching { TubioAuthStreams.streams(videoId, null) }
+        acc.getOrNull()?.let { return@withContext it }
+        tubioBlockedUntil = 0L
+        val accErr = acc.exceptionOrNull()?.message?.take(220)
+        android.util.Log.e("TubioPlayback", "account route failed: $accErr")
+        val np = npErr ?: runCatching { getStreamsNewPipe(videoId) }
+            .onSuccess { com.github.libretube.helpers.TubioAccount.sabrTvVideos.remove(videoId); return@withContext it }
+            .exceptionOrNull()
+        throw Exception("[Lumen] $accErr\n\n${np?.message?.take(120)}", np)
     }
+
+    /** until when the anonymous way is skipped after a "you're a bot" answer */
+    @Volatile private var tubioBlockedUntil = 0L
 
     private suspend fun getStreamsNewPipe(videoId: String): Streams = withContext(Dispatchers.IO) {
         val respAsync = async {

@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><script>
+let w = null;
+function start() {
+  const src = [LumenN.asset("lib.min.js"),
+    // the solver asks for its parser through require(): hand it the bundled ones
+    "globalThis.require = (k) => (lib.lib || lib)[k]", LumenN.asset("core.min.js"), LumenN.asset("worker.js")].join("\n;\n");
+  w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+  w.onmessage = (e) => LumenN.done(e.data.id, e.data.n || "", e.data.prepared || "", e.data.error || "");
+  w.onerror = (e) => LumenN.done(-1, "", "", "worker: " + e.message);
+  LumenN.ready();
+}
+// the player script (a few MB) is fetched through the interface instead of being pasted in a script
+function run(id, n) {
+  const m = { id, n };
+  const p = LumenN.takePrepared(); if (p) m.prepared = p;
+  const r = LumenN.takePlayer(); if (r) m.player = r;
+  w.postMessage(m);
+}
+</script></head><body onload="start()"></body></html>

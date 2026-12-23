@@ -41,6 +41,8 @@ class LibreTubeApp : Application() {
         )
         // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
         com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
+        // get the TV player script ready in the background, so that playing with the account starts quickly
+        com.github.libretube.helpers.TubioAccount.warmUpPlayback()
 
         /**
          * Handler for uncaught exceptions

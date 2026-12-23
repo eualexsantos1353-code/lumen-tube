@@ -67,10 +67,12 @@ object TubioAuthStreams {
         val hasLinks = (0 until formats.length()).any { i ->
             formats.optJSONObject(i)?.let { it.has("url") || it.has("signatureCipher") || it.has("cipher") } == true
         }
-        val sabrUrl = if (hasLinks) null else TubioAccount.sabrUrl(videoId, res)
+        val sabrUrl = if (hasLinks) null else TubioAccount.sabrUrl(res)
         val sabrConfig = if (hasLinks) null else TubioAccount.ustreamerConfig(res)
         val sabr = sabrUrl != null && sabrConfig != null
-        val all = (0 until formats.length()).mapNotNull { i -> formats.optJSONObject(i)?.let { toStream(videoId, it, sabr) } }
+        val all = (0 until formats.length()).mapNotNull { i -> formats.optJSONObject(i)
+            // YouTube refuses SABR requests for these ultra-low formats
+            ?.takeIf { !sabr || it.optInt("itag") !in 597..600 }?.let { toStream(videoId, it, sabr) } }
         val video = all.filter { it.videoOnly == true && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
         val audio = all.filter { it.videoOnly == false && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
         val hls = data.optString("hlsManifestUrl").ifEmpty { null }
@@ -97,7 +99,8 @@ object TubioAuthStreams {
             thumbnailUrl = thumb,
             category = "",
             uploaderVerified = false,
-            duration = if (live) -1 else d.optString("lengthSeconds").toLongOrNull() ?: 0,
+            duration = if (live) -1 else d.optString("lengthSeconds").toLongOrNull()
+                ?: all.mapNotNull { it.durationMs }.maxOrNull()?.div(1000) ?: 0,
             views = d.optString("viewCount").toLongOrNull() ?: 0,
             hls = hls,
             audioStreams = audio,
