@@ -775,13 +775,22 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         nextSheet = com.github.libretube.ui.tubio.TNextSheet(requireContext(), { page.queueAfter(it.url?.toID()) }) { next ->
             com.github.libretube.ui.tubio.TPlay.item = next
             com.github.libretube.ui.tubio.TPlay.release()
-            next.url?.toID()?.let { id -> showCover(false); page.preview(id, next); playVideo(id) }
+            next.url?.toID()?.let { id -> showCover(false); page.preview(id, next); playOther(id) }
         }.open(item)
     }
 
     private fun goNext() {
         val next = PlayingQueue.getNext() ?: page.queueAfter(null).firstOrNull { !it.isLive }?.url?.toID()
-        if (next != null) playVideo(next)
+        if (next != null) playOther(next)
+    }
+
+    /** a downloaded video runs in the offline player, which can't open an online one: start over in that case */
+    private fun playOther(id: String) {
+        if (!isOffline) { playVideo(id); return }
+        com.github.libretube.ui.tubio.TPlay.startNext()
+        val act = requireActivity()
+        baseActivity.supportFragmentManager.commit { remove(this@PlayerFragment) }
+        act.window.decorView.postDelayed({ if (!act.isFinishing) NavigationHelper.navigateVideo(act, PlayerData(videoId = id)) }, 150)
     }
 
     /** same reason as TScroll: the player's own buttons need their layout even when the MotionLayout ignores the request */

@@ -317,7 +317,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             watchIcon.setTIcon(if (playing) "pause" else "play", 19f, BLACK)
             coverPlay.setTIcon(if (playing) "pause" else "play", 32f)
         }
-        coverPlay.alpha = if (buffering) 0.6f else 1f
+        coverPlay.alpha = if (buffering && playing) 0.6f else 1f
     }
 
     // ---------------- description ----------------
@@ -325,7 +325,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     private fun renderDesc() {
         val s = streams ?: return
-        val raw = s.description
+        // collapsed: no empty lines, so that the three lines really say something
+        val raw = if (descOpen) s.description else s.description.replace(Regex("\\n\\s*\\n+"), "\n")
         desc.text = when {
             raw.isBlank() -> "Sem descrição."
             raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { host.openLink(it) }))

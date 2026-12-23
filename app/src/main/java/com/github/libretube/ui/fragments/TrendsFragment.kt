@@ -246,6 +246,7 @@ class TrendsFragment : TScreen() {
     }
     private val secs = HashMap<String, View>()
     private fun sec(t: String, top: Int) = secs.getOrPut(t) { ctx.sectionTitle(t, top = top) }
+    override fun onPause() { hideKeyboard(); super.onPause() }
     override fun onDestroyView() { secs.clear(); super.onDestroyView() }
 
     companion object {

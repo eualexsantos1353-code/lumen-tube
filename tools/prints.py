@@ -78,13 +78,24 @@ def telas():
     for i in range(12): swipe(1700, y=2000)
     shot("07-inscricoes-canais"); tap("Inscrito", n=1); shot("07-inscricoes-cancelar")
     tap("Explorar", wait=3); shot("08-explorar"); swipe(1300); swipe(900); shot("08-explorar-2"); swipe(-3000, y=400); swipe(-3000, y=400)
-    tap("Podcasts", wait=.2); shot("08-explorar-esqueleto"); time.sleep(1.5); shot("08-explorar-podcasts"); tap("Em alta", wait=2)
+    tap("Jogos", wait=.1); shot("08-explorar-esqueleto"); time.sleep(1.5); shot("08-explorar-jogos"); tap("Em alta", wait=2)
     b = find("Pesquisar no Lumen…")
     if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1); sh("input text dai"); time.sleep(3); shot("08-busca"); sh("input text xyzw"); time.sleep(3); shot("08-busca-vazia"); back(); tap("Limpar e ver em alta", wait=2)
     tap("Eu", wait=2); shot("09-eu"); tap("Histórico", wait=2); shot("09-historico"); back()
     tap("Suas playlists", wait=2); shot("09-playlists"); back(); tap("Seu tempo de tela", wait=2); shot("09-tempo"); back()
     swipe(500); tap("Ajustes", wait=1.5); shot("11-ajustes"); tap("Qualidade do vídeo", wait=.8); shot("11-ajustes-toast"); back()
     tap("Início", wait=2); tap("Notificações", wait=1.5); shot("11-notificacoes"); back(); shot("11-sino-lido")
+@step
+def gestos():
+    start("cheio", 8); swipe(700)
+    rec = subprocess.Popen(["adb", "shell", "screenrecord --size 540x1200 --bit-rate 2500000 --time-limit 45 /sdcard/g.mp4"]); time.sleep(2)
+    b = find("Assistir Rito Riba — sessão acústica")
+    if b:
+        x, y = (b[0]+b[2])//2, (b[1]+b[3])//2
+        sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(2); tap("Salvar em Assistir mais tarde", wait=1.5)
+        sh("input swipe 540 420 540 1500 350"); time.sleep(1.5)
+        sh(f"input tap {x} {y}"); time.sleep(2.5); tap("Assistir", wait=3); back(); time.sleep(2)
+    rec.wait(timeout=60); subprocess.run(["adb", "pull", "/sdcard/g.mp4", f"{OUT}/gestos.mp4"])
 for f in steps:
     try: say("==", f.__name__); f()
     except Exception as e: say("ERRO", f.__name__, repr(e))
