@@ -304,9 +304,11 @@ def regressao():
     tap("Play DMF", wait=3); shot("91-canal"); swipe(1300); shot("91-canal-2"); swipe(1200); shot("91-canal-3")
 
 ONLY = os.environ.get("PASSOS", "").split()
-for f in steps:
-    if ONLY and f.__name__ not in ONLY: continue
+for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
-    except Exception as e: say("ERRO", f.__name__, repr(e))
-    crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
-    open(f"{OUT}/crash-{f.__name__}.txt", "w").write(crash[-12000:]); subprocess.run(["adb", "logcat", "-b", "crash", "-c"])
+    except Exception as e: say("ERRO", f.__name__, repr(e)[:300])
+    try:
+        crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+        open(f"{OUT}/crash-{f.__name__}.txt", "w").write(crash[-12000:]); subprocess.run(["adb", "logcat", "-b", "crash", "-c"])
+        if f.__name__ == "shorts": say(sh("top -b -n 1 -m 8 | tail -9")); say(sh("dumpsys gfxinfo " + PKG + " | grep -E 'Total frames|Janky|90th'"))
+    except Exception as e: say("SEM RESPOSTA do emulador depois de", f.__name__); break
