@@ -1,24 +1,16 @@
 name: Prova
 on: { push: { branches: [prova] } }
-permissions: { contents: read }
+permissions: { contents: write, actions: read }
 jobs:
-  prova:
+  publica:
     runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
-        with: { distribution: zulu, java-version: "17", cache: gradle }
-      - name: Compile
-        env: { LUMEN_KEYSTORE_B64: "${{ secrets.LUMEN_KEYSTORE_B64 }}" }
-        run: |
-          echo "$LUMEN_KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/lumen.jks"
-          LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/lumen.jks" ./gradlew assembleRelease assembleDebug --no-daemon -q
-          rm -f "$RUNNER_TEMP/lumen.jks"
-          mkdir -p out; cp app/build/outputs/apk/release/*.apk out/
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: out }
-      - name: KVM
-        run: |
+      - run: |
+          gh run download 51344815342 -R $R -n apk -D out; ls -l out
+          cp "$(ls out/*.apk | grep -v unsigned | head -1)" Lumen-Prova-1.apk
+          gh release create lumen-prova-1 Lumen-Prova-1.apk -R $R --target prova --prerelease --latest=false --title "Lumen Prova 1 (teste, separado do Lumen)" --notes "App de teste. Nao e atualizacao do Lumen Tubio."
+      - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -26,5 +18,16 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          disable-animations: true
-          script: bash tools/prova.sh
+          script: |
+            adb install -g Lumen-Prova-1.apk
+            adb shell am start -W -n app.lumen.prova/com.github.libretube.prova.ProvaActivity
+            sleep 8
+            adb shell uiautomator dump /sdcard/u.xml
+            echo "=====INI"; adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"'; adb shell cat /sdcard/u.xml | grep -oE 'text="Entrar com código"[^>]*bounds="[^"]*"'
+            for b in $(adb shell cat /sdcard/u.xml | grep -oE 'text="Entrar com código"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+,[0-9]+' | head -1); do adb shell input tap $((${b%,*}+200)) $((${b#*,}+40)); done
+            sleep 7
+            adb shell am start -n app.lumen.prova/com.github.libretube.prova.ProvaActivity
+            sleep 3
+            adb shell uiautomator dump /sdcard/u.xml
+            adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | sed -E 's/[A-Z]{3,4}-[A-Z]{3,4}(-[A-Z]{3,4})?/CODIGO/'
+            adb logcat -d -s AndroidRuntime:E | head -30; echo "=====FIM"
