@@ -89,6 +89,13 @@ object TDemo {
 
     fun feed(): List<StreamItem> = if (empty) emptyList() else v.indices.map(::item).sortedByDescending { it.uploaded }
 
+    suspend fun playlists(): List<com.github.libretube.helpers.TubioAccount.AccountPlaylist> {
+        kotlinx.coroutines.delay(900)
+        return if (empty) emptyList() else listOf("Pra treinar" to 2, "Louvores" to 5, "Receitas da semana" to 7).map { (n, i) ->
+            com.github.libretube.helpers.TubioAccount.AccountPlaylist("VLdemo$i", n, item(i).thumbnail, "${i + 9} vídeos")
+        }
+    }
+
     /** fills the test phone's database once */
     suspend fun seed(c: Context, withLibrary: Boolean) {
         PreferenceHelper.putBoolean(PreferenceKeys.WELCOME_ACTIVITY_FINISHED, true)

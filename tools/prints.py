@@ -166,6 +166,9 @@ def provas2():
 def barra():
     start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
     sh("input tap 250 260"); time.sleep(.7); shot("50-uma-barra"); sh("input tap 972 604"); time.sleep(3); shot("50-tela-cheia"); sh("input tap 1100 300"); time.sleep(.8); shot("50-tela-cheia-controles")
+@step
+def listas():
+    start("cheio"); tap("Eu", n=-1, wait=2); tap("Suas playlists", wait=.4); shot("51-playlists-buscando"); time.sleep(2); shot("51-playlists"); tap("Louvores", wait=2); shot("51-playlist-aberta")
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]

@@ -744,11 +744,20 @@ object TubioAccount {
     }
 
     // ---------------- account playlists + "Assistir mais tarde" (read only) ----------------
-    class AccountPlaylist(val browseId: String, val title: String)
+    class AccountPlaylist(val browseId: String, val title: String, val thumb: String?, val sub: String)
+
+    /** the answer of a browse request, or the reason why there is none (never the token or the raw answer) */
+    private fun browseOrThrow(body: JSONObject, token: String): JSONObject {
+        val res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(body), token)
+        res.opt("error")?.let { e ->
+            error("YouTube recusou: " + ((e as? JSONObject)?.let { it.optString("status").ifEmpty { "erro ${it.optInt("code")}" } } ?: e.toString()))
+        }
+        return res
+    }
 
     private suspend fun browseVideos(browseId: String, token: String, maxPages: Int = 6): List<com.github.libretube.api.obj.StreamItem> {
         val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
-        var res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", browseId)), token)
+        var res = browseOrThrow(JSONObject().put("browseId", browseId), token)
         collectVideos(res, out)
         var pages = 0
         while (pages < maxPages) {
@@ -766,33 +775,74 @@ object TubioAccount {
         browseVideos("VLWL", accessToken())
     }
 
+    /** playlist behind a card: on TV it usually opens as "watch" with a playlist id, sometimes as a "VL…" page */
+    private fun playlistId(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                val id = node.optJSONObject("watchEndpoint")?.optString("playlistId")?.ifEmpty { null }
+                    ?: node.optJSONObject("watchPlaylistEndpoint")?.optString("playlistId")?.ifEmpty { null }
+                    ?: node.optJSONObject("browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("VL") }?.removePrefix("VL")
+                if (id != null) return id
+                for (k in node.keys()) playlistId(node.opt(k))?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) playlistId(node.opt(i))?.let { return it }
+        }
+        return null
+    }
+
+    /** the account's own and saved playlists, read when they are opened; nothing is written */
     suspend fun accountPlaylists(): List<AccountPlaylist> = withContext(Dispatchers.IO) {
         val token = accessToken()
-        val res = post("https://www.youtube.com/youtubei/v1/browse", tvBody(JSONObject().put("browseId", "FEplaylist_aggregation")), token)
         val found = LinkedHashMap<String, AccountPlaylist>()
+        fun add(card: JSONObject, title: String, sub: String, thumb: String?) {
+            val id = playlistId(card.opt("onSelectCommand")) ?: playlistId(card.opt("rendererContext")) ?: playlistId(card.opt("navigationEndpoint"))
+                ?: card.optString("contentId").removePrefix("VL").takeIf { it.length > 12 && !it.startsWith("UC") }
+                ?: playlistId(card.opt("menu")) ?: playlistId(card.opt("onLongPressCommand"))
+            // "Assistir mais tarde" has its own place; liked videos and mixes are not playlists of the user
+            if (id == null || title.isEmpty() || id == "WL" || id == "LL" || id.startsWith("RD")) return
+            found.putIfAbsent(id, AccountPlaylist("VL$id", title, thumb, sub))
+        }
         fun walk(node: Any?) {
             when (node) {
-                is JSONObject -> {
-                    val endpoint = node.optJSONObject("onSelectCommand") ?: node.optJSONObject("navigationEndpoint")
-                        ?: node.optJSONObject("rendererContext")?.optJSONObject("commandContext")?.optJSONObject("onTap")?.optJSONObject("innertubeCommand")
-                    val id = endpoint?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
-                    if (id.startsWith("VL") && id != "VLWL" && id != "VLLL" && id !in found) {
-                        val title = text(node.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")?.optJSONObject("title"))
-                            .ifEmpty { text(node.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")?.optJSONObject("title")) }
-                        if (title.isNotEmpty()) found[id] = AccountPlaylist(id, title)
-                    }
-                    node.keys().forEach { walk(node.opt(it)) }
+                is JSONObject -> node.keys().forEach { k ->
+                    val o = node.optJSONObject(k)
+                    if (k == "tileRenderer" && o != null) {
+                        val m = o.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")
+                        val sub = m?.optJSONArray("lines")?.let { l ->
+                            (0 until l.length()).flatMap { i ->
+                                val it2 = l.optJSONObject(i)?.optJSONObject("lineRenderer")?.optJSONArray("items")
+                                if (it2 == null) emptyList() else (0 until it2.length()).map { j -> text(it2.optJSONObject(j)?.optJSONObject("lineItemRenderer")?.optJSONObject("text")).trim() }
+                            }.filter { it.isNotEmpty() && it != "•" }.joinToString(" · ")
+                        }.orEmpty()
+                        val h = o.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
+                        add(o, text(m?.optJSONObject("title")), sub, lastThumb(h?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")))
+                    } else if (k == "lockupViewModel" && o != null) {
+                        val m = o.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+                        val image = o.optJSONObject("contentImage")?.let {
+                            it.optJSONObject("thumbnailViewModel")
+                                ?: it.optJSONObject("collectionThumbnailViewModel")?.optJSONObject("primaryThumbnail")?.optJSONObject("thumbnailViewModel")
+                        }
+                        add(o, text(m?.optJSONObject("title")), "", lastThumb(image?.optJSONObject("image")?.optJSONArray("sources")))
+                    } else walk(node.opt(k))
                 }
                 is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
             }
         }
+        var res = browseOrThrow(JSONObject().put("browseId", "FEplaylist_aggregation"), token)
         walk(res)
+        for (page in 0 until 4) {
+            val before = found.size
+            val c = findContinuation(res) ?: break
+            res = runCatching { browseOrThrow(JSONObject().put("continuation", c), token) }.getOrNull() ?: break
+            walk(res)
+            if (found.size == before) break
+        }
         found.values.toList()
     }
 
     suspend fun playlistVideos(browseId: String) = withContext(Dispatchers.IO) { browseVideos(browseId, accessToken()) }
 
-    /** Copies "Assistir mais tarde" and the account playlists into the app's playlists (adds only what is missing) */
+    /** Copies "Assistir mais tarde" of the account into the app's own (adds only what is missing) */
     suspend fun syncPlaylists(context: android.content.Context): Int = withContext(Dispatchers.IO) {
         var added = 0
         suspend fun fill(name: String, items: List<com.github.libretube.api.obj.StreamItem>) {
@@ -813,9 +863,7 @@ object TubioAccount {
             }
         }
         runCatching { fill(context.getString(com.github.libretube.R.string.tubio_watch_later), watchLater()) }
-        runCatching { accountPlaylists() }.getOrDefault(emptyList()).take(20).forEach { pl ->
-            runCatching { fill(pl.title, playlistVideos(pl.browseId)) }
-        }
+        // the other playlists of the account are read when "Suas playlists" is opened, not copied
         added
     }
 
