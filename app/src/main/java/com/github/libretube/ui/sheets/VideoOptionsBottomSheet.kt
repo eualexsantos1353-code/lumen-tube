@@ -73,7 +73,7 @@ class VideoOptionsBottomSheet : DialogFragment() {
     override fun onDestroyView() { sheet = null; super.onDestroyView() }
 
     private inner class Sheet(c: Context) : TSheet(c) {
-        private val id = item.url.orEmpty().toID()
+        private val vid = item.url.orEmpty().toID()
         private var watched: Boolean? = null
 
         init {
@@ -100,7 +100,7 @@ class VideoOptionsBottomSheet : DialogFragment() {
             render()
             TState.changed.observe(this@VideoOptionsBottomSheet) { render() }
             lifecycleScope.launch {
-                val e = withContext(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(id) }.getOrNull() }
+                val e = withContext(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(vid) }.getOrNull() }
                 watched = when { e == null -> null; e.metadata.finished -> true; else -> null }
                 render()
             }
@@ -134,16 +134,16 @@ class VideoOptionsBottomSheet : DialogFragment() {
         }
 
         private fun render() {
-            val inQueue = TQueue.has(id)
-            val saved = id in TState.saved
-            val inList = id in TState.inPlaylists
-            val down = id in TState.downloaded
-            val busy = id in TState.downloading
+            val inQueue = TQueue.has(vid)
+            val saved = vid in TState.saved
+            val inList = vid in TState.inPlaylists
+            val down = vid in TState.downloaded
+            val busy = vid in TState.downloading
             body.removeAllViews()
             group("Assistir", false) {
                 opt("bg", "Reproduzir em segundo plano", "Só o áudio, mesmo com a tela apagada") {
                     dismiss()
-                    NavigationHelper.navigateVideo(requireActivity(), PlayerData(videoId = id, playlistId = playlistId), audioOnlyPlayerRequested = true)
+                    NavigationHelper.navigateVideo(requireActivity(), PlayerData(videoId = vid, playlistId = playlistId), audioOnlyPlayerRequested = true)
                 }
                 opt("eyeOff", "Marcar como não assistido", checked = watched == false) { mark(false) }
                 opt("eye", "Marcar como assistido", checked = watched == true) { mark(true) }
@@ -165,19 +165,19 @@ class VideoOptionsBottomSheet : DialogFragment() {
                 opt("share", "Compartilhar") {
                     val fm = parentFragmentManager; val a = requireActivity()
                     dismiss()
-                    ShareHelper.shareLink(fm, a, id, ShareObjectType.VIDEO, ShareData(title = item.title, previewImageUrl = item.thumbnail))
+                    ShareHelper.shareLink(fm, a, vid, ShareObjectType.VIDEO, ShareData(title = item.title, previewImageUrl = item.thumbnail))
                 }
-                opt("tv", "Mandar pra TV") { val a = requireActivity(); dismiss(); TubioCast.send(a, id) }
+                opt("tv", "Mandar pra TV") { val a = requireActivity(); dismiss(); TubioCast.send(a, vid) }
             }
             group("Não quer ver isso?", true) {
                 opt("ban", "Não tenho interesse", danger = true) {
                     val a = requireActivity(); dismiss()
-                    TubioHidden.hideVideo(id); TubioAccount.sendFeedback(id, channel = false)
+                    TubioHidden.hideVideo(vid); TubioAccount.sendFeedback(vid, channel = false)
                     a.tToast("Vamos mostrar menos vídeos assim")
                 }
                 opt("userX", "Não recomendar o canal", danger = true) {
                     val a = requireActivity(); dismiss()
-                    TubioHidden.hideChannel(item); TubioAccount.sendFeedback(id, channel = true)
+                    TubioHidden.hideChannel(item); TubioAccount.sendFeedback(vid, channel = true)
                     a.tToast("Não vamos recomendar ${TFmt.channel(item)}")
                 }
             }
@@ -200,8 +200,8 @@ class VideoOptionsBottomSheet : DialogFragment() {
                     val repo = UserDataRepositoryHelper.userDataRepository
                     if (on) {
                         if (PlayerHelper.watchHistoryEnabled) repo.addToWatchHistory(item.toWatchHistoryEntry(Long.MAX_VALUE))
-                        repo.updateWatchHistoryEntry(WatchHistoryEntryMetadata(videoId = id, addedDate = -1, finished = true, positionMillis = Long.MAX_VALUE))
-                    } else repo.removeFromWatchHistory(id)
+                        repo.updateWatchHistoryEntry(WatchHistoryEntryMetadata(videoId = vid, addedDate = -1, finished = true, positionMillis = Long.MAX_VALUE))
+                    } else repo.removeFromWatchHistory(vid)
                 }
                 TState.reload()
             }
