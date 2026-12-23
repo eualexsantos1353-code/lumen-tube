@@ -403,9 +403,9 @@ def extras():
 @step
 def pac5():
     start("cheio", 12)
-    P = lambda: (sh("input keyevent 127"), time.sleep(1.2)); G = lambda: (sh("input keyevent 126"), time.sleep(2.5))
-    modo(1); shot("h3-musica"); swipe(500); tap("Rito Riba — sessão acústica", exact=False, wait=7); shot("h3-player"); P(); tap("Clipe", wait=1); G(); shot("h3-clipe"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-limpo"); sh("input tap 540 600"); time.sleep(1.5); shot("h3-clipe-volta")
-    P(); tap("Girar o clipe", wait=3); G(); shot("h3-deitado"); sh("input tap 1200 500"); time.sleep(1.5); shot("h3-deitado-toque"); back(); time.sleep(3); P(); shot("h3-em-pe"); tap("Mais opções do player", wait=1.5); shot("h3-menu"); tap("Modo festa", exact=False, wait=2); shot("h4-festa"); tap("Começar a festa", wait=3); shot("h4-festa-on")
+    lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(6))
+    lk("https://youtu.be/demo0000099"); shot("j1-ingles"); time.sleep(60); shot("j1-traduzido"); sh("input tap 540 651"); time.sleep(1); sh("input tap 540 300"); time.sleep(1.2); sh("input tap 165 651"); time.sleep(2); shot("j1-capitulos"); back(); swipe(500, y=1900); shot("j1-descricao"); swipe(-900, y=1000); sh("input tap 400 860"); time.sleep(1); shot("j1-original"); back(); time.sleep(1)
+    lk("https://music.youtube.com/watch?v=demom000001"); sh("input keyevent 127"); time.sleep(2); tap("Mais opções do player", wait=1.5); tap("Modo festa", wait=2); shot("j2-festa"); tap("Começar a festa", wait=3)
     l = next((t or d for t, d, b in nodes() if ":87" in (t or d)), ""); say("FESTA", l)
     if l:
         port = l.split(":")[1].split("/")[0]; subprocess.run(["adb", "forward", f"tcp:{port}", f"tcp:{port}"]); base = f"http://127.0.0.1:{port}/" + l.split("/")[1]

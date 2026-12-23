@@ -343,7 +343,7 @@ class VibePageFragment : MScreen() {
         if (l == null) { show(title("Modo festa", "A galera põe música na sua fila, cada um do seu celular."),
             ctx.col { padDp(18, 16, 18, 0)
                 put(ctx.vRed("party", "Começar a festa") { VParty.start()?.let { ctx.tToast(it) } }, MATCH, 54)
-                put(ctx.vText("Como funciona", "Aparece um código na tela. Quem estiver no mesmo Wi-Fi que você aponta a câmera, abre a página e escolhe as músicas. Não precisa ter o Vibe nem conta.\n\nOs convidados só procuram e põem música na fila. Eles não veem nada da sua conta, não pausam e não tiram o que está tocando."), MATCH, t = 14) }); return }
+                put(ctx.vText("Como funciona", "Aparece um código na tela. Quem estiver no mesmo Wi-Fi que você aponta a câmera, abre a página e escolhe as músicas. Não precisa ter o Vibe nem conta."), MATCH, t = 14); put(ctx.vText("O que eles podem fazer", "Os convidados só procuram e põem música na fila. Eles não veem nada da sua conta, não pausam e não tiram o que está tocando."), MATCH, t = 14) }); return }
         val qr = pic?.takeIf { it.first == l }?.second ?: runCatching { VParty.qr(l, ctx.dp(260)) }.getOrNull()?.also { pic = l to it }
         val add = VParty.added; val g = VParty.guests()
         show(title("Modo festa", if (g == 0) "Ninguém entrou ainda." else if (g == 1) "1 celular na festa." else "$g celulares na festa."),

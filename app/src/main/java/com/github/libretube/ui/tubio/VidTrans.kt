@@ -20,7 +20,7 @@ object VidTrans {
         val t = VTrans.detect(clean(title))
         return (if (t == "und") d else t).let { VTrans.usable(it) } to VTrans.usable(d)
     }
-    private val fixed = Regex("https?://\\S+|www\\.\\S+|[@#][\\w.\\-]+|(?:\\d{1,2}:)?\\d{1,2}:\\d{2}")
+    private val fixed = Regex("<a [^>]*>.*?</a>|<[^>]+>|&#?\\w+;|https?://\\S+|www\\.\\S+|[@#][\\w.\\-]+|(?:\\d{1,2}:)?\\d{1,2}:\\d{2}")
     private fun clean(t: String) = t.replace(fixed, " ")
 
     /** links, @names, #tags and times stay as they are; only what is between them is translated */
@@ -34,7 +34,7 @@ object VidTrans {
 
     suspend fun make(id: String, title: String, desc: String, chapters: List<ChapterSegment>, tt: String?, td: String?): R {
         val name = tt?.let { VTrans.texts(listOf(title), it)[0] }
-        val body = if (td == null || desc.contains("<br") || desc.contains("<a ")) null else desc.lines().mapIndexed { i, l -> if (i < 120) line(l, td) else l }.joinToString("\n")
+        val body = if (td == null) null else { val html = Regex("<br|<a ").containsMatchIn(desc); desc.split(Regex(if (html) "<br\\s*/?>|\n" else "\n")).mapIndexed { i, l -> if (i < 120) line(l, td) else l }.joinToString(if (html) "<br>" else "\n") }
         val tag = td ?: tt
         val ch = if (tag == null) emptyMap() else chapters.map { it.title }.distinct().let { l -> l.zip(VTrans.texts(l, tt ?: tag)).toMap() }
         return R((tt ?: td).orEmpty(), name, body, ch).also { kept[id] = it; while (kept.size > 30) kept.remove(kept.keys.first()) }
