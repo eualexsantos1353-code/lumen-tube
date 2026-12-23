@@ -64,9 +64,12 @@ class DescriptionLayout(
         this.streams = streams
 
         val views = streams.views.formatShort()
-        val date = TextUtils.formatRelativeDate(streams.uploaded ?: -1L)
+        // LUMEN TUBIO: no date known (account-only answer) -> don't show "há 56 anos"
+        val up = streams.uploaded ?: -1L
+        val date = if (up > 0) TextUtils.SEPARATOR + TextUtils.formatRelativeDate(up) else ""
         binding.run {
-            playerViewsInfo.text = context.getString(R.string.normal_views, views, TextUtils.SEPARATOR + date)
+            playerViewsInfo.text = if (streams.views > 0 || date.isNotEmpty())
+                context.getString(R.string.normal_views, views, date) else ""
 
             textLike.text = streams.likes.formatShort()
             textDislike.isVisible = streams.dislikes >= 0

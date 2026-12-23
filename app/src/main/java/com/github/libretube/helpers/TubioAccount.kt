@@ -101,6 +101,7 @@ object TubioAccount {
     val handle: String get() = read(KEY_HANDLE)
 
     fun logout() {
+        cachedToken = null
         store.edit().remove(KEY_REFRESH).remove(KEY_NAME).remove(KEY_AVATAR).remove(KEY_HANDLE).apply()
     }
 
@@ -192,14 +193,24 @@ object TubioAccount {
         false
     }
 
-    private fun accessToken(): String {
+    // access token kept in memory until shortly before it expires (avoids one refresh per request)
+    @Volatile private var cachedToken: String? = null
+    @Volatile private var cachedUntil = 0L
+
+    @Synchronized
+    fun accessToken(): String {
+        val now = System.currentTimeMillis()
+        cachedToken?.let { if (now < cachedUntil) return it }
         val (id, secret) = clientKeys()
         val res = post(
             "https://www.youtube.com/o/oauth2/token",
             JSONObject().put("refresh_token", read(KEY_REFRESH)).put("client_id", id)
                 .put("client_secret", secret).put("grant_type", "refresh_token")
         )
-        return res.optString("access_token").ifEmpty { error(res.optString("error", "no token")) }
+        val token = res.optString("access_token").ifEmpty { error(res.optString("error", "no token")) }
+        cachedToken = token
+        cachedUntil = now + (res.optLong("expires_in", 3600) - 120).coerceAtLeast(60) * 1000
+        return token
     }
 
     private fun tvBody(extra: JSONObject): JSONObject {
@@ -564,7 +575,7 @@ object TubioAccount {
         }.getOrNull()
         val errors = mutableListOf<String>()
 
-        fun attempt(name: String, client: JSONObject, ua: String, auth: Boolean, extraCtx: JSONObject? = null, withSts: Boolean = true): JSONObject? {
+        fun attempt(name: String, client: JSONObject, ua: String, auth: Boolean, extraCtx: JSONObject? = null, withSts: Boolean = true, linksOnly: Boolean = false): JSONObject? {
             if (auth && token == null) { errors += "$name: sem login"; return null }
             val ctx = JSONObject().put("client", client)
             extraCtx?.keys()?.forEach { ctx.put(it, extraCtx.get(it)) }
@@ -587,7 +598,7 @@ object TubioAccount {
                 fm != null && (fm.has("url") || fm.has("signatureCipher") || fm.has("cipher"))
             }
             val sabr = !res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl").isNullOrEmpty() &&
-                ustreamerConfig(res) != null && name == "TV"
+                ustreamerConfig(res) != null && name == "TV" && !linksOnly
             if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty()) {
                 errors += "$name: sem links (SABR)"
                 return null
@@ -598,12 +609,19 @@ object TubioAccount {
         val tv = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
             .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
             .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
+        // 1) TV app variants that usually still get regular links (yt-dlp's "tv" settings), links only
+        val cobaltUa = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
+        for ((label, version, ua) in listOf(
+            Triple("TV 2025", "7.20250923.13.00", cobaltUa),
+            Triple("TV 2024", "7.20240813.07.00", TV_UA)
+        )) {
+            val c = JSONObject().put("clientName", "TVHTML5").put("clientVersion", version)
+                .put("hl", "pt").put("gl", "BR").put("userAgent", ua)
+            attempt(label, c, ua, auth = true, linksOnly = true)?.let { return it }
+        }
+        // 2) current TV app (may answer SABR only; the SABR player handles that)
         attempt("TV", tv, TV_UA, auth = true)?.let { return it }
 
-        val embedded = JSONObject().put("clientName", "TVHTML5_SIMPLY_EMBEDDED_PLAYER").put("clientVersion", "2.0")
-            .put("hl", "pt").put("gl", "BR").put("clientScreen", "EMBED")
-        attempt("TV embed", embedded, TV_UA, auth = true,
-            extraCtx = JSONObject().put("thirdParty", JSONObject().put("embedUrl", "https://www.youtube.com/")))?.let { return it }
 
         val vrUa = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
         val vr = JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", "1.62.27")
@@ -821,4 +839,9 @@ object TubioAccount {
                 .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
         }.getOrDefault(url)
     }
+
+    /** title / channel / thumbnail when the player answer has no details (public oEmbed, no bot check) */
+    fun oembed(videoId: String): JSONObject? = runCatching {
+        JSONObject(get("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$videoId"))
+    }.getOrNull()
 }

@@ -439,6 +439,11 @@ class SabrClient private constructor(
         // ideally we would use HTTP3 here, like the official, however okhttp does not support it
         val request = Request.Builder()
             .url("$url&rn=${requestNumber++}")
+            .apply {
+                // LUMEN TUBIO: stream opened with the account -> the SABR server gets the same sign-in
+                if (tubioTv) runCatching { com.github.libretube.helpers.TubioAccount.accessToken() }.getOrNull()
+                    ?.let { header("Authorization", "Bearer $it") }
+            }
             .post(
                 playbackRequest.toByteArray()
                     .toRequestBody(CONTENT_TYPE.toMediaType())

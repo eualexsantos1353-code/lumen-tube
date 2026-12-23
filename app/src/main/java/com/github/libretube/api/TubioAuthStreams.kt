@@ -86,11 +86,14 @@ object TubioAuthStreams {
         val thumb = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url")
             ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
         val live = d.optBoolean("isLive") || d.optBoolean("isLiveContent") && hls != null
+        // TV answers sometimes come without details: fill title/channel from oEmbed
+        val oe = if (d.optString("title").isEmpty()) TubioAccount.oembed(videoId) else null
         return Streams(
-            title = d.optString("title"),
+            title = d.optString("title").ifEmpty { oe?.optString("title").orEmpty() },
             description = d.optString("shortDescription"),
-            uploader = d.optString("author"),
-            uploaderUrl = d.optString("channelId").ifEmpty { null },
+            uploader = d.optString("author").ifEmpty { oe?.optString("author_name").orEmpty() },
+            uploaderUrl = d.optString("channelId").ifEmpty { null }
+                ?: oe?.optString("author_url")?.substringAfterLast("/")?.takeIf { it.startsWith("UC") },
             thumbnailUrl = thumb,
             category = "",
             uploaderVerified = false,
