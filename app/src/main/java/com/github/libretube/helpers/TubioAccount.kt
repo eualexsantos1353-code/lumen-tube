@@ -53,7 +53,10 @@ object TubioAccount {
     private const val TV_UA = "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold " +
         "(unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) " +
         "com.amazon.firetv.youtube/22.3.r2.v66.0"
-    private const val TV_CLIENT_VERSION = "7.20260901.15.00"
+    const val TV_CLIENT_VERSION = "7.20260901.15.00"
+
+    /** videos whose SABR stream came from the TV answer: the SABR client must introduce itself as the TV app */
+    val sabrTvVideos: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private const val SCOPE = "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content"
     private const val GRANT_DEVICE = "http://oauth.net/grant_type/device/1.0"
     private val JSON = "application/json".toMediaType()
@@ -583,7 +586,9 @@ object TubioAccount {
                 val fm = formats.optJSONObject(i)
                 fm != null && (fm.has("url") || fm.has("signatureCipher") || fm.has("cipher"))
             }
-            if (!usable && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty()) {
+            val sabr = !res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl").isNullOrEmpty() &&
+                ustreamerConfig(res) != null && name == "TV"
+            if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty()) {
                 errors += "$name: sem links (SABR)"
                 return null
             }
@@ -800,5 +805,20 @@ object TubioAccount {
             is JSONArray -> for (i in 0 until node.length()) findChannelId(node.opt(i), depth + 1)?.let { return it }
         }
         return null
+    }
+
+    /** SABR playback config from a player answer (URL-safe base64, as the SABR client decodes it) */
+    fun ustreamerConfig(res: JSONObject): String? =
+        res.optJSONObject("playerConfig")?.optJSONObject("mediaCommonConfig")
+            ?.optJSONObject("mediaUstreamerRequestConfig")?.optString("videoPlaybackUstreamerConfig")
+            ?.takeIf { it.isNotEmpty() }?.replace('+', '-')?.replace('/', '_')
+
+    /** SABR server link with its "n" parameter solved, like the regular links */
+    fun sabrUrl(videoId: String, res: JSONObject): String? {
+        val url = res.optJSONObject("streamingData")?.optString("serverAbrStreamingUrl")?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching {
+            org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+                .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
+        }.getOrDefault(url)
     }
 }

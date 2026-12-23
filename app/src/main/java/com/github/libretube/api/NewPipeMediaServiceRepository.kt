@@ -302,8 +302,8 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
                 audioStreams = accStreams.audioStreams,
                 hls = accStreams.hls ?: npStreams.hls,
                 dash = null,
-                serverAbrStreamingUrl = null,
-                videoPlaybackUstreamerConfig = null
+                serverAbrStreamingUrl = accStreams.serverAbrStreamingUrl,
+                videoPlaybackUstreamerConfig = accStreams.videoPlaybackUstreamerConfig
             )
             accStreams != null -> accStreams
             npStreams != null -> npStreams.also {

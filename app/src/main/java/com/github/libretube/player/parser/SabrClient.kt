@@ -177,8 +177,11 @@ class SabrClient private constructor(
         ByteString.copyFrom(manifest.videoPlaybackUstreamerConfig)
     )
 
+    /** LUMEN TUBIO: stream came from the signed-in TV answer -> introduce ourselves as the TV app, no web token */
+    private val tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
+
     init {
-        poTokenGenerator.getCachedWebClientPoToken()?.let {
+        if (!tubioTv) poTokenGenerator.getCachedWebClientPoToken()?.let {
             poToken = ByteString.copyFrom(it.streamingDataPoToken!!.toByteArray())
         }
     }
@@ -412,7 +415,11 @@ class SabrClient private constructor(
                 StreamerContext.newBuilder()
                     .setPoToken(poToken ?: ByteString.empty())
                     .setClientInfo(
-                        StreamerContext.ClientInfo.newBuilder()
+                        if (tubioTv) StreamerContext.ClientInfo.newBuilder()
+                            .setClientName(7) // TVHTML5
+                            .setClientVersion(com.github.libretube.helpers.TubioAccount.TV_CLIENT_VERSION)
+                            .build()
+                        else StreamerContext.ClientInfo.newBuilder()
                             .setClientName(101)
                             .setClientVersion("1.02")
                             .setDeviceMake("Apple")

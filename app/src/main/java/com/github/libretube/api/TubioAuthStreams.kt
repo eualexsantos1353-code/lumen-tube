@@ -13,8 +13,9 @@ object TubioAuthStreams {
 
     private fun range(o: JSONObject?, key: String): Int? = o?.optString(key)?.toIntOrNull()
 
-    private fun toStream(videoId: String, f: JSONObject): PipedStream? {
-        val url = TubioAccount.deobfuscate(videoId, f) ?: return null
+    private fun toStream(videoId: String, f: JSONObject, sabr: Boolean = false): PipedStream? {
+        // with SABR the formats have no links: the player asks the SABR server by itag instead
+        val url = if (sabr) null else (TubioAccount.deobfuscate(videoId, f) ?: return null)
         val mime = f.optString("mimeType") // video/mp4; codecs="avc1.640028"
         val baseMime = mime.substringBefore(";").trim()
         val codec = Regex("codecs=\"([^\"]+)\"").find(mime)?.groupValues?.get(1)
@@ -63,15 +64,22 @@ object TubioAuthStreams {
         val res = TubioAccount.tvPlayer(videoId)
         val data = res.optJSONObject("streamingData") ?: error("no streamingData")
         val formats = data.optJSONArray("adaptiveFormats") ?: error("no formats")
-        val all = (0 until formats.length()).mapNotNull { i -> formats.optJSONObject(i)?.let { toStream(videoId, it) } }
-        val video = all.filter { it.videoOnly == true && it.initEnd != null }
-        val audio = all.filter { it.videoOnly == false && it.initEnd != null }
+        val hasLinks = (0 until formats.length()).any { i ->
+            formats.optJSONObject(i)?.let { it.has("url") || it.has("signatureCipher") || it.has("cipher") } == true
+        }
+        val sabrUrl = if (hasLinks) null else TubioAccount.sabrUrl(videoId, res)
+        val sabrConfig = if (hasLinks) null else TubioAccount.ustreamerConfig(res)
+        val sabr = sabrUrl != null && sabrConfig != null
+        val all = (0 until formats.length()).mapNotNull { i -> formats.optJSONObject(i)?.let { toStream(videoId, it, sabr) } }
+        val video = all.filter { it.videoOnly == true && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
+        val audio = all.filter { it.videoOnly == false && (sabr || it.initEnd != null) && it.itag != null && (!sabr || it.lastModified != null) }
         val hls = data.optString("hlsManifestUrl").ifEmpty { null }
         if (video.isEmpty() && hls == null) error("no playable formats")
+        if (sabr) TubioAccount.sabrTvVideos.add(videoId) else TubioAccount.sabrTvVideos.remove(videoId)
 
         if (base != null) {
             return base.copy(videoStreams = video, audioStreams = audio, hls = hls ?: base.hls, dash = null,
-                serverAbrStreamingUrl = null, videoPlaybackUstreamerConfig = null)
+                serverAbrStreamingUrl = sabrUrl, videoPlaybackUstreamerConfig = sabrConfig)
         }
         val d = res.optJSONObject("videoDetails") ?: JSONObject()
         val thumbs = d.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
@@ -91,7 +99,9 @@ object TubioAuthStreams {
             hls = hls,
             audioStreams = audio,
             videoStreams = video,
-            livestream = live
+            livestream = live,
+            serverAbrStreamingUrl = sabrUrl,
+            videoPlaybackUstreamerConfig = sabrConfig
         )
     }
 }
