@@ -58,6 +58,7 @@ import com.github.libretube.ui.dialogs.ErrorDialog
 import com.github.libretube.ui.dialogs.ImportTempPlaylistDialog
 import com.github.libretube.ui.extensions.applyTubioPill
 import com.github.libretube.ui.extensions.attachTubioCircles
+import com.github.libretube.ui.extensions.applyTubioBottomRoom
 import com.github.libretube.ui.extensions.onSystemInsets
 import com.github.libretube.ui.fragments.DownloadsFragment
 import com.github.libretube.ui.models.DownloadsViewModel
@@ -190,6 +191,21 @@ class MainActivity : AbstractPlayerHostActivity() {
         binding.bottomNav.setupWithNavController(navController)
         binding.bottomNav.applyTubioPill() // LUMEN TUBIO (insets applied below)
         binding.bottomNav.attachTubioCircles(binding.tubioNavAvatar)
+        // content scrolls under the floating bar: add room at the bottom of every screen's list
+        navHostFragment.childFragmentManager.registerFragmentLifecycleCallbacks(object :
+            androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentViewCreated(
+                fm: androidx.fragment.app.FragmentManager,
+                f: androidx.fragment.app.Fragment,
+                v: View,
+                savedInstanceState: Bundle?
+            ) {
+                v.post {
+                    val room = binding.bottomNav.height.takeIf { it > 0 } ?: (96 * resources.displayMetrics.density).toInt()
+                    v.applyTubioBottomRoom(room)
+                }
+            }
+        }, true)
         // "Eu" = Biblioteca/perfil (hidden from the pill); red ring while it is open
         binding.tubioNavAvatar.setOnClickListener {
             if (navController.currentDestination?.id != R.id.libraryFragment) binding.bottomNav.selectedItemId = R.id.libraryFragment

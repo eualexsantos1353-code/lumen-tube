@@ -12,7 +12,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
  * Downloads · Explorar) with two round buttons beside it (the "Eu" circle on the right (profile + Biblioteca); Mandar pra TV moved to the top bar).
  * The pill background is inset so the bar stays above the system navigation bar.
  */
-private const val CIRCLE_DP = 50
+private const val CIRCLE_DP = 60
 private const val EDGE_DP = 10
 private const val GAP_DP = 8
 
@@ -23,7 +23,9 @@ fun BottomNavigationView.applyTubioPill(navBarInset: Int = 0) {
     val gap = (GAP_DP * density).toInt()
     val pill = ContextCompat.getDrawable(context, R.drawable.tubio_glass_pill) ?: return
     setTag(R.id.tubioNavAvatar, navBarInset)
-    elevation = 0f
+    // float above the screen content (no shadow box)
+    outlineProvider = null
+    elevation = 8 * density
     setBackgroundColor(android.graphics.Color.TRANSPARENT)
     background = android.graphics.drawable.InsetDrawable(pill, left, gap / 2, side, navBarInset + gap)
     itemIconTintList = ContextCompat.getColorStateList(context, R.color.tubio_nav_icon)
@@ -50,4 +52,37 @@ fun BottomNavigationView.attachTubioCircles(vararg circles: View) {
         true
     }
     viewTreeObserver.addOnPreDrawListener(listener)
+}
+
+/**
+ * The screen content now runs under the floating bar: give the outermost vertical list of each screen
+ * room at the bottom so the last item can scroll above the bar.
+ */
+fun View.applyTubioBottomRoom(room: Int) {
+    when (this) {
+        is androidx.recyclerview.widget.RecyclerView -> {
+            val lm = layoutManager
+            val horizontal = (lm as? androidx.recyclerview.widget.LinearLayoutManager)?.orientation ==
+                androidx.recyclerview.widget.RecyclerView.HORIZONTAL
+            if (!horizontal) { padForBar(room); return }
+        }
+        is android.widget.ScrollView, is androidx.core.widget.NestedScrollView -> { padForBar(room); return }
+        is com.google.android.material.floatingactionbutton.FloatingActionButton,
+        is com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton -> {
+            translationY = -room.toFloat() // keep the "+" buttons above the bar
+            return
+        }
+        is androidx.viewpager2.widget.ViewPager2 -> {
+            // pages are fragments of their own; handled when their views are created
+            return
+        }
+    }
+    if (this is android.view.ViewGroup) for (i in 0 until childCount) getChildAt(i).applyTubioBottomRoom(room)
+}
+
+private fun View.padForBar(room: Int) {
+    if (getTag(R.id.tubioNavAvatar) == true) return
+    setTag(R.id.tubioNavAvatar, true)
+    (this as? android.view.ViewGroup)?.clipToPadding = false
+    setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom + room)
 }
