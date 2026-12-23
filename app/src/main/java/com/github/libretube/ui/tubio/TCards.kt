@@ -334,6 +334,7 @@ class TList(c: Context) : RecyclerView(c) {
         itemAnimator = null
         clipToPadding = false
         overScrollMode = OVER_SCROLL_NEVER
+        if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
         setBackgroundColor(T.BG)
         // this list already leaves its own room for the floating bar (see applyTubioBottomRoom)
         setTag(com.github.libretube.R.id.tubioNavAvatar, true)
