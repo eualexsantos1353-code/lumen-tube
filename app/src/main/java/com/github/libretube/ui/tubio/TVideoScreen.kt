@@ -69,7 +69,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     // ---------------- cover ----------------
     private val coverImg = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val coverTitle = c.tText("", 38f, 900, lines = 4, lineHeight = 1.06f, tracking = -0.6f).apply { setShadowLayer(dp(12).toFloat(), 0f, dp(3).toFloat(), 0xA6000000.toInt()) }
-    private val coverMeta = Meta()
+    private val coverMeta = Meta(true)
     private val coverPlay = c.tIcon("play", 32f).apply { background = oval(0x80000000.toInt(), dp(1), 0x59FFFFFF); contentDescription = "Reproduzir ou pausar"; tap { host.play() } }
     private val coverTop: LinearLayout = c.row {
         padDp(16, 16, 16, 0)
@@ -106,7 +106,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         c.tIcon(icon).apply { background = oval(0x7A000000); contentDescription = label; tap { act() } }
 
     /** avatar • channel • views • duration */
-    private inner class Meta {
+    private inner class Meta(val withLength: Boolean) {
         val avatar = TAvatar(c, 14f)
         val name = c.tText("", 14.5f, 600, 0xFFECECF0.toInt(), 1)
         val rest = c.tText("", 14.5f, 600, 0xFFECECF0.toInt(), 1)
@@ -121,13 +121,13 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             name.text = TFmt.channel(i); name.maxWidth = c.dp(170)
             val v = i.views ?: 0
             rest.text = listOf(if (v > 0) TFmt.count(v) else i.uploaderName?.substringAfter(" · ", "")?.substringBefore(" de vis")?.substringBefore(" vis").orEmpty(),
-                if ((i.duration ?: 0) > 0) TFmt.time(i.duration!!) else if (i.isLive) "AO VIVO" else "").filter { it.isNotEmpty() }.joinToString("") { "•   $it   " }.trim()
+                if (!withLength) (if (i.isLive) "AO VIVO" else "") else if ((i.duration ?: 0) > 0) TFmt.time(i.duration!!) else if (i.isLive) "AO VIVO" else "").filter { it.isNotEmpty() }.joinToString("") { "•   $it   " }.trim()
         }
     }
 
     // ---------------- details ----------------
     private val watchTitle = c.tText("", 24f, 900, lines = 3, lineHeight = 1.15f, tracking = -0.4f)
-    private val watchMeta = Meta()
+    private val watchMeta = Meta(false) // the total time is right below it; next to the buttons it got cut
     private val watchHead = c.col {
         put(watchTitle, MATCH, l = 20, t = 18, r = 20)
         put(c.row {
@@ -247,7 +247,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         streams = null; related = emptyList(); sameChannel = null; filter = 0; descOpen = false
         nextChips.select(0)
         nextList.removeAllViews(); commentList.removeAllViews(); commentsTitle.text = ""; commentsMore.visibility = View.GONE
-        desc.text = ""; descMore.text = ""
+        desc.text = ""; descMore.text = ""; likePill.visibility = View.GONE
         bindItem(known)
         progress(0, (known.duration ?: 0).takeIf { it > 1 } ?: 0, false, false)
     }

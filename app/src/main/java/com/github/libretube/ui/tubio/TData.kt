@@ -4,10 +4,8 @@ import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.TrendingCategory
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.extensions.toID
-import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.helpers.TubioAccount
 import com.github.libretube.helpers.TubioHidden
-import com.github.libretube.LibreTubeApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,7 +36,7 @@ object TData {
 
     suspend fun category(label: String, force: Boolean = false): List<StreamItem> = withContext(Dispatchers.IO) {
         if (!force && fresh(label)) return@withContext TubioHidden.filter(cached(label))
-        val region = PreferenceHelper.getTrendingRegion(LibreTubeApp.instance)
+        val region = "BR" // the screen says "Em alta no Brasil", so it never follows the phone's country
         val l = when {
             TDemo.on -> { if (label == "Jogos") kotlinx.coroutines.delay(2500); TDemo.category(label) } // slow on purpose: shows the skeleton
             label == "Notícias" -> TubioAccount.news()

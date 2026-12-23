@@ -98,6 +98,8 @@ class TrendsFragment : TScreen() {
     }
     private fun hideKeyboard() {
         ctx.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
+        // the focus rests on the list, not on the first button of the screen
+        list?.apply { isFocusableInTouchMode = true; descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS; requestFocus() }
         input.clearFocus()
     }
 

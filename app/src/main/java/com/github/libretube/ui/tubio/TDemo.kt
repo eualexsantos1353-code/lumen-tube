@@ -113,7 +113,7 @@ object TDemo {
                 val f = java.io.File(c.filesDir, "demo.mp4")
                 if (!f.exists()) c.assets.open("demo/v.mp4").use { i -> f.outputStream().use { i.copyTo(it) } }
                 val x = item(3)
-                Database.downloadDao().insertDownload(com.github.libretube.db.obj.Download(x.url!!, x.title!!, "", x.uploaderName!!, x.duration, null, null, x.uploaderUrl, x.views!!))
+                Database.downloadDao().insertDownload(com.github.libretube.db.obj.Download(x.url!!, x.title!!, "", x.uploaderName!!, x.duration, null, java.io.File(c.filesDir, "demo.jpg").also { t -> c.assets.open("demo/t3.jpg").use { i -> t.outputStream().use { i.copyTo(it) } } }.toPath(), x.uploaderUrl, x.views!!))
                 if (Database.downloadDao().findById(x.url!!)?.downloadItems.isNullOrEmpty()) Database.downloadDao().insertDownloadItem(
                     com.github.libretube.db.obj.DownloadItem(type = com.github.libretube.enums.FileType.VIDEO, videoId = x.url!!, fileName = "demo.mp4", path = f.toPath(), format = "MP4", quality = "720p", downloadSize = f.length()))
             }
