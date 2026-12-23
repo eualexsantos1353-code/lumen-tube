@@ -344,7 +344,28 @@ object TubioAccount {
             if (out.size == before) break
             pages++
         }
-        out.values.toList()
+        rankByTaste(out.values.toList())
+    }
+
+    /**
+     * Puts first what is closest to the user: channels they subscribe to and channels they actually watched
+     * (watch history on this phone). Inside each group YouTube's own order is kept.
+     */
+    private suspend fun rankByTaste(items: List<com.github.libretube.api.obj.StreamItem>): List<com.github.libretube.api.obj.StreamItem> {
+        val db = com.github.libretube.db.DatabaseHolder.Database
+        val subs = runCatching { db.localSubscriptionDao().getAll().map { it.channelId }.toSet() }.getOrDefault(emptySet())
+        val watched = runCatching {
+            db.watchHistoryDao().getAll().mapNotNull { it.uploaderUrl?.substringAfterLast("/") }.groupingBy { it }.eachCount()
+        }.getOrDefault(emptyMap())
+        if (subs.isEmpty() && watched.isEmpty()) return items
+        fun score(i: com.github.libretube.api.obj.StreamItem): Int {
+            val ch = i.uploaderUrl?.substringAfterLast("/").orEmpty()
+            var sc = 0
+            if (ch in subs) sc += 3
+            sc += minOf(watched[ch] ?: 0, 3)
+            return sc
+        }
+        return items.sortedByDescending { score(it).coerceAtMost(4) }
     }
 
     private fun parseDuration(text: String): Long? {
@@ -353,12 +374,30 @@ object TubioAccount {
         return parts.fold(0L) { acc, p -> acc * 60 + p }
     }
 
+    /**
+     * Shelves on the TV home that are the same for everybody (trending, news, Shorts, live now…) — their videos
+     * are what made "Pra você" feel random, so they are skipped; the personal shelves stay.
+     */
+    private val GENERIC_SHELF = Regex(
+        "(?i)(em alta|trending|populares|mais assistid|shorts|ao vivo agora|live now|not[ií]cias|news|" +
+            "esportes|sports|filmes|movies|jogos em alta|gaming|lan[cç]amentos|novidades do youtube|destaques)"
+    )
+
+    private fun shelfTitle(shelf: JSONObject): String =
+        text(shelf.optJSONObject("headerRenderer")?.optJSONObject("shelfHeaderRenderer")?.optJSONObject("title"))
+            .ifEmpty { text(shelf.optJSONObject("title")) }
+
     private fun collectVideos(node: Any?, out: MutableMap<String, com.github.libretube.api.obj.StreamItem>) {
         when (node) {
             is JSONObject -> {
+                node.optJSONObject("shelfRenderer")?.let { shelf ->
+                    val title = shelfTitle(shelf)
+                    if (title.isNotEmpty() && GENERIC_SHELF.containsMatchIn(title)) return@let // skip this shelf
+                    collectVideos(shelf, out)
+                }
                 node.optJSONObject("tileRenderer")?.let { tile -> tileToItem(tile)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, tile) } } }
                 node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { if (it.url!! !in out) { out[it.url!!] = it; rememberFeedback(it.url!!, l) } } }
-                node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel") collectVideos(node.opt(it), out) }
+                node.keys().forEach { if (it != "tileRenderer" && it != "lockupViewModel" && it != "shelfRenderer") collectVideos(node.opt(it), out) }
             }
             is JSONArray -> for (i in 0 until node.length()) collectVideos(node.opt(i), out)
         }
@@ -404,6 +443,7 @@ object TubioAccount {
             title = title,
             thumbnail = thumb,
             uploaderName = lines.joinToString(" · ").ifEmpty { null },
+            uploaderUrl = findChannelId(tile)?.let { "/channel/$it" },
             duration = if (live) -1L else duration,
             isShort = isShort
         )
@@ -493,6 +533,7 @@ object TubioAccount {
             title = title,
             thumbnail = thumb,
             uploaderName = lines.joinToString(" · ").ifEmpty { null },
+            uploaderUrl = findChannelId(l)?.let { "/channel/$it" },
             duration = if (live) -1L else duration,
             isShort = type.contains("SHORT")
         )
@@ -693,5 +734,18 @@ object TubioAccount {
                     }
                 }
             }
+    }
+
+    /** first channel id (UC…) found inside a card: its menu / channel button points to the uploader */
+    private fun findChannelId(node: Any?, depth: Int = 0): String? {
+        if (depth > 14) return null
+        when (node) {
+            is JSONObject -> {
+                node.optString("browseId").takeIf { it.startsWith("UC") && it.length == 24 }?.let { return it }
+                for (k in node.keys()) findChannelId(node.opt(k), depth + 1)?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) findChannelId(node.opt(i), depth + 1)?.let { return it }
+        }
+        return null
     }
 }
