@@ -4,7 +4,7 @@ on:
   push:
     branches: ["pacote-*"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   prints:
     runs-on: ubuntu-latest
@@ -36,6 +36,14 @@ jobs:
           script: |
             adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
             python3 tools/prints.py
-      - uses: actions/upload-artifact@v6
+      - name: Guarda os prints na ramificacao "prints"
         if: always()
-        with: { name: prints, path: prints }
+        run: |
+          [ -d prints ] || exit 0
+          cd prints
+          python3 -m pip install -q pillow --break-system-packages || pip install -q pillow
+          python3 -c "import glob,os;from PIL import Image;[(Image.open(f).convert('RGB').resize((720,int(Image.open(f).height*720/Image.open(f).width))).save(f[:-4]+'.jpg',quality=85),os.remove(f)) for f in glob.glob('*.png')]"
+          git init -q -b prints
+          git add -A
+          git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Prints de teste ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prints
