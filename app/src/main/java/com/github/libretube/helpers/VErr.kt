@@ -24,7 +24,7 @@ object VErr {
     }
     /** what we need to find the cause, for the user to paste to us: no links, no keys, nothing of the account */
     fun report(raw: String?, videoId: String?): String {
-        val clean = raw.orEmpty().replace(Regex("https?://\\S+"), "[link]").replace(Regex("(?i)bearer\\s+\\S+|ya29\\S+|\\S+@\\S+\\.\\S+"), "[oculto]").replace(Regex("[A-Za-z0-9_\\-]{25,}"), "[oculto]")
+        val clean = raw.orEmpty().replace(Regex("https?://\\S+"), "[link]").replace(Regex("(?i)bearer\\s+\\S+|ya29\\S+|\\S+@\\S+\\.\\S+"), "[oculto]").replace(Regex("(?=[A-Za-z0-9_\\-]*[a-z])(?=[A-Za-z0-9_\\-]*[0-9])[A-Za-z0-9_\\-]{25,}"), "[oculto]")
         return "Vibe ${com.github.libretube.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · vídeo ${videoId.orEmpty()}\n" + clean.take(1200)
     }
     /** anything else that went wrong */

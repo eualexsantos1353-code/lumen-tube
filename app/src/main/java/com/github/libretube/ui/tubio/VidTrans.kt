@@ -25,6 +25,8 @@ object VidTrans {
     private fun letters(t: String) = t.count { it.isLetter() }
     private fun split(desc: String, html: Boolean) = desc.split(Regex(if (html) "<br\\s*/?>|\n" else "\n"))
     private const val MAX = 200
+    /** "Music: Satinder Sartaaj": after the colon there are only names, and a translated name is a wrong name */
+    private fun credit(l: String): Boolean { val w = l.substringAfter(":", "").split(" ").filter { x -> x.any { it.isLetter() } }; return w.size in 1..6 && letters(l) < 60 && w.all { x -> x.first { it.isLetter() }.isUpperCase() } }
 
     /**
      * A description is full of names, links and tags and may mix languages: each line is looked at on its own. The language of
@@ -41,11 +43,11 @@ object VidTrans {
         val each = lines.mapIndexed { i, l ->
             val n = letters(l); val s = seen[i]; val u = VTrans.usable(s)
             when {
-                n < 6 || s.startsWith("pt") -> null
-                u == null -> if (n >= 20) base else null
+                n < 6 || s.startsWith("pt") || credit(l) -> null
+                u == null -> if (n >= 35) base else null
                 u == base || u == whole || u == most -> u
                 // another language in a short line is almost always a wrong guess
-                else -> if (n >= 60) u else if (n >= 20) base else null
+                else -> if (n >= 60) u else if (n >= 35) base else null
             }
         }
         return Plan(tt ?: if (t == "und" && letters(title) >= 15) whole ?: most else null, each, base.takeIf { tt != null || each.any { it != null } }, html)
