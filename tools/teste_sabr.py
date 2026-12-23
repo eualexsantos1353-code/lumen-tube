@@ -89,8 +89,8 @@ def solve(player, n):
     import yt_dlp_ejs.yt.solver as solver
     req = {"type": "player", "player": player, "output_preprocessed": False,
            "requests": [{"type": "n", "challenges": [n]}]}
-    bundle = solver.lib() + "\nObject.assign(globalThis, lib);\n" + solver.core()
-    # vm: o pacote procura "require"; rodando no escopo global ele usa as bibliotecas que ja vem dentro
+    bundle = solver.lib() + "\nglobalThis.require = (k) => (lib.lib || lib)[k];\n" + solver.core()
+    # vm: no escopo global, o "require" do pacote aponta para as bibliotecas que ja vem dentro dele
     code = "require('vm').runInThisContext(" + json.dumps(bundle) + ");\n" + \
         "process.stdout.write(JSON.stringify(jsc(JSON.parse(require('fs').readFileSync(0,'utf8')))));"
     path = os.path.join(os.path.dirname(FILE), ".lumen_n.js")
