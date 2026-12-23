@@ -109,7 +109,7 @@ object TState {
         liked = if (on) liked + id else liked - id
         if (on) setDisliked(id, false)
         bump()
-        if (on) c.tToast("Você curtiu este vídeo")
+        if (on) c.tToast("Curtido neste celular")
         scope.launch(Dispatchers.IO) {
             runCatching {
                 if (on) likedId(true)?.let { PlaylistsHelper.addToPlaylist(it, clean(item)) } else likedId(false)?.let { removeFrom(it, id) }

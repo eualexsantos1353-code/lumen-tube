@@ -78,7 +78,6 @@ import com.github.libretube.ui.models.CommonPlayerViewModel
 import com.github.libretube.ui.models.PlayerViewModel
 import com.github.libretube.ui.sheets.BaseBottomSheet
 import com.github.libretube.ui.sheets.ChaptersBottomSheet
-import com.github.libretube.ui.sheets.PlaybackOptionsSheet
 import com.github.libretube.ui.sheets.PlayingQueueSheet
 import com.github.libretube.ui.sheets.SleepTimerSheet
 import com.github.libretube.ui.sheets.StatsSheet
@@ -109,7 +108,6 @@ class CustomExoPlayerView(
     private lateinit var chaptersViewModel: ChaptersViewModel
     private lateinit var seekBarListener: TimeBar.OnScrubListener
     private var fullscreenGestureAnimationController: FullscreenGestureAnimationController
-    private var chaptersBottomSheet: ChaptersBottomSheet? = null
     private var scrubbingTimeBar = false
 
     /**
@@ -173,6 +171,13 @@ class CustomExoPlayerView(
     // the resolution to use when the video is not played in fullscreen
     // if null, use same quality as fullscreen
     private var noFullscreenResolution: Int? = null
+
+    // LUMEN TUBIO
+    private var skin: com.github.libretube.ui.tubio.TPlayerSkin? = null
+    var onQueue: (() -> Unit)? = null
+    var onTv: (() -> Unit)? = null
+    /** Shorts fill the screen without changing the "resize mode" chosen for the other videos */
+    var keepResizeChoice = true
 
     init {
         brightnessHelper = BrightnessHelper(activity)
@@ -272,21 +277,9 @@ class CustomExoPlayerView(
 
         // enable the chapters dialog in the player
         binding.chapterName.setOnClickListener {
-            val sheet = chaptersBottomSheet ?: ChaptersBottomSheet()
-                .apply {
-                    arguments = bundleOf(
-                        IntentData.duration to player.duration.div(1000)
-                    )
-                }
-                .also {
-                    chaptersBottomSheet = it
-                }
-
-            if (sheet.isVisible) {
-                sheet.dismiss()
-            } else {
-                sheet.show(activity.supportFragmentManager)
-            }
+            com.github.libretube.ui.tubio.TChaptersSheet(activity, chaptersViewModel.chapters, player.duration.coerceAtLeast(0) / 1000, player.currentPosition / 1000) {
+                player.seekTo(it)
+            }.show()
         }
 
         supportFragmentManager.setFragmentResultListener(
@@ -298,7 +291,7 @@ class CustomExoPlayerView(
             )
         }
         binding.queueToggle.setOnClickListener {
-            PlayingQueueSheet().show(supportFragmentManager, null)
+            onQueue?.invoke() ?: PlayingQueueSheet().show(supportFragmentManager, null)
         }
 
         updateMarginsByFullscreenMode()
@@ -306,11 +299,7 @@ class CustomExoPlayerView(
         commonPlayerViewModel.isFullscreen.observe(viewLifecycleOwner) { isFullscreen ->
             updateTopBarMargin()
 
-            val fullscreenDrawable =
-                if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
-            binding.fullscreen.setImageResource(fullscreenDrawable)
-
-            binding.exoTitle.isInvisible = !isFullscreen
+            skin?.screen(isFullscreen)
 
             updateResolution(isFullscreen)
         }
@@ -365,9 +354,7 @@ class CustomExoPlayerView(
             }
         })
 
-        binding.playPauseBTN.setImageResource(
-            PlayerHelper.getPlayPauseActionIcon(player)
-        )
+        skin?.playPause(player)
 
         binding.exoProgress.setPlayer(player)
 
@@ -376,14 +363,12 @@ class CustomExoPlayerView(
         // locking the player
         binding.lockPlayer.setOnClickListener {
             // change the locked/unlocked icon
-            val icon = if (!isPlayerLocked) R.drawable.ic_locked else R.drawable.ic_unlocked
             val tooltip = if (!isPlayerLocked) {
                 R.string.tooltip_unlocked
             } else {
                 R.string.tooltip_locked
             }
 
-            binding.lockPlayer.setImageResource(icon)
             TooltipCompat.setTooltipText(binding.lockPlayer, context.getString(tooltip))
 
             // show/hide all the controls
@@ -392,10 +377,10 @@ class CustomExoPlayerView(
             // change locked status
             isPlayerLocked = !isPlayerLocked
 
-            if (isFullscreen()) toggleSystemBars(!isPlayerLocked)
         }
 
         updateCurrentPosition()
+        (skin ?: com.github.libretube.ui.tubio.TPlayerSkin(this).also { skin = it }).apply { screen(isFullscreen()); lock(isPlayerLocked); playPause(player); speedLabel(player) }
     }
 
     /**
@@ -414,7 +399,8 @@ class CustomExoPlayerView(
     private fun syncQueueButtons() {
         // toggle the visibility of next and prev buttons based on queue and whether the player view is locked
         binding.skipPrev.isInvisible = !PlayingQueue.hasPrev() || isPlayerLocked
-        binding.skipNext.isInvisible = !PlayingQueue.hasNext() || isPlayerLocked
+        binding.skipNext.isVisible = isFullscreen() && PlayingQueue.hasNext()
+        binding.skipNext.alpha = if (isPlayerLocked) 0f else 1f; binding.skipNext.isEnabled = !isPlayerLocked
 
         handler.postDelayed(this::syncQueueButtons, 100)
     }
@@ -538,14 +524,13 @@ class CustomExoPlayerView(
         // automatically hide the controller after 2 seconds
         enqueueHideControllerTask()
         super.showController()
+        skin?.channelLine()
         backgroundBinding.exoControlsBackground.animate()
             .alpha(1f)
             .setDuration(200)
             .start()
 
-        if (isFullscreen() && !isPlayerLocked) {
-            toggleSystemBars(true)
-        }
+        // the phone's clock and battery stay hidden in full screen: they were drawn over the title
     }
 
     fun showControllerPermanently() {
@@ -571,10 +556,8 @@ class CustomExoPlayerView(
             player?.seekBy(-PlayerHelper.seekIncrement)
         }
 
-        if (!PlayerHelper.doubleTapToSeek) {
-            binding.seekButtonForward.forwardBTN.isVisible = !isPlayerLocked
-            binding.seekButtonRewind.rewindBTN.isVisible = !isPlayerLocked
-        }
+        binding.seekButtonForward.forwardBTN.isVisible = !isPlayerLocked
+        binding.seekButtonRewind.rewindBTN.isVisible = !isPlayerLocked
     }
 
     private fun initializeAdvancedOptions() {
@@ -731,29 +714,7 @@ class CustomExoPlayerView(
     // lock the player
     private fun lockPlayer(isLocked: Boolean) {
         // isLocked is the current (old) state of the player lock
-        binding.exoTopBarRight.isVisible = isLocked
-        binding.exoCenterControls.isVisible = isLocked
-        binding.bottomBar.isVisible = isLocked
-        binding.closeImageButton.isVisible = isLocked
-        binding.exoTitle.isVisible = isLocked
-        binding.playPauseBTN.isVisible = isLocked
-
-        if (!PlayerHelper.doubleTapToSeek) {
-            binding.seekButtonRewind.rewindBTN.isVisible = isLocked
-            binding.seekButtonForward.forwardBTN.isVisible = isLocked
-        }
-
-        // hide the dimming background overlay if locked
-        backgroundBinding.exoControlsBackground.setBackgroundColor(
-            if (isLocked) {
-                ContextCompat.getColor(
-                    context,
-                    androidx.media3.ui.R.color.exo_black_opacity_60
-                )
-            } else {
-                Color.TRANSPARENT
-            }
-        )
+        skin?.lock(!isLocked)
 
         // disable tap and swipe gesture if the player is locked
         playerGestureController.areControlsLocked = !isLocked
@@ -907,7 +868,7 @@ class CustomExoPlayerView(
 
     override fun onPlaybackSpeedClicked() {
         (player as? MediaController)?.let {
-            PlaybackOptionsSheet(it).show(supportFragmentManager)
+            com.github.libretube.ui.tubio.TSpeedSheet(activity, it).show()
         }
     }
 
@@ -922,7 +883,7 @@ class CustomExoPlayerView(
     override fun setResizeMode(resizeMode: Int) {
         super.setResizeMode(resizeMode)
         // automatically remember the resize mode for the next session
-        resizeModePref = resizeMode
+        if (keepResizeChoice) resizeModePref = resizeMode
     }
 
     override fun onRepeatModeClicked() {
@@ -1152,7 +1113,7 @@ class CustomExoPlayerView(
     fun updateMarginsByFullscreenMode() {
         // add a larger bottom margin to the time bar in landscape mode
         binding.exoProgress.updateLayoutParams<MarginLayoutParams> {
-            bottomMargin = (if (isFullscreen()) 20f else 0f).dpToPx()
+            bottomMargin = (if (isFullscreen()) 4f else 0f).dpToPx()
         }
 
         updateTopBarMargin()
@@ -1175,21 +1136,7 @@ class CustomExoPlayerView(
             }
         }
 
-        binding.fullscreen.layoutParams =
-            (binding.fullscreen.layoutParams as MarginLayoutParams).apply {
-                if (isFullscreen()) {
-                    // Add extra bottom margin in fullscreen mode
-                    bottomMargin =
-                        resources.getDimensionPixelSize(R.dimen.fullscreen_button_margin_bottom)
-                    marginEnd =
-                        resources.getDimensionPixelSize(R.dimen.fullscreen_button_margin_end)
-                } else {
-                    // Reset to default margin
-                    bottomMargin =
-                        resources.getDimensionPixelSize(R.dimen.normal_button_margin_bottom)
-                    marginEnd = resources.getDimensionPixelSize(R.dimen.normal_button_margin_end)
-                }
-            }
+        skin?.screen(isFullscreen())
     }
 
     /**
@@ -1231,7 +1178,7 @@ class CustomExoPlayerView(
      */
     fun updateTopBarMargin() {
         binding.topBar.updateLayoutParams<MarginLayoutParams> {
-            topMargin = (if (isFullscreen()) 18f else 0f).dpToPx()
+            topMargin = 0
         }
     }
 
@@ -1430,13 +1377,13 @@ class CustomExoPlayerView(
                 Player.EVENT_PLAY_WHEN_READY_CHANGED
             )
         ) {
-            binding.playPauseBTN.setImageResource(
-                PlayerHelper.getPlayPauseActionIcon(player)
-            )
+            skin?.playPause(player)
 
             // keep screen on if the video is playing
             keepScreenOn = player.isPlaying == true
         }
+
+        if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) skin?.speedLabel(player)
 
         if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME)) {
             // if the video is not starting automatically, show the controller
@@ -1475,7 +1422,7 @@ class CustomExoPlayerView(
 
         private const val SUBTITLE_BOTTOM_PADDING_FRACTION = 0.158f
         private const val ANIMATION_DURATION = 100L
-        private const val AUTO_HIDE_CONTROLLER_DELAY = 2000L
+        private const val AUTO_HIDE_CONTROLLER_DELAY = 3000L
         private val LANDSCAPE_MARGIN_HORIZONTAL = 20f.dpToPx()
         private val LANDSCAPE_MARGIN_HORIZONTAL_NONE = 0f.dpToPx()
     }

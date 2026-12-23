@@ -771,9 +771,65 @@ object TubioAccount {
         return out.values.toList()
     }
 
-    suspend fun watchLater(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) {
-        browseVideos("VLWL", accessToken())
+    /**
+     * The videos of a playlist of the account. The playlist page comes first; when it brings nothing, the same list
+     * is asked the way the TV app does when it plays it. Throws with the reason when none of the two could be read.
+     */
+    private suspend fun playlistItems(id: String): List<com.github.libretube.api.obj.StreamItem> {
+        val token = accessToken()
+        val page = runCatching { browseVideos("VL$id", token, maxPages = 10) }
+        page.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        val res = post("https://www.youtube.com/youtubei/v1/next", tvBody(JSONObject().put("playlistId", id)), token)
+        val panel = panelOf(res)
+        collectPanel(panel, out)
+        if (out.isEmpty()) collectVideos(panel, out)
+        if (out.isEmpty()) {
+            page.exceptionOrNull()?.let { throw it }
+            // something came but none of it could be read: say so instead of showing an empty list
+            val cards = Regex("\"videoId\"").findAll(panel?.toString().orEmpty()).count()
+            if (cards > 0) error("a lista veio num formato novo ($cards)")
+        }
+        return out.values.toList()
     }
+
+    /** the list being played inside a watch page (never the suggestions beside it) */
+    private fun panelOf(node: Any?): JSONObject? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("playlist")?.let { p -> if (p.has("contents") || p.has("playlist")) return p }
+                node.optJSONObject("playlistPanelRenderer")?.let { return it }
+                for (k in node.keys()) panelOf(node.opt(k))?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) panelOf(node.opt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun collectPanel(node: Any?, out: MutableMap<String, com.github.libretube.api.obj.StreamItem>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("playlistPanelVideoRenderer")?.let { v ->
+                    val id = v.optString("videoId")
+                    val length = parseDuration(text(v.optJSONObject("lengthText")))
+                    if (id.length == 11 && length != null) out.putIfAbsent("/watch?v=$id", com.github.libretube.api.obj.StreamItem(
+                        url = "/watch?v=$id", type = "stream", title = text(v.optJSONObject("title")),
+                        thumbnail = lastThumb(v.optJSONObject("thumbnail")?.optJSONArray("thumbnails")) ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                        uploaderName = text(v.optJSONObject("shortBylineText") ?: v.optJSONObject("longBylineText")).ifEmpty { null },
+                        uploaderUrl = findChannelId(v)?.let { "/channel/$it" }, duration = length
+                    ))
+                    return
+                }
+                node.keys().forEach { collectPanel(node.opt(it), out) }
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectPanel(node.opt(i), out)
+        }
+    }
+
+    suspend fun watchLater(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) { playlistItems("WL") }
+
+    /** what was liked in the account; only read, a like given in this app stays on the phone */
+    suspend fun likedVideos(): List<com.github.libretube.api.obj.StreamItem> = withContext(Dispatchers.IO) { playlistItems("LL") }
 
     /** playlist behind a card: on TV it usually opens as "watch" with a playlist id, sometimes as a "VL…" page */
     private fun playlistId(node: Any?): String? {
@@ -840,7 +896,7 @@ object TubioAccount {
         found.values.toList()
     }
 
-    suspend fun playlistVideos(browseId: String) = withContext(Dispatchers.IO) { browseVideos(browseId, accessToken()) }
+    suspend fun playlistVideos(browseId: String) = withContext(Dispatchers.IO) { playlistItems(browseId.removePrefix("VL")) }
 
     /** Copies "Assistir mais tarde" of the account into the app's own (adds only what is missing) */
     suspend fun syncPlaylists(context: android.content.Context): Int = withContext(Dispatchers.IO) {

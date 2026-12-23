@@ -1,14 +1,10 @@
 package com.github.libretube.helpers
 
 import android.content.Context
-import android.text.InputType
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.Toast
 import com.github.libretube.R
+import com.github.libretube.ui.tubio.tToast
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.extensions.toID
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,21 +97,14 @@ object TubioCast {
             askCode(c) { current?.let { send(c, it) } }
             return
         }
-        val items = buildList {
-            if (current != null) add(c.getString(R.string.tubio_tv_send_current))
-            add(c.getString(R.string.tubio_tv_change))
-            add(c.getString(R.string.tubio_tv_forget))
-        }
-        MaterialAlertDialogBuilder(c)
-            .setTitle(c.getString(R.string.tubio_tv_connected, tvName(c)))
-            .setItems(items.toTypedArray()) { _, which ->
-                when (items[which]) {
-                    c.getString(R.string.tubio_tv_send_current) -> send(c, current!!)
-                    c.getString(R.string.tubio_tv_change) -> askCode(c) {}
-                    else -> prefs(c).edit().remove(KEY_SCREEN).remove(KEY_NAME).apply()
-                }
-            }
-            .show()
+        com.github.libretube.ui.tubio.TTv.connected(c, tvName(c), buildList {
+            if (current != null) add(Triple("play", "Mandar o vídeo que está tocando") { send(c, current) })
+            add(Triple("tv", "Conectar outra TV") { askCode(c) {} })
+            add(Triple("close", "Desconectar esta TV") {
+                prefs(c).edit().remove(KEY_SCREEN).remove(KEY_NAME).apply()
+                c.tToast("TV desconectada")
+            })
+        })
     }
 
     /** "⋯ › Mandar pra TV" on a video */
@@ -126,38 +115,16 @@ object TubioCast {
         }
         TubioAccount.scope.launch {
             val r = runCatching { play(c, videoId, startSeconds) }
-            Toast.makeText(
-                c,
+            c.tToast(
                 if (r.isSuccess) c.getString(R.string.tubio_tv_sent, tvName(c))
-                else c.getString(R.string.tubio_tv_failed, r.exceptionOrNull()?.message ?: ""),
-                Toast.LENGTH_LONG
-            ).show()
+                else c.getString(R.string.tubio_tv_failed, r.exceptionOrNull()?.message ?: "")
+            )
         }
     }
 
-    private fun askCode(c: Context, then: () -> Unit) {
-        val input = EditText(c).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "000 000 000 000"
+    private fun askCode(c: Context, then: () -> Unit) =
+        com.github.libretube.ui.tubio.TTv.code(c, { pair(c, it) }) {
+            c.tToast(c.getString(R.string.tubio_tv_connected, tvName(c)))
+            then()
         }
-        val pad = (20 * c.resources.displayMetrics.density).toInt()
-        val box = FrameLayout(c).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
-        MaterialAlertDialogBuilder(c)
-            .setTitle(R.string.tubio_tv_pair_title)
-            .setMessage(R.string.tubio_tv_pair_help)
-            .setView(box)
-            .setPositiveButton(R.string.tubio_tv_pair_ok) { _, _ ->
-                TubioAccount.scope.launch {
-                    val r = runCatching { pair(c, input.text.toString()) }
-                    if (r.isSuccess) {
-                        Toast.makeText(c, c.getString(R.string.tubio_tv_connected, tvName(c)), Toast.LENGTH_SHORT).show()
-                        then()
-                    } else {
-                        Toast.makeText(c, R.string.tubio_tv_pair_failed, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
 }

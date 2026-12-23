@@ -7,7 +7,7 @@
 
     <FrameLayout
         android:id="@+id/standard_bottom_sheet"
-        style="@style/Widget.Material3.BottomSheet"
+        android:background="@drawable/tubio_sheet"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
@@ -40,8 +40,9 @@
                     android:layout_marginBottom="5dp"
                     android:maxLines="2"
                     android:ellipsize="end"
-                    android:textSize="27sp"
-                    android:textStyle="bold"
+                    android:fontFamily="@font/archivo_900"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
                     tools:text="Very long text that is going across more than two lines in total"/>
 
                 <com.google.android.material.divider.MaterialDivider

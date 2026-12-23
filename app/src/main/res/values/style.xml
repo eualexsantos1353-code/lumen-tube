@@ -231,12 +231,67 @@
 
     <style name="AlertDialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="buttonBarPositiveButtonStyle">@style/PositiveButton</item>
-        <item name="buttonBarNegativeButtonStyle">@style/Widget.Material3.Button.OutlinedButton</item>
-        <item name="buttonBarNeutralButtonStyle">@style/Widget.Material3.Button.OutlinedButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/TubioOutlined</item>
+        <item name="buttonBarNeutralButtonStyle">@style/TubioOutlined</item>
+        <item name="alertDialogStyle">@style/TubioAlert</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/TubioAlertTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/TubioAlertBody</item>
     </style>
 
     <style name="PositiveButton" parent="Widget.Material3.Button">
-        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:fontFamily">@font/archivo_800</item>
+        <item name="backgroundTint">#FF1F1F</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="TubioOutlined" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:fontFamily">@font/archivo_700</item>
+        <item name="backgroundTint">#26262A</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="TubioAlert" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">#141416</item>
+        <item name="shapeAppearance">@style/TubioRound28</item>
+    </style>
+
+    <style name="TubioRound28" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="TubioAlertTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TubioAlertTitleText</item>
+    </style>
+
+    <style name="TubioAlertTitleText" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/archivo_900</item>
+        <item name="android:fontFamily">@font/archivo_900</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="TubioAlertBody" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:fontFamily">@font/archivo_500</item>
+        <item name="android:textColor">#B9B9C0</item>
+    </style>
+
+    <style name="TubioSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/TubioSheetStyle</item>
+    </style>
+
+    <style name="TubioSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">#101013</item>
+        <item name="shapeAppearance">@style/TubioRoundTop</item>
+        <item name="android:maxWidth">560dp</item>
+    </style>
+
+    <style name="TubioRoundTop" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">30dp</item>
+        <item name="cornerSizeTopRight">30dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
     <!-- LUMEN TUBIO: chips (white when selected, dark otherwise) -->
@@ -264,11 +319,10 @@
     </style>
 
     <style name="TubioToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
-        <item name="android:textSize">31sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:fontFamily">@font/archivo</item>
-        <item name="android:textFontWeight">900</item>
-        <item name="android:textColor">#F5F5F7</item>
+        <item name="android:textSize">28sp</item>
+        <item name="fontFamily">@font/archivo_900</item>
+        <item name="android:fontFamily">@font/archivo_900</item>
+        <item name="android:textColor">#FFFFFF</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 

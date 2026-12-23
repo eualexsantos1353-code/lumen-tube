@@ -364,7 +364,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         val all = PlayingQueue.getStreams()
         val i = all.indexOfFirst { it.url?.toID() == cur }
         val following = if (i >= 0) all.drop(i + 1) else emptyList()
-        return (TQueue.items() + following + related).filter { it.url?.toID() != id && it.url?.toID() != cur }.distinctBy { it.url?.toID() }
+        return (TQueue.items() + TSeq.after(cur) + following + related).filter { it.url?.toID() != id && it.url?.toID() != cur }.distinctBy { it.url?.toID() }
     }
 
     private fun isSameChannel(i: StreamItem): Boolean {

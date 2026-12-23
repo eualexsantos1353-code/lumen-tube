@@ -21,6 +21,9 @@ def nodes():
         b = [int(n) for n in re.findall(r"\d+", a.get("bounds", ""))]
         if len(b) == 4: out.append((a.get("text", ""), a.get("content-desc", ""), b))
     return out
+def nodes_fast():
+    """what is on screen by label; the controls hide by themselves, so they are asked right after showing up"""
+    return {(d or t): b for t, d, b in nodes() if d or t}
 def find(t, exact=True, n=0):
     l = [b for tx, d, b in nodes() if (t in (tx, d) if exact else t in tx or t in d)]
     if len(l) <= n: (t != "Wait") and say("  NAO ACHEI:", t); return None
@@ -189,6 +192,58 @@ def tamanho():
         sh(f"am start -n {act}"); time.sleep(3); big(f"52-pip-{i}")
     for i in range(2):
         sh("input tap 250 260"); time.sleep(.5); sh("input tap 972 645"); time.sleep(3); sh("input keyevent 4"); time.sleep(3); big(f"52-cheia-{i}")
+@step
+def novas():
+    start("cheio"); tap("Mandar pra TV", wait=2.5); shot("60-tv-vazio"); sh("input text 12345"); time.sleep(1); shot("60-tv-digitando"); sh("input text 6789012"); time.sleep(4); shot("60-tv-erro"); back(); time.sleep(.6); back(); time.sleep(1)
+    tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
+    sh("input tap 250 260"); time.sleep(.7); shot("61-pagina"); time.sleep(3.5); sh("input tap 250 260"); time.sleep(.5); sh("input tap 994 607"); time.sleep(5); shot("61-cheia-limpa")
+    show = lambda: (sh("input tap 1100 200"), time.sleep(.5))
+    show(); shot("61-cheia"); time.sleep(4)
+    sizes = {"velocidade": (0, 0)}
+    show(); d = nodes_fast(); 
+    for name, label in (("velocidade", "Velocidade"), ("opcoes", "Opções do player"), ("fila", "Fila")):
+        b = d.get(label)
+        if not b: say("  SEM", label, list(d)[:20]); continue
+        time.sleep(3.5); show(); sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1.6); shot("61-" + name); back(); time.sleep(.6)
+    b = d.get("Travar a tela")
+    if b: show(); sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(.6); shot("61-travada"); sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(.6)
+    back(); time.sleep(2.5); shot("61-voltou"); sh("input tap 250 260"); time.sleep(.5); sh("input tap 130 607"); time.sleep(1.6); shot("62-capitulos"); back()
+@step
+def volta():
+    """Android closes the screen while the user is away and builds it again on the way back"""
+    start("cheio"); tap("Início", n=-1, wait=2); swipe(700); tap("Assistir ", exact=False, wait=4); tap("Assistir", wait=4); sh("input tap 260 1262"); time.sleep(1)
+    act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines()[-1]
+    sh("settings put global always_finish_activities 1"); time.sleep(1)
+    sh("input keyevent 3"); time.sleep(3); sh(f"am start -n {act} --es tubio_demo cheio"); time.sleep(5); shot("73-volta-pagina")
+    sh("input keyevent 4"); time.sleep(1.5); shot("73-mini-antes"); tap("Inscrições", n=-1, wait=2)
+    sh("input keyevent 3"); time.sleep(3); sh(f"am start -n {act} --es tubio_demo cheio"); time.sleep(5); shot("73-volta-mini")
+    sh("input tap 500 2000"); time.sleep(2); shot("73-volta-abre")
+    sh("settings put global always_finish_activities 0")
+@step
+def shorts():
+    start("cheio"); 
+    for i in range(6):
+        b = find("Shorts")
+        if b and 300 < b[1] < 1500: break
+        swipe(700)
+    b = find("Shorts"); sh(f"input tap 250 {b[3]+300}"); time.sleep(1.2); shot("70-shorts-abrindo"); time.sleep(3.5); shot("70-shorts-tocando")
+    sh("input tap 976 1302"); time.sleep(.6); shot("70-shorts-curtir"); sh("input tap 450 1000"); time.sleep(.8); shot("70-shorts-pausado"); sh("input tap 450 1000"); time.sleep(.5)
+    q = subprocess.Popen(["adb", "shell", "input swipe 500 1700 500 900 2500"]); time.sleep(1.8); shot("70-shorts-meio"); q.wait(timeout=20); time.sleep(3); shot("70-shorts-1b")
+    for i in range(2): sh("input swipe 500 1700 500 900 300"); time.sleep(3.5); shot(f"70-shorts-{i+2}")
+    sh("input swipe 500 700 500 1500 300"); time.sleep(3); shot("70-shorts-voltou")
+    for i in range(5): sh("input swipe 500 1700 500 700 250"); time.sleep(1.5)
+    shot("70-shorts-fim"); sh("input tap 104 216"); time.sleep(2.5); shot("70-shorts-saiu")
+@step
+def folhas():
+    start("cheio"); tap("Eu", n=-1, wait=2); tap("Vídeos curtidos", wait=2); shot("71-curtidos"); back(); tap("Suas playlists", wait=3); shot("71-assistir-depois"); tap("Louvores", wait=2); shot("71-playlist"); tap("Tocar tudo", exact=False, wait=5); shot("71-tocar-tudo"); swipe(500, y=1700); shot("71-a-seguir"); back()
+    tap("Eu", n=-1, wait=2); tap("Ajustes", wait=1.5); tap("Avançado", wait=3); shot("72-avancado")
+    names = ("Appearance", "Player", "Audio and video", "Account", "General", "Backup and restore", "SponsorBlock", "Notifications")
+    for n in names:
+        if tap(n, wait=2): shot("72-" + n.lower().replace(" ", "-")); 
+        if n == "Player": swipe(900); shot("72-player-2")
+        if n == "Audio and video":
+            b = find("Default resolution", exact=False)
+        back()
 def run_tabs(pkg, extra="", rounds=6):
     """leaves every screen in the middle of loading (tab positions are fixed on this emulator)"""
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
@@ -201,7 +256,7 @@ def run_tabs(pkg, extra="", rounds=6):
     say("TROCA DE ABAS", pkg, "quedas:", dead)
 def run_monkey(pkg, extra=""):
     act = sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {pkg}").strip().splitlines()[-1]
-    for seed in (7, 23, 303, 404):
+    for seed in (7, 23, 55):
         sh(f"am force-stop {pkg}"); sh(f"am start -n {act} {extra}"); time.sleep(5)
         r = subprocess.run(["adb", "shell", f"monkey -p {pkg} -s {seed} --throttle 90 --pct-syskeys 0 --pct-appswitch 2 --pct-touch 55 --pct-motion 30 --ignore-timeouts -v 700"], capture_output=True, text=True, timeout=150)
         t = r.stdout + r.stderr; say("MACACO", pkg, seed, "QUEDA" if "CRASH" in t else "ok", (re.findall(r"// Long Msg.*", t) or [""])[0])

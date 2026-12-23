@@ -73,6 +73,9 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
             WindowCompat.setDecorFitsSystemWindows(this, false)
             statusBarColor = Color.TRANSPARENT; navigationBarColor = Color.TRANSPARENT
             WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars = false
+            // over a video in full screen the phone's bars stay hidden
+            if (context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                WindowCompat.getInsetsController(this, decorView).hide(WindowInsetsCompat.Type.systemBars())
             setWindowAnimations(0)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, ins ->
@@ -124,11 +127,19 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
 class TListSheet(c: Context, title: String, private var emptyTitle: String, private var emptyText: String) : TSheet(c) {
     init { title(title) }
     fun whenEmpty(title: String, text: String) { emptyTitle = title; emptyText = text }
+    /** a list that plays in order: "Tocar tudo" on top, and a tapped video goes on to the next one */
+    var inOrder = false
     fun show(items: List<com.github.libretube.api.obj.StreamItem>, extra: List<View> = emptyList()): TListSheet = apply {
         body.removeAllViews()
         if (items.isEmpty()) body.put(context.emptyBlock(emptyTitle, emptyText), MATCH)
+        if (inOrder && items.size > 1) body.put(context.row {
+            gravity = Gravity.CENTER; background = shape(0xFFFFFFFF.toInt(), dp(99).toFloat())
+            put(context.tIcon("play", 19f, 0xFF000000.toInt()), 20, 20, r = 9)
+            put(context.tText("Tocar tudo · ${items.size}", 16f, 800, 0xFF000000.toInt(), 1))
+            tap { dismiss(); context.openVideo(items.first(), autoStart = true, list = items) }
+        }, MATCH, 52, l = 20, t = 2, r = 20, b = 12)
         items.forEach { i ->
-            body.addView(TNextItem(context).apply { bind(i) { dismiss(); context.openVideo(i) } }, LinearLayout.LayoutParams(MATCH, WRAP))
+            body.addView(TNextItem(context).apply { bind(i) { dismiss(); context.openVideo(i, list = if (inOrder) items else null) } }, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         extra.forEach { body.addView(it, LinearLayout.LayoutParams(MATCH, WRAP)) }
         if (!isShowing) show()

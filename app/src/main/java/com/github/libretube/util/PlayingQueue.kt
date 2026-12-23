@@ -83,6 +83,7 @@ object PlayingQueue {
         // LUMEN TUBIO: what the user queued by hand comes first
         if (queueMode == PlayingQueueMode.ONLINE) {
             com.github.libretube.ui.tubio.TQueue.next(currentStream?.url?.toID())?.url?.toID()?.let { return it }
+            com.github.libretube.ui.tubio.TSeq.next(currentStream?.url?.toID())?.url?.toID()?.let { return it }
         }
         val nextItem = queue.getOrNull(currentIndex() + 1)
         if (nextItem != null) return nextItem.url?.toID()
