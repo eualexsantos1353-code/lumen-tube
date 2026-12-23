@@ -92,7 +92,7 @@ def solve(player, n):
     bundle = solver.lib() + "\nglobalThis.require = (k) => (lib.lib || lib)[k];\n" + solver.core()
     # vm: no escopo global, o "require" do pacote aponta para as bibliotecas que ja vem dentro dele
     code = "require('vm').runInThisContext(" + json.dumps(bundle) + ");\n" + \
-        "process.stdout.write(JSON.stringify(jsc(JSON.parse(require('fs').readFileSync(0,'utf8')))));"
+        "process.stdout.write(JSON.stringify((jsc.default || jsc)(JSON.parse(require('fs').readFileSync(0,'utf8')))));"
     path = os.path.join(os.path.dirname(FILE), ".lumen_n.js")
     open(path, "w").write(code)
     p = subprocess.run(["node", path], input=json.dumps(req).encode(), capture_output=True)
@@ -102,7 +102,8 @@ def solve(player, n):
         r = out["responses"][0]
         return (r["data"][n], None) if r["type"] == "result" else (None, r["error"][:150])
     except Exception:
-        return None, (p.stderr.decode()[-200:] or "sem resposta")
+        lines = [l for l in p.stderr.decode().splitlines() if re.match(r"\w*Error|unexpected|FATAL", l)]
+        return None, (" ".join(lines)[:200] or "node saiu com codigo %s" % p.returncode)
 
 
 # ---- protobuf / UMP ----
