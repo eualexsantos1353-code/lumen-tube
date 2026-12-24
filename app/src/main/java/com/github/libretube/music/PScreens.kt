@@ -232,6 +232,10 @@ class VibePageFragment : MScreen() {
     }
 
     private fun config() = show(title("Configurações"),
+        VGuard.report?.let { r -> group("Reparo automático") {
+            vLink("A tela ficou vazia e o Vibe consertou", "Toca pra copiar o que aconteceu e colar na conversa. Não leva nada da sua conta") {
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Vibe", r)); VGuard.forget(); ctx.tToast("Copiado. É só colar na conversa") }
+        } },
         group("Áudio") {
             vChoices("Qualidade do áudio", "Som melhor gasta mais internet. Vale a partir da próxima música", listOf("Alta", "Média", "Economizar dados"), V.quality) { V.quality = it }
             vSwitch("Volume igualado", "Deixa as músicas com volumes parecidos. Aproxima, não fica idêntico", V.level) { V.level = it }

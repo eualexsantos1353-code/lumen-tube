@@ -1241,6 +1241,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
      * Manually kill the player fragment - call instead of using onDestroy directly
      */
     private fun killPlayerFragment() {
+        com.github.libretube.music.VGuard.note("vídeo fechou")
         binding.playerMotionLayout.transitionToEnd()
 
         commonPlayerViewModel.isMiniPlayerVisible.value = false

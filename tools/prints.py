@@ -516,6 +516,22 @@ def pac9():
         for m in range(3): sh(on); time.sleep(4); sh(off); olha(f"{n} {m}", 6); sh(f"input tap {TX[1]} {Y}"); olha(f"  aba depois de {n}", 2); sh("input keyevent 3"); time.sleep(1); sh(on); time.sleep(2); sh(off); time.sleep(1); sh(f"am start -n {PKG}/com.github.libretube.Default"); olha(f"{n} escondido {m}", 5); pill(-320); time.sleep(3)
     say("TELAS", tot, "VAZIAS", bad)
 
+@step
+def pac10():
+    """random use for a long time, with the guard inside the app telling every time the screen is left empty"""
+    start("cheio", 12); subprocess.run(["adb", "logcat", "-c"]); n = 0; t0 = time.time()
+    for r in range(60):
+        if time.time() - t0 > 1500: break
+        out = subprocess.run(["adb", "shell", f"monkey -p {PKG} -s {100 + r} --pct-touch 45 --pct-motion 25 --pct-nav 0 --pct-majornav 10 --pct-syskeys 3 --pct-appswitch 7 --pct-flip 0 --pct-anyevent 0 --pct-trackball 0 --pct-pinchzoom 0 --pct-rotation 10 --throttle 130 --ignore-timeouts -v 350"], capture_output=True, text=True, timeout=300).stdout
+        if "CRASH" in out: say("QUEDA semente", 100 + r, [l for l in out.splitlines() if "CRASH" in l or "Msg" in l or "at com.github" in l][:6])
+        sh("settings put system user_rotation 0; cmd statusbar collapse"); f = sh("dumpsys activity activities | grep topResumedActivity | head -1")
+        if "MainActivity" not in f and "Default" not in f: back(); sh(f"am start -n {PKG}/com.github.libretube.Default --es tubio_demo cheio")
+        time.sleep(4); l = subprocess.run(["adb", "logcat", "-d", "-s", "VibeVazia:E"], capture_output=True, text=True).stdout
+        if "tela vazia" in l:
+            n += 1; say("VAZIA semente", 100 + r); say(l[:7000] if n <= 4 else ""); shot(f"n-vazia-{r}"); time.sleep(4); shot(f"n-depois-{r}"); subprocess.run(["adb", "logcat", "-c"])
+            if n >= 6: break
+    say("RODADAS", r + 1, "VAZIAS", n)
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

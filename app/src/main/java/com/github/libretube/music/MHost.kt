@@ -25,7 +25,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     private val pod: PPlayerView = PPlayerView(a) { closed() }
     private val drive: VCar = VCar(a) { closed() }
     private val back: OnBackPressedCallback = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() { if (!drive.back() && !full.back() && !pod.back()) isEnabled = false } }
-    private fun closed() { back.isEnabled = drive.opened || full.opened || pod.opened; mini() }
+    private fun closed() { VGuard.note("player fechou"); back.isEnabled = drive.opened || full.opened || pod.opened; mini() }
     /** Modo carro: over everything, the video stops */
     fun car() { shut(); a.runOnPlayerFragment { closeForMusic(); true }; back.remove(); a.onBackPressedDispatcher.addCallback(a, back); drive.open(); back.isEnabled = true; mini() }
     fun link(text: String) { TState.scope.launch { if (!a.isDestroyed) VLink.open(a, this@MHost, text) } }
@@ -55,7 +55,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         TState.scope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().forEach { TAvatars.learn(it.channelId, it.avatar, it.name) } } } }
         a.onBackPressedDispatcher.addCallback(a, back)
         Now.changed.observe(a) { mini() }
-        Mus.onStart = { if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
+        Mus.onStart = { VGuard.note("música começou"); if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
         Mus.openEnd = { if (full.opened) full.openQueue(atEnd = true) }
         nav.addOnDestinationChangedListener { _, d, _ -> agree(d.id); content.post { mini() } }
         a.supportFragmentManager.registerFragmentLifecycleCallbacks(object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
@@ -64,7 +64,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         }, false)
         bar.onMode = { dir -> switchMode(dir) }
         bar.setMode(mode, 0)
-        TState.scope.launch { while (!a.isDestroyed) { if (mini.visibility == View.VISIBLE) line.scaleX = Now.fraction.coerceIn(0f, 1f); delay(500) } }
+        TState.scope.launch { while (!a.isDestroyed) { if (mini.visibility == View.VISIBLE) line.scaleX = Now.fraction.coerceIn(0f, 1f); if (started) guard.look(); delay(500) } }
         content.postDelayed({ if (!a.isDestroyed) { MLib.resume(a); hint() } }, 2500)
         content.postDelayed({ if (!a.isDestroyed && a.hasWindowFocus()) VNotice.opened(a) }, 6000)
     }
@@ -72,6 +72,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     /** the screen was built again (theme, language): the place where the user was comes back by itself */
     fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)); a.findViewById<View>(R.id.fragment).foreground = veil; started = true; nav.currentDestination?.id?.let { agree(it) } }
     private var started = false
+    private val guard = VGuard(a, nav)
     /** the bar always shows the mode of the tab on the screen, whatever way led to it */
     private fun agree(id: Int) {
         if (!started) return
@@ -99,7 +100,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
 
     // ---------------- opening things ----------------
-    fun openPlayer() { if (!Now.active) return; back.remove(); a.onBackPressedDispatcher.addCallback(a, back); back.isEnabled = true; if (Now.pod) pod.open() else full.open(); mini() }
+    fun openPlayer() { if (!Now.active) return; VGuard.note("player abriu"); back.remove(); a.onBackPressedDispatcher.addCallback(a, back); back.isEnabled = true; if (Now.pod) pod.open() else full.open(); mini() }
     fun shutPlayers() = shut()
     private fun shut() { full.close(); pod.close() }
     fun play(l: List<Song>, at: Int, from: String, ordered: Boolean = false, shuffled: Boolean = false, clip: Boolean = false) {
@@ -117,6 +118,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
 
     /** a tab of the mode, with its own remembered place */
     fun tab(id: Int, focus: Boolean = false) {
+        VGuard.note("aba")
         focusSearch = focus; shut()
         if (nav.currentDestination?.id == id) return
         // from a page opened over the tab, going back to it is enough
@@ -152,6 +154,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     fun switchMode(dir: Int = 1) = toMode((mode + dir + 3) % 3, dir)
     fun toMode(m: Int, dir: Int = 1) {
         if (m == mode) return
+        VGuard.note("modo ${names[m]}")
         // the video goes to the corner, as when another tab is opened
         a.runOnPlayerFragment { minimize(); true }
         PreferenceHelper.putInt(LAST + mode, here())
