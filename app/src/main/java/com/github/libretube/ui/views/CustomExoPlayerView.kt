@@ -371,16 +371,12 @@ class CustomExoPlayerView(
 
             TooltipCompat.setTooltipText(binding.lockPlayer, context.getString(tooltip))
 
-            // show/hide all the controls
-            lockPlayer(isPlayerLocked)
-
-            // change locked status
             isPlayerLocked = !isPlayerLocked
-
+            applyLock(true)
         }
 
         updateCurrentPosition()
-        (skin ?: com.github.libretube.ui.tubio.TPlayerSkin(this).also { skin = it }).apply { screen(isFullscreen()); lock(isPlayerLocked); playPause(player); speedLabel(player) }
+        (skin ?: com.github.libretube.ui.tubio.TPlayerSkin(this).also { skin = it }).apply { screen(isFullscreen()); applyLock(false); playPause(player); speedLabel(player) }
     }
 
     /**
@@ -399,8 +395,7 @@ class CustomExoPlayerView(
     private fun syncQueueButtons() {
         // toggle the visibility of next and prev buttons based on queue and whether the player view is locked
         binding.skipPrev.isInvisible = !PlayingQueue.hasPrev() || isPlayerLocked
-        binding.skipNext.isVisible = isFullscreen() && PlayingQueue.hasNext()
-        binding.skipNext.alpha = if (isPlayerLocked) 0f else 1f; binding.skipNext.isEnabled = !isPlayerLocked
+        skin?.next(PlayingQueue.hasNext())
 
         handler.postDelayed(this::syncQueueButtons, 100)
     }
@@ -711,13 +706,35 @@ class CustomExoPlayerView(
     }
 
 
-    // lock the player
-    private fun lockPlayer(isLocked: Boolean) {
-        // isLocked is the current (old) state of the player lock
-        skin?.lock(!isLocked)
+    /** the lock of the full screen: nothing answers but the lock itself */
+    val isLocked get() = isPlayerLocked
 
-        // disable tap and swipe gesture if the player is locked
-        playerGestureController.areControlsLocked = !isLocked
+    private fun applyLock(animate: Boolean) {
+        skin?.lock(isPlayerLocked, animate)
+        playerGestureController.areControlsLocked = isPlayerLocked
+    }
+
+    /** "back" while locked: stays in the video and shows where the lock is */
+    fun lockHolds(): Boolean {
+        if (isPlayerLocked) { if (useController) onSingleTap(true); skin?.nudge() }
+        return isPlayerLocked
+    }
+
+    /** out of the full screen there is no lock */
+    fun unlock() { if (isPlayerLocked) { isPlayerLocked = false; applyLock(false) } }
+
+    /** the picture of the card in the place of the video, until the video itself shows up */
+    private var posterView: android.widget.ImageView? = null
+    fun poster(url: String?) {
+        val box = overlayFrameLayout ?: return
+        if (url.isNullOrEmpty()) { posterView?.isVisible = false; return }
+        val v = posterView ?: android.widget.ImageView(context).also {
+            posterView = it; it.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; it.setBackgroundColor(android.graphics.Color.BLACK)
+            it.setColorFilter(0x59000000, android.graphics.PorterDuff.Mode.SRC_ATOP); it.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            box.addView(it, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        v.setImageDrawable(null); v.isVisible = true
+        com.github.libretube.helpers.ImageHelper.loadImage(url, v)
     }
 
     private fun rewind() {
@@ -1334,6 +1351,8 @@ class CustomExoPlayerView(
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        // locked: a keyboard doesn't move the video either
+        if (isPlayerLocked && keyCode != KeyEvent.KEYCODE_BACK) return !KeyEvent.isMediaSessionKey(keyCode) && keyCode in listOf(KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_F)
         when (keyCode) {
             KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 player?.togglePlayPauseState()
@@ -1385,6 +1404,7 @@ class CustomExoPlayerView(
 
         if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) skin?.speedLabel(player)
 
+        if (events.containsAny(Player.EVENT_RENDERED_FIRST_FRAME, Player.EVENT_PLAYER_ERROR)) posterView?.isVisible = false
         if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME)) {
             // if the video is not starting automatically, show the controller
             if (!PlayerHelper.playAutomatically) showControllerPermanently()

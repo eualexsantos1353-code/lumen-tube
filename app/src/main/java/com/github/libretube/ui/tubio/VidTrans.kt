@@ -19,6 +19,8 @@ object VidTrans {
     /** what has to be translated: language of the title and, line by line, of the description (null = stays as it is) */
     class Plan(val title: String?, val lines: List<String?>, val base: String?, val html: Boolean) {
         val languages get() = (listOf(title, base) + lines).filterNotNull().distinct()
+        /** the title is settled already: only the description and the chapters are left */
+        fun rest(chapters: Boolean) = Plan(null, lines, base.takeIf { chapters || lines.any { it != null } }, html)
     }
     private val fixed = Regex("<a [^>]*>.*?</a>|<[^>]+>|&#?\\w+;|https?://\\S+|www\\.\\S+|[@#][\\w.\\-]+|(?:\\d{1,2}:)?\\d{1,2}:\\d{2}")
     private fun clean(t: String) = t.replace(fixed, " ")
@@ -61,15 +63,16 @@ object VidTrans {
         piece(t.substring(at)); return out.toString()
     }
 
-    suspend fun make(id: String, title: String, desc: String, chapters: List<ChapterSegment>, p: Plan): R {
-        val name = p.title?.let { VTrans.texts(listOf(title), it)[0] }
+    /** [yt] = the title in Portuguese that came from YouTube itself, made from the language [from] */
+    suspend fun make(id: String, title: String, desc: String, chapters: List<ChapterSegment>, p: Plan, yt: String? = null, from: String? = null): R {
+        val name = yt ?: p.title?.let { VTrans.texts(listOf(title), it)[0] }
         val body = if (p.lines.all { it == null }) null else split(desc, p.html).mapIndexed { i, l ->
             val tag = p.lines.getOrNull(i) ?: return@mapIndexed l
             // one line that fails stays in the original, the others go on
             try { line(l, tag) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { l }
         }.joinToString(if (p.html) "<br>" else "\n")
-        val tag = p.title ?: p.base
+        val tag = (p.title ?: p.base)?.takeIf { chapters.isNotEmpty() && !VTrans.detect(chapters.joinToString(". ") { it.title }).startsWith("pt") }
         val ch = if (tag == null) emptyMap() else chapters.map { it.title }.distinct().let { l -> l.zip(VTrans.texts(l, tag)).toMap() }
-        return R((p.title ?: p.lines.firstOrNull { it != null } ?: p.base).orEmpty(), name, body, ch, source(title, desc, chapters)).also { kept.remove(id); kept[id] = it; while (kept.size > 30) kept.remove(kept.keys.first()) }
+        return R((from ?: p.title ?: p.lines.firstOrNull { it != null } ?: p.base).orEmpty(), name, body, ch, source(title, desc, chapters)).also { kept.remove(id); kept[id] = it; while (kept.size > 30) kept.remove(kept.keys.first()) }
     }
 }

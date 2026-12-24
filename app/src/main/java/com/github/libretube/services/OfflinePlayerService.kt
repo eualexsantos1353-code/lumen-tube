@@ -56,19 +56,13 @@ open class OfflinePlayerService : AbstractPlayerService() {
             if (playbackState == Player.STATE_ENDED) {
                 playNextVideo()
             }
-
-            // add video to watch history when playback starts
-            if (playbackState == Player.STATE_READY && PlayerHelper.watchHistoryEnabled) {
-                val watchHistoryEntry = downloadWithItems?.download?.toStreamItem()
-                    ?.toWatchHistoryEntry(exoPlayer?.currentPosition)?: return
-
-                scope.launch(Dispatchers.IO) {
-                    runCatching {
-                        UserDataRepositoryHelper.userDataRepository.addToWatchHistory(watchHistoryEntry)
-                    }
-                }
-            }
         }
+    }
+
+    override fun onReallyWatched() {
+        if (!PlayerHelper.watchHistoryEnabled) return
+        val entry = downloadWithItems?.download?.toStreamItem()?.toWatchHistoryEntry(exoPlayer?.currentPosition) ?: return
+        scope.launch(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.addToWatchHistory(entry) } }
     }
 
     override suspend fun onServiceCreated(args: Bundle) {

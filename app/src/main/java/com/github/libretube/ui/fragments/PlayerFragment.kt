@@ -181,6 +181,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         object : Dialog(requireContext(), android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
             @Deprecated("Deprecated in Java", ReplaceWith("onbackpressedispatcher and callback"))
             override fun onBackPressed() {
+                if (_binding?.player?.lockHolds() == true) return
                 if (shorts != null) leaveShorts() else unsetFullscreen()
             }
 
@@ -279,7 +280,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     else requireContext().tToast("Vídeo terminou")
                     binding.player.showControllerPermanently()
                 } else if ((PlayingQueue.hasNext() || PlayerHelper.autoPlayEnabled) && autoPlayCountdownEnabled && !isTransitioning) {
-                    if (PlayingQueue.hasNext() && commonPlayerViewModel.isFullscreen.value == true) showAutoPlayCountdown() else goNext()
+                    if (PlayingQueue.hasNext() && commonPlayerViewModel.isFullscreen.value == true && !binding.player.isLocked) showAutoPlayCountdown() else goNext()
                 } else {
                     binding.player.showControllerPermanently()
                 }
@@ -464,9 +465,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         com.github.libretube.ui.tubio.TState.changed.observe(viewLifecycleOwner) { page.sync() }
         com.github.libretube.ui.tubio.TState.refresh()
-        // the cover only for a video that waits for "Assistir"
         page.preview(videoIdOrNull(playerData), com.github.libretube.ui.tubio.TPlay.item)
-        showCover(createNewSession && com.github.libretube.ui.tubio.TPlay.holding && playerData.videoId != null)
+        showCover(false)
+        if (createNewSession && !com.github.libretube.ui.tubio.TShorts.waiting) binding.player.poster(page.current?.thumbnail)
         handler.post(pageTick)
         binding.playerMotionLayout.viewTreeObserver.addOnPreDrawListener(playerLayoutCheck)
 
@@ -516,12 +517,13 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (_binding?.player?.lockHolds() == true) return
                 if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
                 else goBack()
             }
 
             override fun handleOnBackProgressed(backEvent: BackEventCompat) {
-                if (!onCover) binding.playerMotionLayout.progress = backEvent.progress
+                if (!onCover && _binding?.player?.isLocked != true) binding.playerMotionLayout.progress = backEvent.progress
             }
 
             override fun handleOnBackCancelled() {
@@ -786,6 +788,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     // ---------------- LUMEN TUBIO: video page ----------------
     private lateinit var page: com.github.libretube.ui.tubio.TVideoScreen
     private var onCover = false
+    /** the video whose page and picture have already arrived; another one is still on its way */
+    private var loadedId: String? = null
+    private val loading get() = !::streams.isInitialized || !::videoId.isInitialized || loadedId != videoId
     private var nextSheet: com.github.libretube.ui.tubio.TNextSheet? = null
 
     private fun videoIdOrNull(d: PlayerData) = d.videoId ?: ""
@@ -944,7 +949,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 val pos = playerController.currentPosition.coerceAtLeast(0)
                 val loaded = ::streams.isInitialized
                 val totalSec = if (total > 0) total / 1000 else if (loaded) streams.duration.coerceAtLeast(0) else 0
-                if (playerController.playerError != null) page.progress(0, 0, false, false) else if (totalSec > 0 || loaded && streams.isLive) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
+                if (playerController.playerError != null) page.progress(0, 0, false, false)
+                else if (loading) page.progress(0, 0, !com.github.libretube.ui.tubio.TPlay.holding, true)
+                else if (totalSec > 0 || loaded && streams.isLive) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
                     playerController.playbackState == Player.STATE_BUFFERING)
                 binding.miniProgress.fraction = if (total > 0) pos.toFloat() / total else 0f
             }
@@ -955,6 +962,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private val pageHost = object : com.github.libretube.ui.tubio.TVideoScreen.Host {
         override fun back() = goBack()
         override fun play() {
+            // still loading: "Pausar" and "Assistir" say how it is going to open
+            if (loading && !(::playerController.isInitialized && playerController.playerError != null)) {
+                com.github.libretube.ui.tubio.TPlay.flip()
+                page.progress(0, 0, !com.github.libretube.ui.tubio.TPlay.holding, true); return
+            }
             com.github.libretube.ui.tubio.TPlay.release()
             if (onCover) {
                 showCover(false)
@@ -980,7 +992,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun openSettings() {
             val sheet = com.github.libretube.ui.tubio.TSettingsSheet(requireContext()) { page.sync() }
             val tools = mutableListOf<Triple<String, String, () -> Unit>>()
-            if (::streams.isInitialized && !onCover) {
+            if (!loading) {
                 tools += Triple("Qualidade deste vídeo", "Só pra este vídeo") { binding.player.onQualityClicked() }
                 tools += Triple("Velocidade", "Mais devagar ou mais rápido") { binding.player.onPlaybackSpeedClicked() }
                 tools += Triple("Legendas", "Idioma e tamanho") { binding.player.onCaptionsClicked() }
@@ -1016,9 +1028,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
         override fun downloadOptions() = DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, videoId)
         override fun openNext(item: com.github.libretube.api.obj.StreamItem) = openNextSheet(item)
-        /** before "Assistir" there is no player to ask: then it is the setting for the next videos */
-        private fun tool(act: () -> Unit) { if (::streams.isInitialized && !onCover) act() else requireContext().tToast("Toca em Assistir primeiro") }
-        override fun quality() { if (::streams.isInitialized && !onCover) binding.player.onQualityClicked() else openSettings() }
+        override fun titled(t: String) { val b = _binding ?: return; if (t.isNotBlank()) { b.titleTextView.text = t; playerControlsBinding.exoTitle.text = t } }
+        /** before the video arrives there is no player to ask: then it is the setting for the next videos */
+        private fun tool(act: () -> Unit) { if (!loading) act() else requireContext().tToast("O vídeo ainda está abrindo") }
+        override fun quality() { if (!loading) binding.player.onQualityClicked() else openSettings() }
         override fun speed() = tool { binding.player.onPlaybackSpeedClicked() }
         override fun captions() = tool { binding.player.onCaptionsClicked() }
     }
@@ -1089,6 +1102,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         if (activity == null || _binding == null) return
 
         commonPlayerViewModel.isFullscreen.value = false
+        binding.player.unlock()
 
         if (!PlayerHelper.autoFullscreenEnabled) {
             baseActivity.requestedOrientation = baseActivity.screenOrientationPref
@@ -1299,7 +1313,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 ) || autoSkipTemporarilyDisabled
             ) {
                 if (!PictureInPictureCompat.isInPictureInPictureMode(requireActivity())) {
-                    playerBackgroundBinding.sbSkipBtn.isVisible = true
+                    playerBackgroundBinding.sbSkipBtn.isVisible = !binding.player.isLocked
                 }
                 playerBackgroundBinding.sbSkipBtn.setOnClickListener {
                     playerController.seekTo((segment.segmentStartAndEnd.second * 1000f).toLong())
@@ -1351,12 +1365,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     fun playVideo(videoId: String) {
         // a Short opened while something else was playing
         if (shorts == null && com.github.libretube.ui.tubio.TShorts.waiting) enterShorts()
-        // LUMEN TUBIO: opened from a card while another one was playing -> its cover
-        if (com.github.libretube.ui.tubio.TPlay.holding) {
-            playerController.pause()
-            page.preview(videoId, com.github.libretube.ui.tubio.TPlay.item)
-            showCover(true)
+        loadedId = null
+        // opened from a card while another one was playing: what the card knows shows up at once
+        com.github.libretube.ui.tubio.TPlay.item?.takeIf { shorts == null && it.url?.toID() == videoId && page.current?.url?.toID() != videoId }?.let {
+            page.preview(videoId, it); showCover(false)
         }
+        if (shorts == null) binding.player.poster(page.current?.takeIf { it.url?.toID() == videoId }?.thumbnail)
         nextSheet?.dismissNow(); nextSheet = null
         playerController.sendCustomCommand(
             AbstractPlayerService.runPlayerActionCommand,
@@ -1400,6 +1414,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     @SuppressLint("SetTextI18n")
     private fun updatePlayerView() {
+        loadedId = videoId
         dismissCommentsSheet()
 
         setPlayerDefaults()
@@ -1684,7 +1699,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 // go to fullscreen mode
                 Configuration.ORIENTATION_LANDSCAPE -> setFullscreen()
                 // exit fullscreen if not landscape
-                else -> unsetFullscreen()
+                else -> if (!binding.player.isLocked) unsetFullscreen()
             }
         }
 

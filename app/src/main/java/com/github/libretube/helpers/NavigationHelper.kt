@@ -60,9 +60,7 @@ object NavigationHelper {
         // attempt to attach to the current media session first by using the corresponding
         // video/audio player instance
         val activity = ContextHelper.unwrapActivity<AbstractPlayerHostActivity>(context)
-        // LUMEN TUBIO: the video opens on its cover and waits for "Assistir"
-        com.github.libretube.ui.tubio.TPlay.opened(startsItself = alreadyStarted || audioOnlyPlayerRequested ||
-            PreferenceHelper.getBoolean(PreferenceKeys.AUDIO_ONLY_MODE, false) && !forceVideo)
+        com.github.libretube.ui.tubio.TPlay.opened()
         val attachedToRunningPlayer = activity.runOnPlayerFragment {
             // can only continue using player if in same mode (online/offline)
             // otherwise, recreate the player

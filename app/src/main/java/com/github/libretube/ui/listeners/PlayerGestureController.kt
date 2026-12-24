@@ -50,18 +50,18 @@ class PlayerGestureController(activity: BaseActivity, private val listener: Play
             MotionEvent.ACTION_DOWN -> {
                 scaleGestureWasInProgress = false
 
-                val (_, height) = listener.getViewMeasures()
-                if (event.y < height * 0.1f && orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                    // when in landscape mode, don't consume this event if touch down area is at the
-                    // top of the player
-                    return false
-                }
-
                 if (areControlsLocked) {
                     // notify the listener that the player controls are currently locked
                     listener.onSingleTap(true)
 
                     // controls locked, no need to consume this event
+                    return false
+                }
+
+                val (_, height) = listener.getViewMeasures()
+                if (event.y < height * 0.1f && orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                    // when in landscape mode, don't consume this event if touch down area is at the
+                    // top of the player
                     return false
                 }
             }

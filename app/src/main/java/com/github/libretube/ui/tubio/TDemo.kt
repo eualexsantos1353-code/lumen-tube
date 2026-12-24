@@ -71,7 +71,14 @@ object TDemo {
             duration = it.duration!!, views = it.views!!, uploaderName = it.uploaderName, uploaded = it.uploaded)
     }
 
+    /** behaves like the real app with mobile data */
+    @Volatile var strict = false
+    private const val HOUSE = "How to build a small wooden house in the forest"
+    /** 096: YouTube translated the title of the list; 095: the same, but the original can't be checked; 094: Brazilian video whose page comes in English */
+    fun card(id: String) = when (id.takeLast(3)) { "096", "095", "097" -> "Como construir uma casinha de madeira no meio da floresta"; "094" -> "O dia em que a gente construiu uma casa de madeira"; else -> null }?.let { item(3).copy(url = id, title = it) }
+    fun original(id: String): String? = when (id.takeLast(3)) { "095" -> null; "094" -> "O dia em que a gente construiu uma casa de madeira"; "096", "097" -> HOUSE; else -> null }
     fun streams(videoId: String): Streams {
+        if (videoId.takeLast(3) in listOf("094", "095", "096", "097")) { strict = videoId.endsWith("097"); return streams("demo0000099").apply { title = HOUSE } }
         val i = videoId.removePrefix("demo").toIntOrNull()?.coerceIn(v.indices) ?: 1
         val x = item(i)
         // a pretend SABR server on the test computer
@@ -99,6 +106,8 @@ object TDemo {
 
     fun comments() = CommentsPage(comments = listOf(
         Comment("@marina.souza", "1", "Esse refrão não sai da cabeça, já voltei umas cinco vezes.", "há 2 horas", commentorUrl = "", hearted = false, likeCount = 1200, pinned = false, thumbnail = img("a", 2), verified = false, replyCount = 12),
+        Comment("@emily.carter", "3", "I have watched this video ten times and I still find something new every single day.", "há 3 horas", commentorUrl = "", hearted = false, likeCount = 97, pinned = false, thumbnail = img("a", 3), verified = false, replyCount = 0),
+        Comment("@lucia.ferrer", "4", "Qué trabajo tan bonito, me encantaría vivir en una casa como esta con mi familia.", "há 4 horas", commentorUrl = "", hearted = false, likeCount = 61, pinned = false, thumbnail = img("a", 5), verified = false, replyCount = 0),
         Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0)
     ), commentCount = 1284)
 

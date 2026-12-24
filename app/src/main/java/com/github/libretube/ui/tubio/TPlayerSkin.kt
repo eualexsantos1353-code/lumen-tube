@@ -154,21 +154,50 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         (b.progressBar.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 14 else 10); marginEnd = marginStart }
         channelLine()
         shade()
+        if (folding == null) { fold = if (locked && full) 1f else 0f; draw() }
         v.requestLayout()
     }
 
-    /** locked: everything goes away but the lock itself */
-    fun lock(on: Boolean) {
+    /** 0 = the whole bar; 1 = only the lock, round, in the corner */
+    private var fold = 0f
+    private var folding: android.animation.ValueAnimator? = null
+    private var hasNext = false
+
+    /** locked: everything goes away but the lock, and its bar shrinks around it and goes to the corner */
+    fun lock(on: Boolean, animate: Boolean = false) {
         locked = on
         b.lockPlayer.icon(if (on) "lock" else "unlock", 21f)
         b.lockPlayer.contentDescription = if (on) "Destravar a tela" else "Travar a tela"
         val vis = if (on) View.INVISIBLE else View.VISIBLE
         top.visibility = vis; b.exoCenterControls.visibility = vis
-        speed.visibility = vis; b.queueToggle.visibility = vis; b.fullscreen.visibility = vis
         if (full) { b.exoTime.visibility = vis; b.progressBar.visibility = vis }
         b.chapterName.alpha = if (on) 0f else 1f; b.chapterName.isEnabled = !on
         shade()
+        folding?.cancel(); folding = null
+        val to = if (on && full) 1f else 0f
+        if (!animate || fold == to) { fold = to; draw(); return }
+        folding = android.animation.ValueAnimator.ofFloat(fold, to).apply {
+            duration = 320; interpolator = android.view.animation.PathInterpolator(0.3f, 0f, 0.1f, 1f)
+            addUpdateListener { fold = it.animatedValue as Float; draw() }; start()
+        }
     }
+
+    private fun draw() {
+        val left = 1f - fold
+        fun View.part(w: Int, gap: Int, shown: Boolean) {
+            val here = shown && fold < 1f; visibility = if (here) View.VISIBLE else View.GONE; isEnabled = !locked; alpha = (1f - fold * 1.7f).coerceAtLeast(0f)
+            if (here) (layoutParams as LinearLayout.LayoutParams).let { lp -> val nw = (c.dp(w) * left).toInt(); val ng = (c.dp(gap) * left).toInt(); if (lp.width != nw || lp.marginStart != ng) { lp.width = nw; lp.marginStart = ng; layoutParams = lp } }
+        }
+        speed.part(50, 0, true); b.queueToggle.part(46, 0, true); b.skipNext.part(46, 0, full && hasNext)
+        b.fullscreen.part(if (full) 56 else 44, 10, true)
+        // the line of the video is hidden: the lock takes the corner that was its place
+        row.translationY = fold * (b.progressBar.height - c.dp(14)).coerceAtLeast(0)
+    }
+
+    fun next(has: Boolean) { if (has != hasNext) { hasNext = has; draw() } }
+
+    /** "back" while locked: the lock answers, so that it is clear what is holding the video */
+    fun nudge() { dock.animate().cancel(); dock.scaleX = 1f; dock.scaleY = 1f; dock.animate().scaleX(1.18f).scaleY(1.18f).setDuration(110).withEndAction { dock.animate().scaleX(1f).scaleY(1f).setDuration(160).start() }.start() }
 
     private fun shade() {
         v.backgroundBinding.exoControlsBackground.background = if (locked) null else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,

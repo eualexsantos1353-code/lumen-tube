@@ -17,7 +17,10 @@ class NewPipeDownloaderImpl : Downloader() {
         val httpMethod = request.httpMethod()
         val url = request.url()
         val headers = request.headers()
-        val dataToSend = request.dataToSend()
+        // VIBE: the lists come in Portuguese, never with the titles in English (see [YtPt])
+        val asked = request.dataToSend()?.takeIf { httpMethod == "POST" }?.let { String(it, Charsets.UTF_8) }
+        val inPt = YtPt.applies(url, asked)
+        val dataToSend = if (inPt) YtPt.ask(asked!!).toByteArray() else request.dataToSend()
 
         val requestBuilder = okhttp3.Request.Builder()
             .method(httpMethod, dataToSend?.toRequestBody())
@@ -30,6 +33,7 @@ class NewPipeDownloaderImpl : Downloader() {
                 requestBuilder.addHeader(headerKey, headerValue)
             }
         }
+        if (inPt) requestBuilder.header("Accept-Language", "pt-BR,pt;q=0.9")
         val response = client.newCall(requestBuilder.build()).execute()
 
         return when (response.code) {
@@ -39,7 +43,7 @@ class NewPipeDownloaderImpl : Downloader() {
             }
 
             else -> {
-                val responseBodyToReturn = response.body.string()
+                val responseBodyToReturn = response.body.string().let { if (inPt) YtPt.read(it) else it }
                 Response(
                     response.code,
                     response.message,

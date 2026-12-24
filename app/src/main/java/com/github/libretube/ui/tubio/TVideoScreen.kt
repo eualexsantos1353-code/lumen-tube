@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.core.text.method.LinkMovementMethodCompat
 import androidx.core.text.parseAsHtml
 import com.github.libretube.api.MediaServiceRepository
+import com.github.libretube.api.YtTitle
 import com.github.libretube.api.obj.Comment
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.api.obj.Streams
@@ -57,6 +58,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         fun quality()
         fun speed()
         fun captions()
+        /** the title that is being shown, for the small player and the full screen */
+        fun titled(t: String)
     }
 
     private var item: StreamItem? = null
@@ -210,14 +213,15 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     /** what is known before the page loads (it came with the card) */
     fun preview(id: String, i: StreamItem?) {
-        val known = i?.takeIf { it.url?.toID() == id } ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
-        transJob?.cancel(); tr = null; original = false; ask = null; seal.visibility = View.GONE; VidTrans.use(null)
+        val known = i?.takeIf { it.url?.toID() == id } ?: (if (TDemo.on) TDemo.card(id) else null) ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
+        transJob?.cancel(); tr = null; original = false; ask = null; seal.visibility = View.GONE; VidTrans.use(null); waiting.clear(); waits.clear()
+        listed = known.title?.takeIf { it.isNotBlank() }; plainTitle = null
         VidTrans.of(id)?.let { if (com.github.libretube.music.V.transVideo) { tr = it; VidTrans.use(id) } }
         streams = null; related = emptyList(); talks = emptyList(); talkNext = null; talkTotal = 0; descSheet = null; talkSheet = null
         nextBox.removeAllViews(); talk.text = "Carregando…"; talker.visibility = View.GONE
         desc.text = "Carregando…"; likeCount.text = ""
         bindItem(known)
-        progress(0, (known.duration ?: 0).takeIf { it > 1 } ?: 0, false, false)
+        progress(0, (known.duration ?: 0).takeIf { it > 1 } ?: 0, !TPlay.holding, true)
     }
 
     private fun bindItem(i: StreamItem) {
@@ -234,35 +238,68 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     // ---------------- in Portuguese ----------------
     private var tr: VidTrans.R? = null; private var original = false; private var transJob: Job? = null; private var ask: (() -> Unit)? = null
+    /** the title of the card that was tapped: YouTube's lists come in Portuguese, sometimes translated by YouTube itself */
+    private var listed: String? = null
+    /** shown without a seal: while it is being checked, or when it couldn't be */
+    private var plainTitle: String? = null
     private fun drawTitle() {
-        title.text = tr?.title?.takeIf { !original } ?: item?.title.orEmpty()
+        title.text = tr?.title?.takeIf { !original } ?: plainTitle?.takeIf { !original } ?: item?.title.orEmpty()
+        if (streams != null) host.titled(title.text.toString())
         val r = tr ?: return; if (r.title == null && r.desc == null) return
         seal.visibility = View.VISIBLE; sealText.text = if (original) "Original · traduzir" else "Traduzido"
-        seal.contentDescription = if (original) "Ver em português" else "Traduzido do ${com.github.libretube.music.VTrans.name(r.from)}. Toca pra ver o original"
+        val from = if (r.from.isEmpty()) "" else " do " + com.github.libretube.music.VTrans.name(r.from)
+        seal.contentDescription = if (original) "Ver em português" else "Traduzido$from. Toca pra ver o original"
     }
     /** a touch on the seal or on the title: original or Portuguese */
-    private fun swap() { ask?.let { it(); return }; if (tr == null) return; original = !original; drawTitle(); renderDesc() }
+    private fun swap() { if (tr == null) { ask?.invoke(); return }; original = !original; drawTitle(); renderDesc() }
+
+    /**
+     * The title of the list against the one the channel wrote. Gives the title in Portuguese when it was YouTube that
+     * translated it (and the language it came from); when the original can't be checked nothing is said about it.
+     */
+    private suspend fun byYouTube(id: String): Pair<String, String>? {
+        val T = com.github.libretube.music.VTrans; val card = listed ?: return null
+        if (YtTitle.same(card, item?.title.orEmpty())) { plainTitle = null; return null }
+        val real = YtTitle.original(id); if (item?.url?.toID() != id) return null
+        val pt = T.detect(card).startsWith("pt")
+        if (real == null) { plainTitle = card.takeIf { pt }; return null }
+        item = item?.copy(title = real); plainTitle = null
+        if (!pt || YtTitle.same(card, real)) return null
+        val from = T.detect(real); if (from.startsWith("pt")) return null
+        return card to if (from == "und") "" else from
+    }
     private fun translate(id: String, s: Streams) {
-        if (!com.github.libretube.music.V.transVideo && !(com.github.libretube.music.V.transTalk && s.chapters.isNotEmpty()) || VidTrans.of(id)?.src == VidTrans.source(item?.title.orEmpty(), s.description, s.chapters)) return
+        val V = com.github.libretube.music.V
         transJob?.cancel(); transJob = scope.launch {
-            val title = item?.title.orEmpty()
-            val plan = runCatching { VidTrans.plan(title, s.description) }.getOrNull() ?: return@launch
-            val need = plan.languages; if (need.isEmpty() || item?.url?.toID() != id) return@launch
+            val yt = runCatching { byYouTube(id) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; null }
+            if (item?.url?.toID() != id) return@launch
+            val title = item?.title.orEmpty(); val src = VidTrans.source(title, s.description, s.chapters)
+            if (!V.transVideo) plainTitle = null
+            if (VidTrans.of(id)?.src == src || !V.transVideo && !(V.transTalk && s.chapters.isNotEmpty())) { drawTitle(); return@launch }
+            if (yt != null && V.transVideo) tr = VidTrans.R(yt.second, yt.first, null, emptyMap(), 0)
+            drawTitle()
+            val whole = runCatching { VidTrans.plan(title, s.description) }.getOrNull() ?: return@launch
+            val plan = if (yt != null || plainTitle != null) whole.rest(s.chapters.isNotEmpty()) else whole
+            val need = plan.languages; if (need.isEmpty() && yt == null || item?.url?.toID() != id) return@launch
             suspend fun run() {
-                val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, plan) }.getOrNull()
+                val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, plan, yt?.first, yt?.second) }.getOrNull()
                 if (item?.url?.toID() != id) return
                 if (r == null) { if (tr == null) seal.visibility = View.GONE; return }
-                VidTrans.use(id); if (com.github.libretube.music.V.transVideo) { tr = r; drawTitle(); renderDesc() }
+                VidTrans.use(id); if (V.transVideo) { tr = r; drawTitle(); renderDesc() }
             }
-            val ready = need.all { runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }
-            if (!ready && com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !TDemo.on) {
-                seal.visibility = View.VISIBLE; sealText.text = "Traduzir"
-                ask = { com.github.libretube.music.MSheets.ask(c, "Baixar o idioma?", "Pra ver em português, o celular baixa um pacote de uns 30 MB por idioma, uma vez só. Você está nos dados móveis.", "Baixar assim mesmo") { ask = null; sealText.text = "Baixando o idioma…"; transJob = scope.launch { run() } } }
+            val ready = need.all { it in VTransOk || runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }
+            if (!ready && metered()) {
+                // a title that YouTube already translated keeps its seal; then only the description waits, inside its own sheet
+                if (tr == null) { seal.visibility = View.VISIBLE; sealText.text = "Traduzir" }
+                ask = { packages { ask = null; if (tr == null) sealText.text = "Baixando o idioma…"; VTransOk += need; transJob = scope.launch { run() } } }
                 return@launch
             }
             run()
         }
     }
+    private val VTransOk get() = com.github.libretube.music.VTrans.okay
+    private fun metered() = com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !(TDemo.on && !TDemo.strict)
+    private fun packages(yes: () -> Unit) = com.github.libretube.music.MSheets.ask(c, "Baixar o idioma?", "Pra ver em português, o celular baixa um pacote de uns 30 MB por idioma, uma vez só. Você está nos dados móveis.", "Baixar assim mesmo", yes)
 
     fun failed() { if (related.isEmpty()) { nextBox.removeAllViews(); nextBox.put(c.tText("Aparece quando o vídeo abrir.", 13f, 600, T.MUT2), MATCH, l = 18, t = 8, b = 8) }; if (streams == null) { desc.text = "Aparece quando o vídeo abrir."; talk.text = desc.text }; commentsJob?.cancel(); progress(0, 0, false, false) }
 
@@ -270,6 +307,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         streams = s
         val before = item
         val fresh = s.toStreamItem(videoId)
+        // the card's title stays until the original is checked: no blinking from one language to the other
+        plainTitle = listed
         // keep the card's cover on screen (same picture, already loaded) unless there was none
         bindItem(fresh.copy(
             thumbnail = before?.takeIf { it.url?.toID() == videoId }?.thumbnail ?: fresh.thumbnail,
@@ -322,6 +361,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private fun fillDesc(sheet: TSheet) {
         val s = streams ?: return; val b = sheet.body; b.removeAllViews()
         if (tr?.desc != null) b.put(pill(if (original) "Original · ver em português" else "Traduzido automaticamente · ver original") { original = !original; drawTitle(); renderDesc() }, WRAP, 26, l = 22, b = 10)
+        else if (ask != null) b.put(pill("Traduzir") { sheet.dismiss(); ask?.invoke() }, WRAP, 26, l = 22, b = 10)
         val raw = words()
         b.put(c.tText("", 15f, 500, T.SOFT, lineHeight = 1.6f).apply {
             text = when { raw.isBlank() -> "Sem descrição."; raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { sheet.dismiss(); host.openLink(it) })); else -> linkify(raw) }
@@ -383,11 +423,14 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             val first = talks.firstOrNull(); talker.visibility = if (first == null) View.GONE else View.VISIBLE
             if (first == null) talk.text = talkNote else {
                 talker.set(first.thumbnail, first.author.removePrefix("@")); talk.text = plain(first)
-                portuguese(first)?.let { talk.text = it }
+                suspend fun again() { portuguese(first)?.let { if (talks.firstOrNull() === first) talk.text = it } }
+                again(); if (first.commentId in waits) waiting["card"] = { scope.launch { again() } }
             }
             talkSheet?.takeIf { it.isShowing }?.let { fillTalk(it) }
         }
     }
+    /** comments that need a language package: which one, and what to do once it can be downloaded */
+    private val waits = HashMap<String, String>(); private val waiting = LinkedHashMap<String, () -> Unit>()
     /** the comment in Portuguese, or null when it already is, when it isn't clear, or when the language isn't on the phone */
     private suspend fun portuguese(k: Comment): String? {
         if (!com.github.libretube.music.V.transTalk) return null
@@ -396,9 +439,11 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         val r = runCatching {
             if (t.count { it.isLetter() } < 12) return@runCatching null
             val tag = T.usable(T.detect(t)) ?: return@runCatching null
-            if (!T.has(tag) && com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !TDemo.on) return null
+            // with mobile data the package is only downloaded when the user says so: the comment shows "Traduzir"
+            if (tag !in T.okay && !T.has(tag) && metered()) { waits[k.commentId] = tag; return null }
             T.texts(listOf(t), tag)[0].takeIf { it.isNotBlank() && it != t }
         }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; return null }
+        waits.remove(k.commentId)
         inPt[k.commentId] = r; return r
     }
 
@@ -434,7 +479,16 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
                     val mark = c.tText("Traduzido · ver original", 11f, 800, lines = 1); val tag = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); put(c.tIcon("globe", 12f, T.ACC, 2.2f), 12, 12, r = 5); put(mark); visibility = View.GONE }
                     addView(tag, ViewGroup.LayoutParams(WRAP, dp(26)))
                     fun say(pt: String) { val own = k.commentId in asIs; text.text = if (own) plain(k) else pt; mark.text = if (own) "Original · ver traduzido" else "Traduzido · ver original"; tag.visibility = View.VISIBLE }
-                    scope.launch { portuguese(k)?.let { pt -> say(pt); tag.tap { if (!asIs.remove(k.commentId)) asIs += k.commentId; say(pt) } } }
+                    suspend fun go(asked: Boolean) {
+                        val pt = portuguese(k)
+                        if (pt != null) { say(pt); tag.contentDescription = null; tag.tap { if (!asIs.remove(k.commentId)) asIs += k.commentId; say(pt) }; return }
+                        val lang = waits[k.commentId] ?: run { tag.visibility = View.GONE; return }
+                        mark.text = if (asked) "Não deu. Tentar de novo" else "Traduzir"; tag.visibility = View.VISIBLE
+                        fun all() { val l = waiting.values.toList(); waiting.clear(); l.forEach { it() } }
+                        waiting[k.commentId] = { if (waits[k.commentId] in VTransOk) { mark.text = "Baixando o idioma…"; scope.launch { go(true) } } else waiting[k.commentId] = { scope.launch { go(false) } } }
+                        tag.tap { if (lang in VTransOk) all() else packages { VTransOk += lang; all() } }
+                    }
+                    scope.launch { go(false) }
                     addView(c.row {
                         put(c.tIcon("heart", 14f, T.MUT, 2f), 14, 14, r = 4)
                         val n = k.replyCount

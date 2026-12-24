@@ -626,6 +626,39 @@ def pod():
     say("SERVICO", sh(f"dumpsys activity services {PKG} | grep -c PodService")); tap("Fora do ar", wait=3); shot("p4"); tap("Oito desvios", wait=6); shot("p5"); sv.kill()
     say(open("/tmp/site.txt").read()[-2500:])
 
+@step
+def pac13():
+    """defects of 24/12: opens playing, titles, lock, comments with mobile data"""
+    def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
+    def toca(): return sh("dumpsys media_session | grep -m1 'state=PlaybackState'")[:60].strip()
+    def onde(): return sh("dumpsys activity top | grep -c PlayerFragment").strip()
+    start("cheio", 9); sh("input tap 540 900"); time.sleep(.5); shot("q0-abrindo"); time.sleep(4); shot("q1-aberto"); say("TOCANDO", toca())
+    tap("Pausar", wait=1.5); shot("q2-pausado"); say("PAUSADO", toca()); tap("Assistir", wait=2); say("VOLTOU", toca()); sh("input keyevent 127")
+    lk("https://youtu.be/demo0000096", 8); sh("input keyevent 127"); shot("q3-selo"); tap("Traduzido", wait=1.5); shot("q3-original")
+    lk("https://youtu.be/demo0000095", 8); sh("input keyevent 127"); shot("q4-sem-conferir")
+    lk("https://youtu.be/demo0000094", 8); sh("input keyevent 127"); shot("q5-brasileiro")
+    # lock, in the full screen
+    sh("input tap 540 420"); time.sleep(.8); b = find("Tela cheia"); sh("input keyevent 126")
+    if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}")
+    else: sh("input tap 540 420"); time.sleep(.6); sh("input tap 1010 640")
+    time.sleep(3); w, h = (2400, 1080) if "ROTATION_90" in sh("dumpsys window displays | grep -m3 -i rotation") or "SurfaceOrientation: 1" in sh("dumpsys input | grep SurfaceOrientation") else (1080, 2400)
+    sh("input keyevent 127"); sh(f"input tap {w//2} {h//3}"); time.sleep(1); shot("q6-cheia"); l = find("Travar a tela")
+    if l:
+        x, y = (l[0]+l[2])//2, (l[1]+l[3])//2; say("CADEADO em", x, y); sh("input keyevent 126"); sh(f"input tap {w//2} {h//3}"); time.sleep(.6)
+        if not find("Travar a tela"): sh(f"input tap {w//2} {h//3}"); time.sleep(.5)
+        sh("screenrecord --time-limit 5 /sdcard/trava.mp4 & sleep 1.5; " + f"input tap {x} {y}; sleep 4"); time.sleep(1); shot("q7-travada")
+        subprocess.run(["adb", "pull", "/sdcard/trava.mp4", "/tmp/trava.mp4"], capture_output=True)
+        for k in range(8): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{1.3+k*.12:.2f}", "-i", "/tmp/trava.mp4", "-frames:v", "1", f"{OUT}/q7-anim{k}.png"])
+        say("TRAVADO antes", toca()); back(); shot("q8-voltar"); back(); sh(f"input tap {w//2} {h//2}"); time.sleep(.3); sh(f"input tap {w//2} {h//2}; input tap {w//2} {h//2}"); time.sleep(1); sh(f"input swipe {w//4} {h*2//3} {w//4} {h//4} 300"); sh(f"input swipe {w*3//4} {h//4} {w*3//4} {h*2//3} 300"); sh("input keyevent 62"); time.sleep(1); shot("q8-toques"); say("TRAVADO depois", toca())
+        sh(f"input tap {w//2} {h//2}"); time.sleep(.6); d = find("Destravar a tela"); say("LUGAR DO CADEADO", d)
+        if d: sh(f"input tap {w//2} {h//2}"); time.sleep(.4); sh(f"input tap {(d[0]+d[2])//2} {(d[1]+d[3])//2}"); time.sleep(1); shot("q9-destravada")
+        back(); shot("q9-saiu-da-cheia"); back(); shot("q9-pequeno")
+    # comments with mobile data and no language package
+    sh(f"pm clear {PKG}"); start("cheio", 12); sh("svc wifi disable"); time.sleep(6); say(sh("dumpsys connectivity | grep -m1 'Active default network'"), sh("dumpsys connectivity | grep -c NOT_METERED"))
+    lk("https://youtu.be/demo0000097", 9); say("DADOS MOVEIS", toca()); sh("input keyevent 127"); shot("r1-dados"); tap("Descrição", exact=False, wait=2); shot("r2-descricao"); back(); tap("Abrir comentários", wait=3); shot("r3-comentarios")
+    if tap("Traduzir", wait=2): shot("r4-pergunta"); tap("Baixar assim mesmo", wait=3); shot("r5-baixando"); time.sleep(50); shot("r6-traduzido")
+    sh("svc wifi enable")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

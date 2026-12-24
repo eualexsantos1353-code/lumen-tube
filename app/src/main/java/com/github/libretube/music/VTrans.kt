@@ -32,6 +32,8 @@ object VTrans {
     /** "ja-Latn" and the like are written with our letters: the translator doesn't read them */
     fun usable(t: String?): String? = if (t == null || t == "und" || t.startsWith("pt") || t.endsWith("-Latn")) null else TranslateLanguage.fromLanguageTag(t)
     private val said = HashMap<String, String>()
+    /** languages the user agreed to download with mobile data (until the app is closed) */
+    val okay: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
     suspend fun texts(l: List<String>, tag: String): List<String> {
         val t = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(tag).setTargetLanguage(TranslateLanguage.PORTUGUESE).build())
         return try { t.downloadModelIfNeeded(DownloadConditions.Builder().build()).get(); if (said.size > 800) said.clear()

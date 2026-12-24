@@ -290,13 +290,16 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
     override suspend fun getStreams(videoId: String): Streams = withContext(Dispatchers.IO) {
         if (com.github.libretube.ui.tubio.TDemo.on) return@withContext com.github.libretube.ui.tubio.TDemo.streams(videoId)
         val acc = com.github.libretube.helpers.TubioAccount
-        if (!acc.isLoggedIn) return@withContext playableStreams(videoId)
+        // the title as the channel wrote it; it never holds the video for long
+        val name = acc.scope.async(Dispatchers.IO) { runCatching { YtTitle.original(videoId) }.getOrNull() }
+        suspend fun named(s: Streams) = s.apply { kotlinx.coroutines.withTimeoutOrNull(1_200) { name.await() }?.let { title = it } }
+        if (!acc.isLoggedIn) return@withContext named(playableStreams(videoId))
         val related = acc.scope.async(Dispatchers.IO) { runCatching { acc.related(videoId) }.getOrDefault(emptyList()) }
         val streams = playableStreams(videoId)
         // usually ready before the video itself; never hold the video for long because of it
         val list = kotlinx.coroutines.withTimeoutOrNull(4_000) { related.await() }.orEmpty()
         if (list.isNotEmpty()) streams.relatedStreams = list
-        streams
+        named(streams)
     }
 
     /**

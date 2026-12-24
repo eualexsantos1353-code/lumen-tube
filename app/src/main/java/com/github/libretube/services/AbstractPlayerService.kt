@@ -65,13 +65,22 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     val handler = Handler(Looper.getMainLooper())
 
+    private var watchedOf = ""
+    private var watchedSec = 0
+    /** 30 s of the video were watched (or it reached the end): only now it goes to the history */
+    protected open fun onReallyWatched() {}
+
     // LUMEN TUBIO: sends the video to the account's YouTube history once ~30s were watched (option in Ajustes)
     private val tubioHistoryTick: Runnable = object : Runnable {
         override fun run() {
             val player = exoPlayer ?: return
             if (!::videoId.isInitialized) return
             val pos = player.currentPosition
-            if (pos >= 30_000 && player.duration > 0) {
+            // really watched, not where the video is: one that goes on from the middle isn't counted when opened by mistake
+            if (watchedOf != videoId) { watchedOf = videoId; watchedSec = 0 }
+            if (player.isPlaying) watchedSec += 5
+            if (watchedSec == 30) onReallyWatched()
+            if (watchedSec >= 30 && player.duration > 0) {
                 // once per video (TubioAccount keeps track)
                 com.github.libretube.helpers.TubioAccount.reportWatched(videoId, pos / 1000, player.duration / 1000)
             }
@@ -117,6 +126,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
             when (playbackState) {
                 Player.STATE_ENDED -> {
+                    if (!isTransitioning && ::videoId.isInitialized && (exoPlayer?.duration ?: 0L) in 1L..35_000L) onReallyWatched()
                     saveWatchPosition()
                 }
 

@@ -13,7 +13,7 @@ import java.util.Locale
 /**
  * LUMEN TUBIO: likes, subscribers, full description, date and chapters of a video that plays through the account.
  * The player answer of the TV app doesn't bring them; the watch page data ("next") does, without any login.
- * Always asked in English so that the numbers and dates can be read; titles are never taken from here.
+ * Asked in Portuguese; [com.github.libretube.util.YtPt] leaves the numbers and dates readable. Titles are never taken from here.
  */
 object TubioDetails {
     class Details(

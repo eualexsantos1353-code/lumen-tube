@@ -81,30 +81,15 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     if (!isTransitioning) playNextVideo(relatedStreams = streams?.relatedStreams)
                 }
                 Player.STATE_BUFFERING -> {}
-                Player.STATE_READY -> {
-                    // save video to watch history when the video starts playing or is being resumed
-                    // waiting for the player to be ready since the video can't be claimed to be watched
-                    // while it did not yet start actually, but did buffer only so far
-                    // LUMEN TUBIO: just looking at the cover doesn't count as watching
-                    if (PlayerHelper.watchHistoryEnabled && exoPlayer?.playWhenReady == true) {
-                        val watchHistoryEntry = streams?.toStreamItem(videoId)
-                            ?.toWatchHistoryEntry(exoPlayer?.currentPosition) ?: return
-
-                        scope.launch(Dispatchers.IO) {
-                            runCatching {
-                                UserDataRepositoryHelper.userDataRepository.addToWatchHistory(watchHistoryEntry)
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 
-    private val firstPlayListener = object : Player.Listener {
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            if (playWhenReady && exoPlayer?.playbackState == Player.STATE_READY) playerListener.onPlaybackStateChanged(Player.STATE_READY)
-        }
+    /** VIBE: videos start by themselves now, so one opened by mistake must not stay in the history */
+    override fun onReallyWatched() {
+        if (!PlayerHelper.watchHistoryEnabled) return
+        val entry = streams?.toStreamItem(videoId)?.toWatchHistoryEntry(exoPlayer?.currentPosition) ?: return
+        scope.launch(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.addToWatchHistory(entry) } }
     }
 
     override suspend fun onServiceCreated(args: Bundle) {
@@ -124,7 +109,6 @@ open class OnlinePlayerService : AbstractPlayerService() {
         if (!playerData.keepQueue) PlayingQueue.clear()
 
         exoPlayer?.addListener(playerListener)
-        exoPlayer?.addListener(firstPlayListener)
         trackSelector?.updateParameters {
             setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
         }

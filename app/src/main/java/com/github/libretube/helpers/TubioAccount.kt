@@ -1183,12 +1183,12 @@ object TubioAccount {
     /** public data of the watch page (no login, nothing of the account is sent) */
     fun webNext(videoId: String): JSONObject {
         val body = JSONObject().put("videoId", videoId).put("contentCheckOk", true).put("racyCheckOk", true)
-            .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250925.01.00").put("hl", "en").put("gl", "BR")))
+            .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250925.01.00").put("hl", "pt").put("gl", "BR")))
         val req = Request.Builder().url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
             .header("X-YouTube-Client-Name", "1").header("X-YouTube-Client-Version", "2.20250925.01.00")
             .post(body.toString().toRequestBody(JSON)).build()
-        http.newCall(req).execute().use { r -> return JSONObject(r.body?.string().orEmpty()) }
+        http.newCall(req).execute().use { r -> return JSONObject(com.github.libretube.util.YtPt.read(r.body?.string().orEmpty())) }
     }
 
     fun warmUpPlayback() {
