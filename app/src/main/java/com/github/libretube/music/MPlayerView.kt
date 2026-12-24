@@ -141,13 +141,15 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
 
     fun open() {
         if (opened) return
-        opened = true; full = false; visibility = VISIBLE; bringToFront(); place(); bars(true, 0)
+        opened = true; full = false; visibility = VISIBLE; bringToFront(); place(); bars(true, 0); clock(false)
         translationY = resources.displayMetrics.heightPixels.toFloat(); animate().translationY(0f).setDuration(if (T.reduceMotion(context)) 0L else 300L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         TToast.push(this, card)
         Mus.image.attach(clip); Mus.changed.observe(a, watch); MLib.changed.observe(a, watch)
         ticks = TState.scope.launch { while (true) { time(); delay(160) } }
         if (!PreferenceHelper.getBoolean("vibe_swipe_hint", false)) { hint.visibility = VISIBLE; hint.alpha = 1f; hint.postDelayed({ noHint() }, 6000) }
     }
+    /** in Claro the clock of the phone is dark, and over the picture it has to be white */
+    private fun clock(app: Boolean) { if (T.light) androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView).isAppearanceLightStatusBars = app }
     private fun noHint() { if (hint.visibility != VISIBLE) return; PreferenceHelper.putBoolean("vibe_swipe_hint", true); hint.animate().alpha(0f).setDuration(400).withEndAction { hint.visibility = GONE }.start() }
     private fun place() {
         val s = statusInset(); top.setPadding(dp(16), s + dp(14), dp(16), 0); (hint.layoutParams as LayoutParams).topMargin = s + dp(72); (turn.layoutParams as LayoutParams).apply { topMargin = s + dp(66); rightMargin = dp(16) }
@@ -158,7 +160,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     fun back(): Boolean { if (!opened) return false; if (pop != null) { closeMenu(); return true }; if (queue != null) { closeQueue(); return true }; if (wordsOn) { wordsOn = false; draw(); return true }; if (land) { rotate(); return true }; close(); return true }
     fun close() {
         if (!opened) return
-        opened = false; closeMenu(); if (land) rotate(); closeQueue(); if (Mus.clipMode) Mus.setClip(false)
+        opened = false; clock(true); closeMenu(); if (land) rotate(); closeQueue(); if (Mus.clipMode) Mus.setClip(false)
         ticks?.cancel(); removeCallbacks(hide); Mus.changed.removeObserver(watch); MLib.changed.removeObserver(watch); TToast.pop(this)
         Mus.image.detach(clip); clip.alpha = 0f
         animate().translationY(height.toFloat()).setDuration(if (T.reduceMotion(context)) 0L else 240L).withEndAction { if (!opened) visibility = GONE }.start()

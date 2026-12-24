@@ -54,7 +54,7 @@ object TLight {
         if (veilOf != key) { veilOf = key; veil.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(T.bg(0), T.bg(0), T.BG), floatArrayOf(0f, .25f, 1f), Shader.TileMode.CLAMP) }
         pic.alpha = ((if (T.light) 97 else 255) * alpha).toInt()
         cv.save(); cv.translate(0f, top); cv.clipRect(0f, 0f, w, h)
-        cv.drawBitmap(b, null, RectF(-.3f * w, -.1f * h, 1.3f * w, .95f * h + 1), pic); cv.drawRect(0f, 0f, w, h, veil)
+        cv.drawBitmap(b, null, RectF(-.3f * w, -.1f * h, 1.3f * w, h + 1), pic); cv.drawRect(0f, 0f, w, h, veil)
         cv.restore()
     }
 }
