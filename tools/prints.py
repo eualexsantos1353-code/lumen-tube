@@ -453,6 +453,44 @@ def pac7():
     sh("input keyevent 127"); time.sleep(8); shot("l4-pausa"); sh("input keyevent 126"); time.sleep(6); shot("l4-continua"); vivo("ao vivo")
     print(open("/tmp/live.log").read()[-3500:], file=log, flush=True)
 
+def cheia(nome):
+    """is there anything on the screen above the bar?"""
+    from PIL import Image
+    import io
+    b = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    i = Image.open(io.BytesIO(b)).convert("L"); w, h = i.size; c = i.crop((0, int(h * .07), w, int(h * .75))).resize((60, 90)); lo, hi = c.getextrema()
+    ok = hi - lo > 25
+    if not ok: i.save(f"{OUT}/vazia-{nome}.png")
+    return ok
+def mexe(*m): sh("; ".join(f"input motionevent {k} {x} {y}; sleep 0.05" for k, x, y in m))
+@step
+def pac8():
+    """back gestures finished, given up half way and interrupted by a tab, in the three modes; every screen must have something on it"""
+    say(sh("getprop ro.build.version.sdk"), sh("cmd overlay enable com.android.internal.systemui.navbar.gestural; settings put secure navigation_mode 2; cmd overlay list | grep navbar | head"))
+    time.sleep(3); start("cheio", 12); bad = 0; tot = 0
+    TX = (183, 359, 535, 711, 922); Y = 2213
+    def desiste(): mexe(("DOWN", 2, 1200), ("MOVE", 60, 1200), ("MOVE", 200, 1200), ("MOVE", 420, 1200), ("MOVE", 200, 1200), ("MOVE", 20, 1200), ("MOVE", 4, 1200), ("UP", 4, 1200))
+    def volta(): mexe(("DOWN", 2, 1200), ("MOVE", 60, 1200), ("MOVE", 220, 1200), ("MOVE", 420, 1200), ("UP", 420, 1200))
+    def aba(x): sh(f"input tap {x} {Y}")
+    def olha(o):
+        nonlocal bad, tot
+        time.sleep(1.6); tot += 1
+        if not cheia(f"{tot:02d}"): bad += 1; say("VAZIA", tot, o)
+    for modo_ in range(3):
+        for k in range(3):
+            for x in TX[1:]:
+                aba(x); time.sleep(.7); desiste(); olha(f"m{modo_} desiste {x}")
+                volta(); olha(f"m{modo_} volta {x}")
+                aba(x); time.sleep(.7)
+                # a tab in the middle of the gesture
+                sh(f"input motionevent DOWN 2 1200; input motionevent MOVE 80 1200; input motionevent MOVE 300 1200; input keyevent 4; input motionevent UP 300 1200"); olha(f"m{modo_} meio {x}")
+                aba(TX[0]); olha(f"m{modo_} inicio")
+                volta(); aba(x); olha(f"m{modo_} volta+aba {x}")
+                f = sh("dumpsys activity activities | grep -E 'topResumedActivity' | head -1")
+                if PKG not in f: sh(f"am start -n {PKG}/com.github.libretube.Default"); time.sleep(4); olha("reabriu")
+        pill(-320); time.sleep(3)
+    say("TELAS", tot, "VAZIAS", bad); shot("m-fim"); say(sh(f"dumpsys activity {PKG} | grep -E 'mTransitioningOp|Added Fragments|#[0-9]: .*Fragment|mStateSaved' | head -60"))
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
