@@ -130,7 +130,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         put(TFlow(c, 9).apply { addView(meta); addView(seal, ViewGroup.LayoutParams(WRAP, dp(26))) }, MATCH, l = 18, t = 7, r = 18)
         put(c.row {
             clipChildren = false
-            put(FrameLayout(c).apply { background = oval(0, dp(2), T.RED); put(avatar, 46, 46, Gravity.CENTER) }, 54, 54, l = -4, r = 8)
+            put(FrameLayout(c).apply { background = oval(0, dp(2), T.RED); put(avatar, 46, 46, Gravity.CENTER) }, 54, 54, r = 9)
             put(c.col { put(name, MATCH); put(fans, MATCH, t = 1); tap { host.openChannel() } }, weight = 1f)
             put(sub, WRAP, 42, l = 10)
         }, MATCH, l = 18, t = 10, r = 18)

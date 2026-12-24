@@ -249,7 +249,7 @@ class VibePageFragment : MScreen() {
         page(*out.toTypedArray())
     }
     private fun notice(n: TNotices.N): View = ctx.row {
-        val old = TNotices.isRead(n); padDp(18, 11, 18, 11); alpha = if (old) .62f else 1f
+        val old = TNotices.isRead(n); padDp(18, 11, 18, 11); clipChildren = false; clipToPadding = false; alpha = if (old) .62f else 1f
         put(FrameLayout(ctx).apply { clipChildren = false
             put(MCover(ctx, 16f).apply { set(n.art) }, if (n.mode == 0) 112 else 66, 66)
             put(ctx.dIcon(listOf("play", "music", "podcasts")[n.mode], 14f).apply { background = oval(T.RED, dp(3), T.BG) }, 30, 30, Gravity.BOTTOM or Gravity.END, r = -7, b = -7) }, r = 16)

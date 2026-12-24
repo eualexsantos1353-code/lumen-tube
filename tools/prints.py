@@ -604,6 +604,16 @@ def pac12b():
     for t in ("Álbuns", "Clipes", "Sobre"): tap(t, wait=3); shot("n12-artista-" + t[:3].replace("Á", "A"))
     tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); sh("input keyevent 127"); time.sleep(2); back(); back(); aba(0, 4)
 
+@step
+def pac12d():
+    """the light theme in the three modes, the bell row and the players"""
+    TX = (183, 359, 535, 711, 922)
+    def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
+    start("cheio", 10); modo(0); aba(4, 4); shot("c17-eu-preto"); tap("Avisos", wait=4); shot("c20-avisos-preto"); back(); tap("Configurações", wait=4); tap("Tema Claro", wait=9); shot("c18-config")
+    back(); time.sleep(1); shot("c17-eu"); aba(0, 4); shot("c02-inicio"); swipe(700); tap("Assistir ", exact=False, wait=5); shot("c21-video"); back(); aba(1, 3); shot("c03-inscricoes"); aba(2, 3); shot("c04-downloads"); aba(3, 3); shot("c05-explorar")
+    aba(0); pill(-320); time.sleep(3); aba(0, 3); shot("c08-musica"); aba(2, 3); shot("c09-biblioteca"); swipe(700); tap("Abrir Pagodin", wait=4); shot("c10-playlist"); tap("Tocar tudo", wait=5); shot("c13-mplayer"); tap("Mais opções do player", wait=2); shot("c13-menu"); back(); tap("A seguir", wait=2); shot("c13-fila"); back(); sh("input keyevent 127"); time.sleep(1); back(); back()
+    aba(0); pill(-320); time.sleep(3); aba(0, 3); shot("c14-podcast"); tap("Eu, sua conta", wait=3); swipe(1100); tap("Extras", wait=3); shot("c19-extras")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

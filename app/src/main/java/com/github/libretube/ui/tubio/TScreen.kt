@@ -50,7 +50,7 @@ abstract class TScreen : Fragment() {
             }
             // over the melted light it only shows once the list moves
             l.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() { override fun onScrolled(r: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) { l.onLit() } })
-            l.onLit = { fade.alpha = if (l.lit) (l.lampTop / l.dp(60).toFloat()).coerceIn(0f, 1f) else 1f }
+            l.onLit = { fade.alpha = if (l.lit) (l.lampTop / l.dp(26).toFloat()).coerceIn(0f, 1f) else 1f }
             addView(fade.apply {
                 background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(T.bg(0xF5), T.bg(0xE6), T.bg(0xB0), T.bg(0)))
