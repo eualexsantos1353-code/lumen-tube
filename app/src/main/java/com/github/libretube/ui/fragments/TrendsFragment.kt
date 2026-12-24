@@ -91,7 +91,7 @@ class TrendsFragment : TScreen() {
 
     override fun onRefresh() { if (query.isNotBlank()) search(query, 0) else load(true) }
 
-    private fun drawChips() = if (query.isNotEmpty()) chips.set(kinds.map { it.first }, kinds.map { it.second }, kind) else chips.set(cats.map { it.label }, cats.map { it.icon }, cats.indexOfFirst { it.label == cat }.coerceAtLeast(0))
+    private fun drawChips() = if (query.isNotEmpty()) chips.set(kinds.map { it.first }, kinds.map { it.second }, kind) else chips.set(cats.map { if (it.label == "Em alta") "Tudo" else it.label }, cats.map { it.icon }, cats.indexOfFirst { it.label == cat }.coerceAtLeast(0))
 
     private fun showKeyboard() {
         input.requestFocus()

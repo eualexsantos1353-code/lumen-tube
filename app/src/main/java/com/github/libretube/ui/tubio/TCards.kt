@@ -422,11 +422,12 @@ class TList(c: Context) : RecyclerView(c) {
     /** the melted picture behind the top of the calm screens; it goes up with the list */
     private var lamp: android.graphics.Bitmap? = null; private var lampOf: String? = null; private var glow = 0f; private var gone = 0
     val lit get() = lamp != null
+    var onLit: () -> Unit = {}
     fun light(url: String?) {
         if (url == lampOf) return; lampOf = url
         TState.scope.launch {
             val b = TLight.of(context, url); if (lampOf != url) return@launch
-            lamp = b; invalidate(); if (b == null) return@launch
+            lamp = b; invalidate(); onLit(); if (b == null) return@launch
             if (T.reduceMotion(context)) { glow = 1f; return@launch }
             android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(600).apply { addUpdateListener { glow = it.animatedValue as Float; invalidate() }; start() }
         }

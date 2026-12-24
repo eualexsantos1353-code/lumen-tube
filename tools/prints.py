@@ -553,7 +553,7 @@ def pac11():
     say("RUINS", bad); modo(1); sh("input tap 922 2213"); time.sleep(2); tap("Configurações", n=-1, wait=2.5); shot("q-config"); print(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A60 vibe_blank | head -60"), file=log, flush=True); tap("A tela ficou vazia e o Vibe consertou", wait=1.5); shot("q-copiado")
 
 @step
-def pac12():
+def pac12a():
     """the twenty screens of the approved drawing, in its order"""
     TX = (183, 359, 535, 711, 922)
     def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
@@ -568,6 +568,13 @@ def pac12():
     aba(3, 4); shot("n05-explorar"); rola("n05-explorar", 3)
     aba(0); swipe(700); tap("Assistir ", exact=False, wait=5); shot("n21-video"); tap("Mais opções", wait=2); shot("n21-video-mais"); back(); tap("Abrir descrição", wait=3); shot("n21-descricao"); back(); tap("Abrir comentários", wait=5); shot("n21-comentarios"); back(); swipe(1100); shot("n21-video-2"); swipe(-1100, y=700)
     tap("Assistir", wait=6); shot("n21-tocando"); back(); back(); time.sleep(2)
+
+@step
+def pac12b():
+    TX = (183, 359, 535, 711, 922)
+    def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
+    def rola(nome, n):
+        for i in range(n): swipe(1200); shot(f"{nome}-{i+2}")
     start("cheio", 10); modo(1); aba(0, 4); shot("n08-musica"); rola("n08-musica", 2)
     aba(3, 4); shot("n06-busca"); sh("input tap 500 420"); time.sleep(1); sh("input text casa"); time.sleep(5); back(); shot("n06-busca-2"); swipe(1200); shot("n06-busca-3")
     aba(2, 4); shot("n09-biblioteca"); rola("n09-biblioteca", 2)
