@@ -321,7 +321,7 @@ def modo(i):
     for _ in range(3):
         n = 0 if find("Inscrições", n=0) and find("Eu, sua conta") else None
         t = [x for x, d, b in nodes()]
-        now = 2 if "Podcast" in t and "O que você quer ouvir?" in t else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 0
+        now = 2 if "Seus programas" in t or "Podcast" in t and "O que você quer ouvir?" in t else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 0
         if now == i: return
         pill(-320); time.sleep(3)
 @step
@@ -575,8 +575,7 @@ def pac12():
     swipe(700); tap("Abrir Pagodin", wait=4); shot("n10-playlist"); back()
     tap("Abrir Sessão Acústica", wait=4); shot("n11-album"); swipe(1200); shot("n11-album-2"); back(); swipe(900); tap("Abrir Play DMF", wait=4) or tap("Abrir Rito Riba", wait=4); shot("n12-artista"); swipe(900); shot("n12-artista-2"); swipe(-1700, y=500); swipe(-1700, y=500)
     for t in ("Álbuns", "Clipes", "Sobre"): tap(t, wait=3); shot("n12-artista-" + t[:3].replace("Á", "A"))
-    tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); back()
-    modo(2); aba(0, 4); shot("n14-podcast-vazio"); aba(1); shot("n14-explorar"); tap("Comédia", wait=5); tap("Abrir Conversa Aberta", wait=4); shot("n15-programa"); tap("Seguir", wait=4)
+    tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); back(); back(); aba(0, 4); modo(2); aba(0, 4); shot("n14-podcast-vazio"); aba(1); shot("n14-explorar"); tap("Comédia", wait=5); tap("Abrir Conversa Aberta", wait=4); shot("n15-programa"); tap("Seguir", wait=4)
     if find("Agora não"): tap("Agora não", wait=1)
     shot("n15-programa-2"); tap("Ouvir", wait=6); shot("n16-pplayer"); sh("input tap 540 1500"); time.sleep(1)
     b = find("Avançar 15 segundos")
