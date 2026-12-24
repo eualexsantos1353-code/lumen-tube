@@ -53,6 +53,10 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
         runCatching { heal() }.onFailure { note("tentativa $tried: ${it.javaClass.simpleName} ${it.message?.take(80)}") }
     }
 
+    /** only the test build: leaves the screen empty in the ways that could happen */
+    fun spoil(how: Int) { val m = host!!.childFragmentManager; val f = m.fragments.last()
+        when (how) { 1 -> f.view!!.visibility = View.INVISIBLE; 2 -> m.beginTransaction().remove(f).commitNowAllowingStateLoss(); 3 -> a.supportFragmentManager.beginTransaction().detach(host!!).commitNowAllowingStateLoss() } }
+
     private fun write(v: View) {
         val h = host; val m = h?.childFragmentManager
         fun tree(x: View, d: Int): String = "\n" + " ".repeat(d) + x.javaClass.simpleName + " v${x.visibility} a${x.alpha} ${x.width}x${x.height} x${x.translationX.toInt()}" + if (x is ViewGroup && d < 3) (0 until x.childCount).joinToString("") { tree(x.getChildAt(it), d + 1) } else ""

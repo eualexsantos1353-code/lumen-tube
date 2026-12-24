@@ -539,6 +539,21 @@ def pac10():
         except Exception as e: falhas += 1; say("falhou rodada", r, repr(e)[:120]); time.sleep(8)
     say("RODADAS", feitas, "VAZIAS", n); shot("n-fim")
 
+@step
+def pac11():
+    """the screen emptied on purpose, three ways, in the three modes: does it come back by itself?"""
+    start("cheio", 12); bad = 0
+    for m in range(3):
+        for k in (1, 2, 3):
+            for x in (183, 359):
+                sh(f"input tap {x} 2213"); time.sleep(2.5); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_vazia {k}"); time.sleep(.6); a = cheia(f"q{m}{k}{x}"); time.sleep(11 if k == 3 else 6); b = cheia(f"z{m}{k}{x}")
+                say("modo", m, "jeito", k, "aba", x, "logo depois:", "cheia" if a else "vazia", "| 6 s:", "CONSERTOU" if b else "CONTINUA VAZIA"); bad += not b
+                for y in (359, 535, 183): sh(f"input tap {y} 2213"); time.sleep(1.8); bad += 0 if cheia(f"y{m}{k}{x}{y}") else (say("aba vazia depois", y) or 1)
+            if k == 3: time.sleep(110)
+        pill(-320); time.sleep(3)
+    say("RUINS", bad); modo(1); sh("input tap 922 2213"); time.sleep(2); tap("Configurações", n=-1, wait=2.5); shot("q-config"); tap("A tela ficou vazia e o Vibe consertou", wait=1.5); shot("q-copiado")
+    print(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A60 vibe_blank | head -60"), file=log, flush=True)
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

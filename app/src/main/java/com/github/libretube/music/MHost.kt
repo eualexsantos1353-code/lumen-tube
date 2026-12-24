@@ -72,7 +72,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     /** the screen was built again (theme, language): the place where the user was comes back by itself */
     fun start(again: Boolean) { if (music && !again) nav.navigate(homeOf(mode)); a.findViewById<View>(R.id.fragment).foreground = veil; started = true; nav.currentDestination?.id?.let { agree(it) } }
     private var started = false
-    private val guard = VGuard(a, nav)
+    val guard = VGuard(a, nav)
     /** the bar always shows the mode of the tab on the screen, whatever way led to it */
     private fun agree(id: Int) {
         if (!started) return

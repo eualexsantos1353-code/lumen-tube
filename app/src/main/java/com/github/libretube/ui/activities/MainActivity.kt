@@ -114,6 +114,8 @@ class MainActivity : AbstractPlayerHostActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
+        // the gesture of going back prepares the screen under this one before the finger lets go; interrupted, it could leave none
+        androidx.fragment.app.FragmentManager.enablePredictiveBack(false)
         // LUMEN TUBIO: example content for the screenshots of the test build (never in the real app)
         if (BuildConfig.DEBUG && intent?.getStringExtra("tubio_demo") != null) {
             com.github.libretube.ui.tubio.TDemo.enabled = true
@@ -723,6 +725,7 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         this.intent = intent
+        if (BuildConfig.DEBUG) intent.getStringExtra("vibe_vazia")?.let { music?.guard?.spoil(it.toInt()); return }
         loadIntentData()
     }
 
