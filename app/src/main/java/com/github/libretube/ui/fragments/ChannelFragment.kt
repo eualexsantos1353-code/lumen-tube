@@ -38,6 +38,7 @@ class ChannelFragment : Fragment() {
     private var error = false
     /** on air now: above everything else of the channel */
     private var lives: List<StreamItem> = emptyList()
+    private val air by lazy { View(ctx).apply { minimumHeight = dp(18) } }
     private val ctx get() = requireContext()
 
     /** what a chip shows: a real tab of the channel, or one of its orders ("Populares") */
@@ -125,6 +126,7 @@ class ChannelFragment : Fragment() {
         val l = list ?: return
         val out = mutableListOf<TItem>(TItem.Block(p.head)); val c = ch
         if (c == null) { out += TItem.Block(if (error) ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { load(); draw() } else wait!!); l.show(out); return }
+        if (lives.isNotEmpty()) out += TItem.Block(air)
         lives.mapTo(out) { TItem.Big(it) }
         chips?.let { out += TItem.Block(it) }
         val q = parts.getOrNull(at) ?: return

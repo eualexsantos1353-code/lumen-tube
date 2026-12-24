@@ -673,6 +673,11 @@ def vivo13():
         time.sleep(4)
     shot("s5-fim"); sv.kill(); x = open("/tmp/live.txt").read().splitlines(); say("SERVIDOR", [l for l in x if "FALHA" in l][:40]); say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeLive"], capture_output=True, text=True).stdout[-6000:])
 
+@step
+def canal13():
+    def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
+    start("cheio", 10); lk("https://youtu.be/demo0000003", 8); sh("input keyevent 127"); time.sleep(1); sh("input tap 330 1030"); time.sleep(5); shot("t1-canal"); swipe(700); shot("t2-canal"); back(); time.sleep(2); shot("t3-volta"); tap("Vídeos de Gameplay do Lezin"); sh("input tap 359 2213"); time.sleep(4); shot("t4-inscricoes"); tap("Abrir Gameplay do Lezin", wait=4); shot("t5-canal")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

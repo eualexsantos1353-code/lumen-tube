@@ -192,7 +192,7 @@ class MProfile(private val c: Context) {
             put(barName, weight = 1f, l = 12, r = 12)
             if (more != null) put(c.roundIcon("dotsH", "Mais opções") { more() }, 48, 48)
         }, MATCH, WRAP)
-        actions.keepLaidOut(); root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP)); root.addView(actions, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        root.keepLaidOut(); root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP)); root.addView(actions, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         root.post { top.setPadding(0, root.statusInset(), 0, 0); gap.layoutParams.height = root.statusInset() + c.dp(76); gap.requestLayout(); actions.setPadding(actions.paddingLeft, actions.paddingTop, actions.paddingRight, root.navInset() + c.dp(16)) }
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(r: RecyclerView, dx: Int, dy: Int) {
