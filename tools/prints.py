@@ -727,18 +727,19 @@ def pacc13():
     def onde(): return sh("dumpsys media_session | grep -m1 'state=PlaybackState'")[:75].strip()
     start("cheio", 10); modo(0); aba(2, 3); tap("Modo sem internet, desligado", wait=3); modo(2); aba(0); tap("Tocar Hist", exact=False, wait=5); shot("c7-episodio")
     tap("Voz", wait=1.5); shot("d0-voz"); tap("Médio", wait=1); tap("Realçar a voz, desligado", wait=1); shot("d1-voz-ligada"); back(); time.sleep(8); shot("d2-silencios"); say("CORTOU", [k for k in nodes_fast() if "Silêncios" in k])
-    tap("Timer", wait=1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
+    sh("input tap 733 1810"); time.sleep(1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
     start("cheio", 9); modo(0); aba(4); shot("e0-eu"); tap("Configurações", n=-1, wait=3); shot("e0-config")
-    for k in range(5):
-        if find("Modo sem internet"): break
-        swipe(900)
+    def ate(x):
+        for k in range(14):
+            b = find(x)
+            if b and b[3] < 2000: return
+            swipe(700)
+    ate("Modo sem internet")
     shot("e0-achou"); tap("Modo sem internet", wait=3); shot("e0-internet-de-volta"); say("SEM INTERNET?", sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep vibe_offline").strip())
     # list of programs
     open("/tmp/lista.opml", "w").write('<?xml version="1.0"?><opml version="1.0"><head><title>x</title></head><body><outline text="feeds"><outline type="rss" text="Conversa Aberta &amp; amigos" xmlUrl="https://exemplo.com/a.xml"/><outline type="rss" text="Apito" xmlUrl="http://exemplo.com/b.xml"/><outline type="rss" text="Papo de Garagem" xmlUrl="https://exemplo.com/fora.xml"/></outline></body></opml>')
     subprocess.run(["adb", "push", "/tmp/lista.opml", "/sdcard/Download/lista.opml"]); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/lista.opml")
-    for k in range(9):
-        if find("Importar e exportar"): break
-        swipe(900)
+    ate("Importar e exportar")
     tap("Importar e exportar", wait=2); shot("f0-opml"); tap("Trazer de outro app", wait=5); shot("f1-escolha"); tap("lista.opml", wait=4) or (tap("Show roots", wait=2), tap("Downloads", n=-1, wait=3), tap("lista.opml", wait=4)); shot("f2-lista"); tap("Seguir ", exact=False, wait=2); shot("f3-seguiu")
     # music: where the sound comes from
     start("cheio", 9); modo(1); aba(0, 4); swipe(900); tap("Guzarish", wait=6); shot("g0-qualidade"); tap("De onde vem o som", exact=False, wait=2); shot("g1-de-onde"); back(); back()
