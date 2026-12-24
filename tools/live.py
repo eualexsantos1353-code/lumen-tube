@@ -41,14 +41,26 @@ def rd(b):
     return o
 def uv(n): return bytes([n]) if n < 128 else bytes([240]) + struct.pack("<I", n)
 def part(t, d): return uv(t) + uv(len(d)) + d
+FAULTS = len(sys.argv) > 1; T1 = None; born = {}
 make(); D = {n: cut(n) for n in (136, 134, 140)}; T0 = time.time() - 60; print({k: len(v[1]) for k, v in D.items()}, flush=True)
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
     def do_POST(self):
+        x = int((self.path.split("x=") + ["0"])[1].split("&")[0]); global T1; now0 = time.time(); T1 = T1 or now0; born.setdefault(x, now0); t = now0 - T1; age = now0 - born[x]; fault = None
+        if FAULTS:
+            if 150 < t < 270: fault = "morto"
+            elif x == 1 and age > 25: fault = "prova"
+            elif x == 2 and age > 25: fault = "mudo"
+            elif x == 3 and age > 20: fault = "roda"
         q = rd(self.rfile.read(int(self.headers["Content-Length"]))); g = lambda n, l: [x for k, x in l if k == n]
         st = g(1, q)[0]; at = (g(28, rd(st)) or [0])[0]; kind = (g(40, rd(st)) or [0])[0]
         itag = g(1, rd(g(17 if kind == 2 else 16, q)[0]))[0]; now = int((time.time() - T0) * 1000); head = now // 2000 - 1
+        if fault: print("FALHA", fault, "x", x, "t", int(t), flush=True)
+        if fault == "morto": self.send_response(500); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if fault == "mudo": time.sleep(40); return
+        if fault == "prova": o = part(58, pb((1, 3))); self.send_response(200); self.send_header("Content-Length", str(len(o))); self.end_headers(); self.wfile.write(o); return
+        if fault == "roda": o = part(45, pb((1, at), (2, 1000))); self.send_response(200); self.send_header("Content-Length", str(len(o))); self.end_headers(); self.wfile.write(o); return
         o = part(31, pb((3, head), (4, head * 2000), (12, 0), (13, 1000))); init, seg = D[itag]; sent = []
         if at:
             n = at // 2000 + (1 if at % 2000 > 1000 else 0)

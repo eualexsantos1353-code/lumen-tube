@@ -17,6 +17,8 @@ object VErr {
             "country" in t || "region" in t || "geo" in t -> "Esse vídeo não está liberado no Brasil."
             "premiere" in t || "will begin" in t || "live_stream_offline" in t || "estreia" in t -> "Ainda não começou. Tenta de novo na hora."
             "age" in t.split(Regex("[^a-z]+")) -> "Esse vídeo tem restrição de idade e não abriu."
+            "ao vivo parou" in t && "terminou" in t.substringBefore("|") -> "Esse ao vivo terminou."
+            "ao vivo parou" in t -> "O ao vivo parou de chegar. Toca em tentar de novo."
             live -> "Esse ao vivo não abriu agora. Tenta de novo daqui a pouco."
             "login_required" in t || "not a bot" in t || "sign in" in t -> "O YouTube segurou esse vídeo por enquanto. Espera um pouco e tenta de novo."
             else -> "Esse vídeo não abriu agora. Tenta de novo."

@@ -204,7 +204,7 @@ class MusicSearchFragment : MScreen() {
                 if (names.isNotEmpty()) { out += head("Sugestões pra você"); out += TItem.Block(TFlow(ctx, 9).apply { padDp(18, 0, 18, 0); names.forEach { n -> addView(ctx.vChip(n, false) { field.input.setText(n) }) } }) }
                 if (hot.isNotEmpty()) { out += head("Em alta"); hot.take(8).forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(hot, i, "Em alta") } } }
             }
-            cat in others -> { out += if (cat == "Vídeos") more.videoRows(true, null) else more.podRows(true, null)
+            cat in others -> { out += if (cat == "Vídeos") more.liveRows() + more.videoRows(true, null) else more.podRows(true, null)
                 if (out.size == 1) out += TItem.Block(if (busy || more.busy) keep("wait") { TSkeleton(ctx) } else pad(ctx.vEmpty("search", "Nada com \"$q\"", if (more.failed > 0) "Uma das buscas não respondeu. Tenta de novo daqui a pouco." else "Confere se escreveu certo."), 16)) }
             busy -> out += TItem.Block(keep("wait") { TSkeleton(ctx) })
             failed && (!whole || more.nothing) -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
@@ -214,7 +214,7 @@ class MusicSearchFragment : MScreen() {
                 fun cards(t: String, l: List<MCard>) { if (l.isNotEmpty()) { if (whole) out += head(t); l.forEach { c -> out += TItem.Lib(c.title, c.sub, c.art, c.kind == "artist") { used(); open(c) } } } }
                 if (f != null) { cards("Artistas", f.artists); cards("Álbuns", f.albums); cards("Playlists", f.lists) }
                 fun to(k: String): () -> Unit = { cat = k; chips.select(cats.indexOf(k)); draw(); list?.scrollToPosition(0) }
-                if (whole) { out += more.videoRows(false, to("Vídeos")); out += more.podRows(false, to("Podcasts")) }
+                if (whole) { out += more.liveRows(); out += more.videoRows(false, to("Vídeos")); out += more.podRows(false, to("Podcasts")) }
             }
         }
         list?.show(out)

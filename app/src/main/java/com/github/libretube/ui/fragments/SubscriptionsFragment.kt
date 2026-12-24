@@ -45,6 +45,7 @@ class SubscriptionsFragment : TScreen() {
                 l.forEach { TAvatars.learn(it.url, it.avatar, it.name) }
                 val ids = l.map { it.url.toID() }.toSet()
                 channels = (l + channels.filter { it.url.toID() !in ids }).sortedBy { it.name.lowercase() }
+                live(false)
             }
             draw()
         }
@@ -58,6 +59,7 @@ class SubscriptionsFragment : TScreen() {
             progress.visibility = if (busy) View.VISIBLE else View.GONE
             if (busy) progress.text = "Atualizando canais: ${p!!.currentProgress} de ${p.total}"
         }
+        vm.lives.observe(viewLifecycleOwner) { draw() }
         TState.changed.observe(viewLifecycleOwner) { draw() }
         TubioHidden.changed.observe(viewLifecycleOwner) { draw() }
         TState.refresh()
@@ -65,9 +67,16 @@ class SubscriptionsFragment : TScreen() {
         if (vm.videoFeed.value == null) vm.fetchFeed(ctx, FeedRefresh.Automatically)
     }
 
-    override fun onRefresh() = vm.fetchFeed(ctx, FeedRefresh.All)
+    override fun onRefresh() { vm.fetchFeed(ctx, FeedRefresh.All); live(true) }
+    override fun onResume() { super.onResume(); live(false) }
+    /** on air now in the followed channels; asked every time the screen shows up (at most once every 3 minutes) */
+    private fun live(force: Boolean) {
+        val subs = channels.filter { TState.isSubscribed(it.url) || TState.subscribed.isEmpty() }; if (subs.isEmpty() && !TDemo.on) return
+        vm.fetchLives(subs, vm.videoFeed.value.orEmpty().mapNotNull { it.uploaderUrl?.toID() }.distinct(), com.github.libretube.helpers.NetworkHelper.isNetworkMetered(ctx), force)
+    }
 
-    private fun feed() = TubioHidden.filter(vm.videoFeed.value.orEmpty()).filter { !it.isShort && !it.isUpcoming }
+    /** what was live when the list was saved may be over: only the ones asked for now count */
+    private fun feed() = TubioHidden.filter(vm.lives.value.orEmpty()).let { on -> val ids = on.map { it.url?.toID() }; on + TubioHidden.filter(vm.videoFeed.value.orEmpty()).filter { !it.isShort && !it.isUpcoming && !it.isLive && it.url?.toID() !in ids } }
 
     private fun draw() {
         val l = list ?: return
@@ -76,7 +85,7 @@ class SubscriptionsFragment : TScreen() {
         val out = mutableListOf<TItem>(TItem.Block(header))
         val shown = if (picked == null) feed else feed.filter { it.uploaderUrl?.toID() == picked }
         when {
-            vm.videoFeed.value == null -> out += TItem.Block(skeleton)
+            vm.videoFeed.value == null && feed.isEmpty() -> out += TItem.Block(skeleton)
             shown.isEmpty() -> out += TItem.Block(ctx.emptyBlock("Nada por aqui ainda", "Quando um canal que você segue postar, aparece aqui.", "Ver todos os canais") { picked = null; draw() })
             else -> shown.take(if (picked == null) limit else 200).mapTo(out) { TItem.Big(it) }
         }
@@ -101,7 +110,7 @@ class SubscriptionsFragment : TScreen() {
 
     private fun drawAvatars() {
         val feed = feed()
-        val key = (channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size) * 31 + picked.hashCode() + 1
+        val key = (channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size + vm.lives.value.hashCode()) * 31 + picked.hashCode() + 1
         if (key == facesKey) return
         facesKey = key
         avatars.removeAllViews()

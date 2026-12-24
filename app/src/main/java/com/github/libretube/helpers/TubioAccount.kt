@@ -1167,10 +1167,41 @@ object TubioAccount {
         TubioHidden.filter(out.values.toList()).take(40)
     }
 
+    /** what is live now in a page of the website (public, no login) */
+    private fun livesOf(path: String, extra: JSONObject): List<com.github.libretube.api.obj.StreamItem> {
+        val body = extra.put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20250925.01.00").put("hl", "pt").put("gl", "BR")))
+        val req = Request.Builder().url("https://www.youtube.com/youtubei/v1/$path?prettyPrint=false")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
+            .post(body.toString().toRequestBody(JSON)).build()
+        val res = http.newCall(req).execute().use { r -> JSONObject(r.body?.string().orEmpty()) }
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    node.optJSONObject("lockupViewModel")?.let { l -> lockupToItem(l)?.let { out.putIfAbsent(it.url!!, it) } }
+                    (node.optJSONObject("videoRenderer") ?: node.optJSONObject("gridVideoRenderer"))?.let { v -> webVideo(v)?.let { out.putIfAbsent(it.url!!, it) } }
+                    node.keys().forEach { walk(node.opt(it)) }
+                }
+                is JSONArray -> for (i in 0 until node.length()) walk(node.opt(i))
+            }
+        }
+        walk(res); return out.values.filter { it.isLive }
+    }
+    /** YouTube's own "Ao vivo" filter of the search */
+    fun liveSearch(q: String) = livesOf("search", JSONObject().put("query", q).put("params", "EgJAAQ=="))
+    /** the "Ao vivo" tab of a channel */
+    fun liveOf(channelId: String) = livesOf("browse", JSONObject().put("browseId", channelId).put("params", "EgdzdHJlYW1z8gYECgJ6AA=="))
+    /** what the followed channels of the account have live, in one request (only reads) */
+    suspend fun liveFollowing(): List<com.github.libretube.api.obj.StreamItem> {
+        val out = LinkedHashMap<String, com.github.libretube.api.obj.StreamItem>()
+        collectVideos(browseOrThrow(JSONObject().put("browseId", "FEsubscriptions"), accessToken()), out)
+        return out.values.filter { it.isLive }
+    }
+
     private fun webVideo(v: JSONObject): com.github.libretube.api.obj.StreamItem? {
         val id = v.optString("videoId").takeIf { it.length == 11 } ?: return null
         val channel = text(v.optJSONObject("ownerText") ?: v.optJSONObject("shortBylineText") ?: v.optJSONObject("longBylineText"))
-        val live = v.optJSONArray("badges")?.toString()?.contains("LIVE") == true
+        val live = v.optJSONArray("badges")?.toString()?.contains("LIVE") == true || v.optJSONArray("thumbnailOverlays")?.toString()?.contains("\"style\":\"LIVE\"") == true
         val meta = listOf(channel, text(v.optJSONObject("viewCountText")), text(v.optJSONObject("publishedTimeText"))).filter { it.isNotEmpty() }
         return com.github.libretube.api.obj.StreamItem(
             url = "/watch?v=$id", type = "stream", title = text(v.optJSONObject("title")),

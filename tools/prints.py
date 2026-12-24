@@ -659,6 +659,22 @@ def pac13():
     if tap("Traduzir", wait=2): shot("r4-pergunta"); tap("Baixar assim mesmo", wait=3); shot("r5-baixando"); time.sleep(50); shot("r6-traduzido")
     sh("svc wifi enable")
 
+@step
+def vivo13():
+    """a live that fails in every way we know: proof asked, silence, sent around in circles, then dead for two minutes and alive again"""
+    log = open("/tmp/live.txt", "w"); sv = subprocess.Popen(["python3", "tools/live.py", "falhas"], stdout=log, stderr=log); time.sleep(75)
+    start("cheio", 12); shot("s0-inicio-lupa"); tap("Buscar vídeo, música ou podcast", wait=3); sh("input text 'esporte'"); sh("input keyevent 66"); time.sleep(6); back() if False else None; shot("s1-busca")
+    sh("input tap 359 2213"); time.sleep(5); shot("s2-inscricoes")
+    sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://youtu.be/demo0000098' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); t0 = time.time(); last = None; parado = 0; pior = 0; feito = set()
+    while time.time() - t0 < 330:
+        d = sh("dumpsys media_session | grep -m1 'state=PlaybackState'"); m = re.search(r"state=(\w+)\((\d+)\), position=(-?\d+)", d) or re.search(r"state=(\d+)(), position=(-?\d+)", d); a = int(time.time() - t0)
+        s = m.group(0)[:60] if m else d[:80]; say("AO VIVO", a, s)
+        for k in (12, 45, 80, 120, 165, 200, 235):
+            if a >= k and k not in feito: feito.add(k); shot(f"s3-vivo-{k}"); break
+        if a > 285 and "fim" not in feito: feito.add("fim"); shot("s4-antes"); tap("Tentar de novo", exact=False, wait=12); shot("s4-de-novo")
+        time.sleep(4)
+    shot("s5-fim"); sv.kill(); x = open("/tmp/live.txt").read().splitlines(); say("SERVIDOR", [l for l in x if "FALHA" in l][:40]); say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeLive"], capture_output=True, text=True).stdout[-6000:])
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

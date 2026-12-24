@@ -49,7 +49,7 @@ class HomeFragment : TScreen() {
         }
         header = ctx.col {
             clipChildren = false; clipToPadding = false
-            put(ctx.screenHeader("Vibe", 22, 6, tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
+            put(ctx.screenHeader("Vibe", 22, 6, ctx.roundIcon("search", "Buscar vídeo, música ou podcast") { TrendsFragment.focusSearch = true; goTab(R.id.trendsFragment) }, tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
         }
         // holding the title also switches to Música (the reserve of the gesture on the pill)
         (activity as? com.github.libretube.ui.activities.MainActivity)?.let { m -> ((header as android.widget.LinearLayout).getChildAt(0) as android.widget.LinearLayout).getChildAt(0).holdForMenu(600) { m.music?.switchMode() } }

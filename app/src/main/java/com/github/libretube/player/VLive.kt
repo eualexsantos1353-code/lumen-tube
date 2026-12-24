@@ -74,8 +74,15 @@ object VLive {
     private val PROTO = "application/x-protobuf".toMediaType()
     private const val VIDEO = 0
     private const val AUDIO = 1
-    /** nothing new for this long: the live is over (or the network is) */
-    private const val GIVE_UP_MS = 45_000L
+    /** nothing new for this long: ask YouTube again (new address, or the live is over) */
+    private const val QUIET_MS = 14_000L
+    /** how far behind the live moment we stay: what is kept in hand for when the connection fails */
+    private const val BEHIND_MS = 20_000L
+
+    /** what happened in the last lives, for the reason the user can copy: only words and times */
+    private val story = java.util.ArrayDeque<String>()
+    fun note(t: String) { Log.i(TAG, t); synchronized(story) { story.add(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date()) + " " + t.take(90)); while (story.size > 14) story.poll() } }
+    fun told() = synchronized(story) { story.joinToString("; ") }
 
     fun source(videoId: String, s: Streams, item: MediaItem, maxHeight: Int): MediaSource =
         ProgressiveMediaSource.Factory({ Source { Session(videoId, s, maxHeight) } }, ExtractorsFactory { arrayOf(Pieces()) })
@@ -90,12 +97,14 @@ object VLive {
 
     // ---------------------------------------------------------------------------------------------------------------- asking
     class Session(private val videoId: String, s: Streams, maxHeight: Int) {
-        private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+        private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
         private val segMs = (s.liveSeconds ?: 5).coerceIn(1, 15) * 1000L
         @Volatile private var url = s.serverAbrStreamingUrl!!
         @Volatile private var config: ByteString = decode(s.videoPlaybackUstreamerConfig!!)
         @Volatile private var epoch = 0
         private var renewedAt = 0L; private var renews = 0
+        /** pieces received so far, to know if the last new address was any good */
+        private val came = java.util.concurrent.atomic.AtomicInteger(); private var cameAt = -1
         @Volatile private var closed = false
         /** where to start, told by the server with the first answer */
         private val start = CompletableFuture<Long>()
@@ -125,17 +134,29 @@ object VLive {
 
         private fun decode(c: String) = ByteString.copyFrom(Base64.decode(c, Base64.URL_SAFE))
 
-        /** the address stopped working (it lasts some hours): a new one, once for both tracks */
+        /**
+         * The address stopped working, asked for a proof, or went quiet: a new one, once for both tracks, and the picture goes on
+         * from where it was. As many times as needed in a long live; it only gives up after several in a row that bring nothing.
+         */
         @Synchronized private fun renew(seen: Int, why: String) {
             if (epoch != seen) return
-            val now = System.currentTimeMillis()
-            if (now - renewedAt > 10 * 60_000L) renews = 0
-            if (renews++ >= 3) throw Failed(why)
-            renewedAt = now; Log.i(TAG, "renew: $why")
-            val r = runCatching { TubioAccount.tvPlayer(videoId) }.getOrElse { throw Failed("$why, renovar: ${it.message?.take(120)}") }
-            val u = TubioAccount.sabrUrl(r); val c = TubioAccount.ustreamerConfig(r)
-            if (u == null || c == null) throw Failed("$why, renovar sem endereço")
-            url = u; config = decode(c); epoch++
+            while (true) {
+                if (closed) throw InterruptedIOException()
+                if (came.get() != cameAt) { cameAt = came.get(); renews = 0 }
+                if (renews >= 5) throw Failed("$why, 5 endereços novos sem resposta")
+                val wait = longArrayOf(0, 1_000, 2_500, 5_000, 8_000)[renews++]
+                Thread.sleep(max(wait, min(3_000L, renewedAt + 3_000 - System.currentTimeMillis()))); renewedAt = System.currentTimeMillis(); note("endereço novo: $why")
+                val r = runCatching { fresh() }.getOrElse { if (it is InterruptedException) throw it; note("sem endereço: ${it.message?.take(70)}"); null } ?: continue
+                if (!r.live) throw Over()
+                if (r.url == null || r.config == null) throw Failed("$why, renovar sem endereço")
+                url = r.url; config = decode(r.config); epoch++; return
+            }
+        }
+        private class Fresh(val url: String?, val config: String?, val live: Boolean)
+        private fun fresh(): Fresh {
+            if (com.github.libretube.ui.tubio.TDemo.on) return com.github.libretube.ui.tubio.TDemo.streams(videoId).let { Fresh(it.serverAbrStreamingUrl, it.videoPlaybackUstreamerConfig, true) }
+            val r = TubioAccount.tvPlayer(videoId)
+            return Fresh(TubioAccount.sabrUrl(r), TubioAccount.ustreamerConfig(r), r.optBoolean("_tubioLive"))
         }
 
         private inner class Track(val type: Int, val formats: List<PipedStream>) {
@@ -145,7 +166,7 @@ object VLive {
             @Volatile var over = false
             @Volatile var givenMs = Long.MIN_VALUE
             val ready = LinkedBlockingQueue<Piece>()
-            val room = java.util.concurrent.Semaphore(max(4, (20_000 / segMs).toInt()))
+            val room = java.util.concurrent.Semaphore(max(6, (30_000 / segMs).toInt()))
 
             private var level = 0
             private val now get() = formats[level]
@@ -163,8 +184,8 @@ object VLive {
             private var slow = 0; private var fast = 0
 
             fun run() {
-                try { work() } catch (e: Exception) {
-                    if (!closed) { Log.e(TAG, "${name()}: ${e.message}"); failure = e as? IOException ?: Failed("${e.javaClass.simpleName} ${e.message?.take(80)}") }
+                try { work() } catch (e: Over) { note("${name()}: o ao vivo terminou"); over = true; if (type == AUDIO) start.completeExceptionally(e) } catch (e: Exception) {
+                    if (!closed) { note("${name()} parou: ${e.message}"); failure = e as? IOException ?: Failed("${e.javaClass.simpleName} ${e.message?.take(80)}") }
                     if (type == AUDIO) start.completeExceptionally(e)
                 }
             }
@@ -174,45 +195,54 @@ object VLive {
             private fun work() {
                 if (type == AUDIO) start.complete(head())
                 var want = try { start.get(60, TimeUnit.SECONDS) } catch (e: java.util.concurrent.ExecutionException) { throw Failed("sem posição") }
-                var nudge = 0L; var quiet = System.currentTimeMillis(); var errors = 0
+                var nudge = 0L; var quiet = System.currentTimeMillis(); var errors = 0; var jumps = 0
                 while (!closed) {
                     room.acquire()
-                    val t0 = System.currentTimeMillis(); val before = lastSeq; var got = 0L
+                    var got = 0L; var news = 0
                     try {
                         val r = ask(want + nudge); errors = 0
-                        jump?.let { want = it; jump = null; lastSeq = -1; lastFormat = null; nudge = 0 }
+                        val j = jump; jump = null
+                        if (j != null) { want = j; lastSeq = -1; lastFormat = null; nudge = 0 }
                         for (g in r.sortedBy { it.seq }) {
                             if (g.seq <= lastSeq) continue
                             lastSeq = g.seq; lastStart = g.start; lastEnd = g.start + g.ms; lastFormat = g.format; got += g.ms
-                            if (got > g.ms) room.acquire()
-                            ready.put(Piece(type, body(g), lastEnd))
+                            if (news++ > 0) room.acquire()
+                            ready.put(Piece(type, body(g), lastEnd)); came.incrementAndGet()
                         }
-                    } catch (e: Gone) { room.release(); renew(e.epoch, e.message.orEmpty()); continue }
+                        // sent to another moment with nothing in it: go there; sent around in circles: start over with a new address
+                        if (j != null && news == 0 && ++jumps > 4) { jumps = 0; note("${name()}: mandado de um lado pro outro"); throw Gone(myEpoch, "posição recusada") }
+                        if (System.currentTimeMillis() - quiet > QUIET_MS && news == 0) { quiet = System.currentTimeMillis(); throw Gone(myEpoch, "sem pedaço novo") }
+                    } catch (e: Gone) { room.release(); renew(e.epoch, "${name()}, ${e.message.orEmpty()}"); continue }
                     catch (e: Failed) { throw e }
                     catch (e: IOException) {
-                        room.release(); if (closed) throw e
-                        if (++errors > 12 || System.currentTimeMillis() - quiet > GIVE_UP_MS) throw Failed("${name()} ${e.message?.take(60) ?: e.javaClass.simpleName}")
-                        nap(min(500L * errors, 4000L)); continue
+                        room.release(); if (closed || e is Over) throw e
+                        note("${name()}: ${e.message?.take(50) ?: e.javaClass.simpleName}")
+                        // a call that hangs says the address is bad sooner than the clock does
+                        if (++errors >= 3) { errors = 0; quiet = System.currentTimeMillis(); if (type == VIDEO) lower(); renew(epoch, "${name()} sem resposta"); continue }
+                        nap(400L * errors); continue
                     }
-                    if (lastSeq != before) {
-                        quiet = System.currentTimeMillis(); nudge = 0; want = lastEnd
-                        if (type == VIDEO) adapt(quiet - t0, got)
+                    if (news > 0) {
+                        quiet = System.currentTimeMillis(); nudge = 0; jumps = 0; want = lastEnd
+                        if (type == VIDEO) adapt(took, got)
                         if (backoff in 1..200) nap(backoff)
                     } else {
                         room.release()
                         // the next piece doesn't exist yet, or the moment asked for fell in the one we already have
-                        if (System.currentTimeMillis() - quiet > GIVE_UP_MS) { over = true; return }
                         if (lastSeq >= 0) nudge = min(nudge + 100, segMs / 2)
-                        nap(if (backoff > 0) min(backoff, 8000L) else max(250L, segMs / 4))
+                        nap(if (backoff > 0) min(backoff, 5000L) else max(250L, segMs / 4))
                     }
                     backoff = 0
                 }
             }
 
-            /** the connection can't keep up: one quality less. Long time with plenty to spare: one more */
+            /** only the time of the bytes: near the live moment the server holds the answer until the piece exists */
+            private var took = 0L
+            private fun lower() { if (level < formats.size - 1) { level++; slow = 0; fast = 0; note("qualidade ${now.height}") } }
+            /** the connection can't keep up (and we are falling behind): one quality less. Long time with plenty to spare: one more */
             private fun adapt(took: Long, got: Long) {
-                if (took > got * 0.9 && ready.size <= 1) { fast = 0; if (++slow >= 2 && level < formats.size - 1) { level++; slow = 0; Log.i(TAG, "qualidade ${now.height}") } }
-                else if (took < got * 0.3) { slow = 0; if (++fast >= max(8L, 60_000 / segMs) && level > 0) { level--; fast = 0; Log.i(TAG, "qualidade ${now.height}") } }
+                val behind = (meta?.takeIf { it.hasHeadTimeMs() }?.headTimeMs ?: Long.MAX_VALUE) - lastEnd
+                if (took > got * 0.9 && behind > segMs * 5 / 2) { fast = 0; if (++slow >= 2) lower() }
+                else if (took < got * 0.3) { slow = 0; if (++fast >= max(12L, 90_000 / segMs) && level > 0) { level--; fast = 0; note("qualidade ${now.height}") } }
                 else { slow = 0; fast = 0 }
             }
 
@@ -226,11 +256,11 @@ object VLive {
                         if (m != null && m.hasHeadTimeMs()) {
                             val first = if (m.hasMinSeekableTimeTicks() && m.minSeekableTimescale > 0) m.minSeekableTimeTicks * 1000 / m.minSeekableTimescale else 0L
                             jump = null
-                            return max(first, m.headTimeMs - max(10_000L, segMs * 3))
+                            return max(first, m.headTimeMs - max(BEHIND_MS, segMs * 4))
                         }
                     } catch (e: Gone) { renew(e.epoch, e.message.orEmpty()) }
                     catch (e: Failed) { throw e }
-                    catch (e: IOException) { if (closed || tries >= 4) throw Failed("começo: ${e.message?.take(60) ?: e.javaClass.simpleName}") }
+                    catch (e: IOException) { if (e is Over) throw e; if (closed || tries >= 4) throw Failed("começo: ${e.message?.take(60) ?: e.javaClass.simpleName}") }
                     if (++tries > 5) throw Failed("começo sem posição")
                     nap(if (backoff > 0) min(backoff, 5000L) else 400); backoff = 0
                 }
@@ -266,7 +296,7 @@ object VLive {
                 val data = c.execute().use { r ->
                     if (r.code == 403 || r.code == 410 || r.code == 404) throw Gone(e, "HTTP ${r.code}")
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    r.body.bytes()
+                    val t0 = System.currentTimeMillis(); r.body.bytes().also { took = System.currentTimeMillis() - t0 }
                 }
                 return read(data, e, mine.itag)
             }
@@ -299,7 +329,7 @@ object VLive {
                             if (!(u.writePolicy == SabrContextUpdate.SabrContextWritePolicy.KEEP_EXISTING && u.type in contexts)) { if (u.sendByDefault) active += u.type; contexts[u.type] = StreamerContext.SabrContext.newBuilder().setType(u.type).setValue(u.value).build() } }
                         UMPPartId.SABR_CONTEXT_SENDING_POLICY -> { val u = SabrContextSendingPolicy.parseFrom(p.data); active += u.startPolicyList; active -= u.stopPolicyList.toSet(); u.discardPolicyList.forEach { contexts.remove(it) } }
                         UMPPartId.RELOAD_PLAYER_RESPONSE -> throw Gone(e, "recarregar")
-                        UMPPartId.STREAM_PROTECTION_STATUS -> if (StreamProtectionStatus.parseFrom(p.data).status == 3) throw Failed("prova pedida")
+                        UMPPartId.STREAM_PROTECTION_STATUS -> if (StreamProtectionStatus.parseFrom(p.data).status == 3) throw Gone(e, "prova pedida")
                         UMPPartId.SABR_ERROR -> { val x = SabrError.parseFrom(p.data); throw Gone(e, "erro ${x.type} ${x.code}") }
                         else -> {}
                     }
@@ -316,6 +346,7 @@ object VLive {
         }
         private class Got(val seq: Long, val start: Long, val ms: Long, val format: FormatId, val init: Boolean) { val data = ByteArrayOutputStream() }
         private class Gone(val epoch: Int, m: String) : IOException(m)
+        private class Over : IOException("terminou")
     }
 
     private val MEDIA_BOXES = setOf("ftyp", "moov", "moof", "mdat")

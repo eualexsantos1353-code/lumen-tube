@@ -20,6 +20,8 @@ import kotlinx.coroutines.withContext
  */
 class VFind(private val c: Context, private val changed: () -> Unit) {
     var videos: List<ContentItem>? = null; private set
+    /** live right now, asked for apart: goes above everything */
+    var lives: List<StreamItem> = emptyList(); private set
     var music: MFound? = null; private set
     var shows: List<Show>? = null; private set
     var eps: List<Episode> = emptyList(); private set
@@ -27,15 +29,16 @@ class VFind(private val c: Context, private val changed: () -> Unit) {
     var failed = 0; private set
     private var left = 0
     val busy get() = left > 0
-    val nothing get() = !busy && videos.isNullOrEmpty() && music?.empty != false && shows.isNullOrEmpty() && eps.isEmpty()
+    val nothing get() = !busy && videos.isNullOrEmpty() && music?.empty != false && lives.isEmpty() && shows.isNullOrEmpty() && eps.isEmpty()
     private var turn = 0
 
-    fun clear() { turn++; videos = null; music = null; shows = null; eps = emptyList(); failed = 0; left = 0 }
+    fun clear() { turn++; videos = null; lives = emptyList(); music = null; shows = null; eps = emptyList(); failed = 0; left = 0 }
 
     /** [scope] is the search itself: a new word cancels it */
     fun ask(scope: CoroutineScope, q: String, video: Boolean = true, song: Boolean = true, pod: Boolean = true) {
         clear(); val me = turn; left = listOf(video, song, pod).count { it }
         fun part(on: Boolean, f: suspend () -> Unit) { if (on) scope.launch { val r = tTry { f() }; if (me != turn) return@launch; if (r.isFailure) failed++; left--; changed() } }
+        if (video) scope.launch { val r = tTry { com.github.libretube.api.VLiveNow.search(q) }.getOrDefault(emptyList()); if (me == turn && r.isNotEmpty()) { lives = r; changed() } }
         part(video) { val l = if (TDemo.on) TDemo.search(q) else withContext(Dispatchers.IO) { MediaServiceRepository.instance.getSearchResults(q, "all").items }; if (me == turn) videos = l }
         part(song) { val r = MApi.search(q, "Tudo"); if (me == turn) music = r }
         part(pod) { val a = scope.async { runCatching { PApi.search(q) } }; val b = scope.async { runCatching { PApi.searchEpisodes(q) } }; val x = a.await(); val y = b.await()
@@ -44,7 +47,8 @@ class VFind(private val c: Context, private val changed: () -> Unit) {
 
     private val heads = HashMap<String, View>()
     private fun head(t: String, more: (() -> Unit)?) = TItem.Block(heads.getOrPut(t + (more != null)) { c.vSection(t, more != null, 22) { more?.invoke() } })
-    private val streams get() = TubioHidden.filter(videos.orEmpty().filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() })
+    private val streams get() = lives.map { it.url?.substringAfter("v=") }.let { on -> TubioHidden.filter(videos.orEmpty().filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() }).filter { it.url?.substringAfter("v=") !in on } }
+    fun liveRows(): List<TItem> = lives.map { TItem.Big(it) }
 
     /** [all] = the list alone on the screen; otherwise the first ones, with "Ver tudo" */
     fun videoRows(all: Boolean, more: (() -> Unit)?): List<TItem> {

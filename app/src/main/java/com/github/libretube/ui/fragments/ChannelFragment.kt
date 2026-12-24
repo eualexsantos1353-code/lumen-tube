@@ -36,6 +36,8 @@ class ChannelFragment : Fragment() {
     private var list: TList? = null
     private var ch: Channel? = null
     private var error = false
+    /** on air now: above everything else of the channel */
+    private var lives: List<StreamItem> = emptyList()
     private val ctx get() = requireContext()
 
     /** what a chip shows: a real tab of the channel, or one of its orders ("Populares") */
@@ -75,6 +77,7 @@ class ChannelFragment : Fragment() {
                 parts.firstOrNull()?.let { f -> if (f.tab == null || f.tab.name == "videos") { c.relatedStreams.mapTo(f.items) { item(it) }; if (f.tab == null) { f.started = true; f.ended = c.nextpage == null; f.next = c.nextpage } } }
                 parts = parts + Part("Sobre", null).apply { started = true; ended = true }
                 chipsShow(); header(); more()
+                c.id?.let { id -> viewLifecycleOwner.lifecycleScope.launch { lives = tTry { com.github.libretube.api.VLiveNow.channel(id, c.name.orEmpty(), c.avatarUrl) }.getOrDefault(emptyList()); if (lives.isNotEmpty()) draw() } }
             }
             draw()
         }
@@ -122,6 +125,7 @@ class ChannelFragment : Fragment() {
         val l = list ?: return
         val out = mutableListOf<TItem>(TItem.Block(p.head)); val c = ch
         if (c == null) { out += TItem.Block(if (error) ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { load(); draw() } else wait!!); l.show(out); return }
+        lives.mapTo(out) { TItem.Big(it) }
         chips?.let { out += TItem.Block(it) }
         val q = parts.getOrNull(at) ?: return
         if (q.label == "Sobre") out += TItem.Block(ctx.col { padDp(20, 14, 20, 0); put(ctx.tText(c.description.orEmpty().trim().ifEmpty { "Este canal não escreveu nada sobre ele." }, 15f, 500, 0xFFE3E3E8.toInt(), lineHeight = 1.58f), MATCH) })

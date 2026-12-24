@@ -1404,7 +1404,7 @@ class CustomExoPlayerView(
 
         if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) skin?.speedLabel(player)
 
-        if (events.containsAny(Player.EVENT_RENDERED_FIRST_FRAME, Player.EVENT_PLAYER_ERROR)) posterView?.isVisible = false
+        if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME)) posterView?.isVisible = false
         if (events.contains(Player.EVENT_RENDERED_FIRST_FRAME)) {
             // if the video is not starting automatically, show the controller
             if (!PlayerHelper.playAutomatically) showControllerPermanently()

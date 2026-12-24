@@ -105,6 +105,7 @@ open class OfflinePlayerService : AbstractPlayerService() {
      */
     override suspend fun startPlayback() {
         super.startPlayback()
+        com.github.libretube.player.VLiveLoad.on = false
 
         val downloadWithItems = withContext(Dispatchers.IO) {
             Database.downloadDao().findById(videoId)

@@ -482,7 +482,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     }
 
     private fun saveWatchPosition() {
-        if (isTransitioning || !watchPositionsEnabled || !::videoId.isInitialized) return
+        if (isTransitioning || !watchPositionsEnabled || !::videoId.isInitialized || exoPlayer?.isCurrentMediaItemLive == true || com.github.libretube.player.VLiveLoad.on) return
 
         exoPlayer?.let { PlayerHelper.saveWatchPosition(it, videoId) }
     }

@@ -30,6 +30,13 @@ class SubscriptionsViewModel : ViewModel() {
     val groups = MutableLiveData<List<SubscriptionGroup>>()
     var groupToEdit: SubscriptionGroup? = null
 
+    val lives = MutableLiveData<List<StreamItem>>(emptyList())
+    private var livesJob: kotlinx.coroutines.Job? = null
+    fun fetchLives(subs: List<Subscription>, order: List<String>, few: Boolean, force: Boolean) {
+        if (livesJob?.isActive == true) return
+        livesJob = viewModelScope.launch { runCatching { com.github.libretube.api.VLiveNow.following(subs, order, few, force) }.onSuccess { lives.value = it } }
+    }
+
     fun fetchFeed(context: Context, refresh: FeedRefresh) {
         viewModelScope.launch(Dispatchers.IO) {
             val videoFeed = try {

@@ -222,6 +222,7 @@ class TrendsFragment : TScreen() {
     private fun drawFound(out: MutableList<TItem>) {
         fun more(k: Int): () -> Unit = { kind = k; drawChips(); draw(); list?.scrollToPosition(0) }
         val f = found; val whole = kind == 0
+        if (whole || kind == 1) out += f.liveRows()
         if (whole || kind == 1) out += f.videoRows(!whole, more(1))
         if (whole || kind == 2) out += f.musicRows(!whole, more(2))
         if (whole || kind == 3) out += f.podRows(!whole, more(3))

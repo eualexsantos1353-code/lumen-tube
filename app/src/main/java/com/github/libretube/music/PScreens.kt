@@ -122,14 +122,14 @@ class PodSearchFragment : MScreen() {
                 out += head("Categorias"); out += TItem.Block(keep("cats") { TFlow(ctx, 9).apply { padDp(18, 0, 18, 0); PApi.cats.forEach { (n, _) -> addView(ctx.vChip(n, false) { host?.page("cat:$n") }) } } })
                 if (hot.isNotEmpty()) { out += head("Em alta"); hot.take(5).forEach { out += TItem.Ep(it, "Em alta") } }
             }
-            kind > 1 -> { out += if (kind == 2) more.musicRows(true, null) else more.videoRows(true, null); if (out.size == 1) out += TItem.Block(if (busy || more.busy) keep("w") { TSkeleton(ctx) } else pad(ctx.vEmpty("search", "Nada com \"$q\"", "Confere se escreveu certo."), 16)) }
+            kind > 1 -> { out += if (kind == 2) more.musicRows(true, null) else more.liveRows() + more.videoRows(true, null); if (out.size == 1) out += TItem.Block(if (busy || more.busy) keep("w") { TSkeleton(ctx) } else pad(ctx.vEmpty("search", "Nada com \"$q\"", "Confere se escreveu certo."), 16)) }
             busy -> out += TItem.Block(keep("w") { TSkeleton(ctx) })
             failed && (kind == 1 || more.nothing) -> out += TItem.Block(ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { look(0) })
             shows.isEmpty() && eps.isEmpty() && (kind == 1 || more.nothing) -> out += TItem.Block(pad(ctx.vEmpty("search", "Nada com \"$q\"", "Tenta o nome do programa ou de quem apresenta."), 16))
             else -> {
                 val s = shows; if (s.isNotEmpty()) out += shelf("shows", "Podcasts", 136, s.size, { VCard(cx) }) { v, i -> v.bind(s[i].title, s[i].author, s[i].art) { PLib.searched(true, q); field.hideKeys(); host?.openShow(s[i]) } }
                 if (eps.isNotEmpty()) { out += head("Episódios"); eps.take(if (kind == 0) 6 else 25).forEach { out += TItem.Ep(it, "Pesquisar") } }
-                if (kind == 0) { out += more.musicRows(false, to(2)); out += more.videoRows(false, to(3)) }
+                if (kind == 0) { out += more.musicRows(false, to(2)); out += more.liveRows(); out += more.videoRows(false, to(3)) }
             }
         }
         list?.show(out)

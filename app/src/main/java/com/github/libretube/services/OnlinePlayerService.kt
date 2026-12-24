@@ -46,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
@@ -92,6 +93,60 @@ open class OnlinePlayerService : AbstractPlayerService() {
         scope.launch(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.addToWatchHistory(entry) } }
     }
 
+    // ---------------- a live that stops comes back by itself ----------------
+    private var liveTries = 0; private var liveOkSec = 0; private var liveStuck = 0L; private var liveJob: Job? = null
+    /** every second of a live: is it moving? */
+    private val liveTick = object : Runnable {
+        override fun run() {
+            val p = exoPlayer ?: return
+            if (streams?.isLive != true || com.github.libretube.ui.tubio.TShorts.waiting) return
+            handler.postDelayed(this, 1_000)
+            val now = System.currentTimeMillis()
+            if (!p.playWhenReady || liveJob?.isActive == true) { liveStuck = 0; return }
+            if (p.isPlaying) { liveStuck = 0; if (++liveOkSec >= 60) liveTries = 0; return }
+            if (p.playbackState == Player.STATE_BUFFERING) {
+                if (liveStuck == 0L) { liveStuck = now; liveOkSec = 0; com.github.libretube.player.VLive.note("esperando") }
+                else if (now - liveStuck > 24_000) liveAgain("parado ${(now - liveStuck) / 1000} s")
+            }
+        }
+    }
+    private val liveErrors = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_BUFFERING && streams?.isLive == true) com.github.libretube.player.VLiveLoad.patience = System.currentTimeMillis() + 15_000
+        }
+        override fun onPlayerError(error: PlaybackException) {
+            if (streams?.isLive != true) return
+            liveAgain(generateSequence<Throwable>(error) { c -> c.cause?.takeIf { it !== c } }.take(3).mapNotNull { it.message }.joinToString(" / "))
+        }
+    }
+    /** asks YouTube for the live again and goes on; after three times without luck it says so, with "Tentar de novo" */
+    private fun liveAgain(why: String) {
+        if (liveJob?.isActive == true) return
+        val id = videoId; liveStuck = 0; liveOkSec = 0
+        com.github.libretube.player.VLive.note("religando ${liveTries + 1}: ${why.take(70)}")
+        if (++liveTries > 3) { liveFailed(id, why); return }
+        liveRetrying = true
+        liveJob = scope.launch {
+            kotlinx.coroutines.delay(longArrayOf(300, 3_000, 7_000)[liveTries - 1])
+            val r = scope.async(Dispatchers.IO) { runCatching { MediaServiceRepository.instance.getStreams(id) } }
+            val s = kotlinx.coroutines.withTimeoutOrNull(30_000) { r.await() }?.getOrElse { com.github.libretube.player.VLive.note("sem resposta: ${it.message?.take(70)}"); null }
+            if (videoId != id) return@launch
+            if (s == null) { liveJob = null; liveAgain("YouTube não respondeu"); return@launch }
+            if (!s.isLive) { liveRetrying = false; liveFailed(id, "terminou"); return@launch }
+            streams = s; setStreamSource()
+            // what was being played is behind already: always from the live moment
+            exoPlayer?.apply { if (currentMediaItem?.liveConfiguration != null) seekToDefaultPosition(); prepare() }
+            liveRetrying = false
+        }
+    }
+    private fun liveFailed(id: String, why: String) {
+        liveRetrying = false
+        if (videoId != id) return
+        handler.removeCallbacks(liveTick); exoPlayer?.stop()
+        val x = PlaybackException("ao vivo parou: ${why.take(160)} | ${com.github.libretube.player.VLive.told()}", null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED, Bundle.EMPTY)
+        sessions.forEach { it.setPlaybackException(x) }
+    }
+
     override suspend fun onServiceCreated(args: Bundle) {
         val playerData = args.parcelable<PlayerData>(IntentData.playerData)
         if (playerData == null) {
@@ -109,6 +164,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
         if (!playerData.keepQueue) PlayingQueue.clear()
 
         exoPlayer?.addListener(playerListener)
+        exoPlayer?.addListener(liveErrors)
         trackSelector?.updateParameters {
             setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
         }
@@ -183,7 +239,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
     private fun configurePlayer(seekToPositionMs: Long) {
         // seek to the previous position if available
-        if (seekToPositionMs != 0L) {
+        // a live always opens at the live moment, never where it was left
+        com.github.libretube.player.VLiveLoad.on = streams?.isLive == true
+        handler.removeCallbacks(liveTick); if (streams?.isLive == true) handler.postDelayed(liveTick, 1_000)
+        if (streams?.isLive == true) Unit
+        else if (seekToPositionMs != 0L) {
             exoPlayer?.seekTo(seekToPositionMs)
         } else if (watchPositionsEnabled) {
             scope.launch(Dispatchers.IO) {
@@ -215,6 +275,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
     override fun navigateVideo(videoId: String) {
         this.streams = null
+        liveJob?.cancel(); liveJob = null; liveTries = 0; liveOkSec = 0; liveStuck = 0; liveRetrying = false; handler.removeCallbacks(liveTick)
 
         super.navigateVideo(videoId)
     }
@@ -229,7 +290,9 @@ open class OnlinePlayerService : AbstractPlayerService() {
             // a live stream without a list: piece by piece
             com.github.libretube.player.VLive.can(streams) -> {
                 val limit = PlayerHelper.getDefaultResolution(this, false) ?: if (com.github.libretube.helpers.NetworkHelper.isNetworkMetered(this)) 720 else 1080
-                exoPlayer?.setMediaSource(com.github.libretube.player.VLive.source(videoId, streams, createMediaItem("vibe-live://$videoId".toUri(), "video/mp4", streams), limit))
+                // it kept stopping: a lighter picture before giving up
+                val top = when { liveTries >= 3 -> minOf(limit, 360); liveTries == 2 -> minOf(limit, 480); else -> limit }
+                exoPlayer?.setMediaSource(com.github.libretube.player.VLive.source(videoId, streams, createMediaItem("vibe-live://$videoId".toUri(), "video/mp4", streams), top))
                 return
             }
             com.github.libretube.ui.tubio.TDemo.on -> {
@@ -362,5 +425,14 @@ open class OnlinePlayerService : AbstractPlayerService() {
             .setMimeType(mimeType)
             .setSubtitleConfigurations(getSubtitleConfigs())
             .setMetadata(streams, videoId)
+            // a list (HLS/DASH) also keeps some distance from the live moment
+            .apply { if (streams.isLive && uri.scheme != "vibe-live") setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(22_000).build()) }
             .build()
+
+    override fun onDestroy() { liveJob?.cancel(); handler.removeCallbacks(liveTick); liveRetrying = false; super.onDestroy() }
+
+    companion object {
+        /** the live is being put back on its feet: the screen shows that it is loading, not an error */
+        @Volatile var liveRetrying = false
+    }
 }

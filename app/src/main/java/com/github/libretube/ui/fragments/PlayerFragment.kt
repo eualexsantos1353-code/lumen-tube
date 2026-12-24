@@ -350,6 +350,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun onPlayerError(error: PlaybackException) {
             super.onPlayerError(error)
             if (_binding == null) return
+            // a live on its way back: no notice, unless it really gives up
+            if (com.github.libretube.services.OnlinePlayerService.liveRetrying) return
+            binding.player.poster(null)
             if (onCover) showCover(false) // the reason is written on the player
             disableController()
             with (playerBackgroundBinding.errorNoticeLayout) {
