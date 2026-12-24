@@ -45,7 +45,7 @@ jobs:
             adb shell settings put secure immersive_mode_confirmations confirmed
             nohup python3 tools/live.py > /tmp/live.log 2>&1 &
             sleep 45; tail -3 /tmp/live.log
-            PASSOS="pac7" timeout 2100 python3 tools/prints.py
+            PASSOS="pac7 pac6 abasfinal" timeout 2100 python3 tools/prints.py
       - name: Guarda os prints na ramificacao "prints"
         if: always()
         run: |

@@ -944,7 +944,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 val pos = playerController.currentPosition.coerceAtLeast(0)
                 val loaded = ::streams.isInitialized
                 val totalSec = if (total > 0) total / 1000 else if (loaded) streams.duration.coerceAtLeast(0) else 0
-                if (playerController.playerError != null) page.progress(0, 0, false, false) else if (totalSec > 0) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
+                if (playerController.playerError != null) page.progress(0, 0, false, false) else if (totalSec > 0 || loaded && streams.isLive) page.progress(pos / 1000, totalSec, playerController.playWhenReady && playerController.playbackState != Player.STATE_ENDED && !onCover,
                     playerController.playbackState == Player.STATE_BUFFERING)
                 binding.miniProgress.fraction = if (total > 0) pos.toFloat() / total else 0f
             }

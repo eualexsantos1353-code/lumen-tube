@@ -263,6 +263,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         ImageHelper.loadImage(i.thumbnail, coverImg)
         drawTitle()
         coverMeta.bind(i); watchMeta.bind(i)
+        // a live stream has no end to go to and can't be kept
+        dl.visibility = if (i.isLive) View.GONE else View.VISIBLE; seek.visibility = dl.visibility
         sync()
     }
 
@@ -350,7 +352,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
 
     fun progress(posSec: Long, totalSec: Long, playing: Boolean, buffering: Boolean) {
         seek.fraction = if (totalSec > 0) posSec.toFloat() / totalSec else 0f
-        time.text = if (streams?.isLive == true) "AO VIVO" else TFmt.time(posSec) + " / " + if (totalSec > 0) TFmt.time(totalSec) else "–:––"
+        time.text = if (streams?.isLive == true || streams == null && item?.isLive == true) "AO VIVO" else TFmt.time(posSec) + " / " + if (totalSec > 0) TFmt.time(totalSec) else "–:––"
         val label = if (playing) "Pausar" else "Assistir"
         if (watchLabel.text != label) {
             watchLabel.text = label
