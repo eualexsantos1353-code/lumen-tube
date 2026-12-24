@@ -1225,12 +1225,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         if (::playerController.isInitialized && playerController.isConnected) {
             playerController.removeListener(playerListener)
-            playerController.pause()
+            // the screen is only being built again: the video goes on and the new screen takes it from here
+            if (activity?.isChangingConfigurations != true) {
+                playerController.pause()
 
-            playerController.sendCustomCommand(
-                AbstractPlayerService.stopServiceCommand,
-                Bundle.EMPTY
-            )
+                playerController.sendCustomCommand(
+                    AbstractPlayerService.stopServiceCommand,
+                    Bundle.EMPTY
+                )
+            }
             playerController.release()
         }
 
