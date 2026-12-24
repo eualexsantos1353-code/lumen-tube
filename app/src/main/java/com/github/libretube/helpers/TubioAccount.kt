@@ -647,7 +647,11 @@ object TubioAccount {
             if (live) {
                 liveNow = true
                 val why = lists(name, ua, sd)
-                if (sd?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) { errors += "$name: ao vivo, $why"; return null }
+                if (sd?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {
+                    // no list: with the account's TV app the pieces themselves can be asked for (see VLive)
+                    if (name == "TV" && !sd?.optString("serverAbrStreamingUrl").isNullOrEmpty() && ustreamerConfig(res) != null && formats != null) return res.put("_tubioClient", name).put("_tubioLive", true).put("_tubioPieces", true)
+                    errors += "$name: ao vivo, $why"; return null
+                }
                 return res.put("_tubioClient", name).put("_tubioLive", true)
             }
             if (!usable && !sabr && res.optJSONObject("streamingData")?.optString("hlsManifestUrl").isNullOrEmpty() && sd?.optString("dashManifestUrl").isNullOrEmpty()) {

@@ -51,7 +51,9 @@ data class Streams(
     val previewFrames: List<PreviewFrames> = emptyList(),
     var isShort: Boolean = false,
     val serverAbrStreamingUrl: String? = null,
-    val videoPlaybackUstreamerConfig: String? = null
+    val videoPlaybackUstreamerConfig: String? = null,
+    /** length of each piece of a live stream that only comes piece by piece (see VLive) */
+    val liveSeconds: Int? = null
 ): Parcelable {
     @IgnoredOnParcel
     val isLive = livestream || duration <= 0

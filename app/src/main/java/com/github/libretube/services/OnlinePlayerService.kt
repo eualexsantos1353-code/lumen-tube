@@ -242,6 +242,12 @@ open class OnlinePlayerService : AbstractPlayerService() {
         val streams = streams ?: return
 
         when {
+            // a live stream without a list: piece by piece
+            com.github.libretube.player.VLive.can(streams) -> {
+                val limit = PlayerHelper.getDefaultResolution(this, false) ?: if (com.github.libretube.helpers.NetworkHelper.isNetworkMetered(this)) 720 else 1080
+                exoPlayer?.setMediaSource(com.github.libretube.player.VLive.source(videoId, streams, createMediaItem("vibe-live://$videoId".toUri(), "video/mp4", streams), limit))
+                return
+            }
             com.github.libretube.ui.tubio.TDemo.on -> {
                 exoPlayer?.setMediaItem(createMediaItem("asset:///demo/v.mp4".toUri(), "video/mp4", streams).buildUpon()
                     .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(if (streams.duration > 0) streams.duration * 1000 else androidx.media3.common.C.TIME_END_OF_SOURCE).build()).build())

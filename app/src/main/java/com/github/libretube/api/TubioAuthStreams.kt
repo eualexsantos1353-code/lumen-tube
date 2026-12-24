@@ -71,6 +71,25 @@ object TubioAuthStreams {
         }
     }.getOrDefault(emptyList())
 
+    /** a live stream that only comes piece by piece: mp4 picture and sound, asked for by [com.github.libretube.player.VLive] */
+    private fun pieces(videoId: String, res: JSONObject, formats: JSONArray): Streams {
+        val list = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
+        val all = list.mapNotNull { toStream(videoId, it, true) }.filter { it.itag != null && it.itag !in 597..600 }
+        val video = all.filter { it.mimeType == "video/mp4" && it.codec?.startsWith("avc1") == true && (it.height ?: 0) > 0 }
+        val audio = all.filter { it.mimeType == "audio/mp4" && it.codec?.startsWith("mp4a") == true }
+        if (video.isEmpty() || audio.isEmpty()) error("ao vivo sem mp4: " + all.map { it.mimeType + " " + it.codec?.substringBefore(".") }.distinct().joinToString(","))
+        val d = res.optJSONObject("videoDetails") ?: JSONObject(); val thumbs = d.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+        val oe = if (d.optString("title").isEmpty()) TubioAccount.oembed(videoId) else null
+        return Streams(
+            title = d.optString("title").ifEmpty { oe?.optString("title").orEmpty() }, description = d.optString("shortDescription"),
+            uploader = d.optString("author").ifEmpty { oe?.optString("author_name").orEmpty() }, uploaderUrl = d.optString("channelId").ifEmpty { null },
+            thumbnailUrl = thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url") ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+            category = "", uploaderVerified = false, duration = -1, views = d.optString("viewCount").toLongOrNull() ?: 0, livestream = true,
+            videoStreams = video, audioStreams = audio, serverAbrStreamingUrl = TubioAccount.sabrUrl(res) ?: error("ao vivo sem endereço"), videoPlaybackUstreamerConfig = TubioAccount.ustreamerConfig(res),
+            liveSeconds = list.firstNotNullOfOrNull { f -> f.optDouble("targetDurationSec", 0.0).takeIf { it > 0 } }?.let { Math.ceil(it).toInt() } ?: 5
+        )
+    }
+
     /**
      * Streams from the account answer. [base] (NewPipe metadata, when it loaded) keeps the title, description,
      * related videos, chapters, subtitles…; without it the TV "videoDetails" fill the basics.
@@ -79,6 +98,7 @@ object TubioAuthStreams {
         val res = TubioAccount.tvPlayer(videoId)
         val data = res.optJSONObject("streamingData") ?: error("no streamingData")
         val formats = data.optJSONArray("adaptiveFormats") ?: JSONArray()
+        if (res.optBoolean("_tubioPieces")) return pieces(videoId, res, formats)
         val hasLinks = (0 until formats.length()).any { i ->
             formats.optJSONObject(i)?.let { it.has("url") || it.has("signatureCipher") || it.has("cipher") } == true
         }

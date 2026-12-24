@@ -74,6 +74,11 @@ object TDemo {
     fun streams(videoId: String): Streams {
         val i = videoId.removePrefix("demo").toIntOrNull()?.coerceIn(v.indices) ?: 1
         val x = item(i)
+        // a pretend SABR server on the test computer
+        if (videoId.endsWith("098")) return Streams(title = "Ao vivo de teste", description = "Teste", uploader = x.uploaderName!!, uploaderUrl = x.uploaderUrl, uploaderAvatar = x.uploaderAvatar, thumbnailUrl = x.thumbnail!!, category = "", uploaderVerified = true, duration = -1, livestream = true,
+            serverAbrStreamingUrl = "http://10.0.2.2:8099/sabr?x=1", videoPlaybackUstreamerConfig = "QUJD", liveSeconds = 2,
+            videoStreams = listOf(com.github.libretube.api.obj.PipedStream(itag = 136, mimeType = "video/mp4", codec = "avc1.4d401f", width = 1280, height = 720, fps = 30, bitrate = 1_500_000), com.github.libretube.api.obj.PipedStream(itag = 134, mimeType = "video/mp4", codec = "avc1.4d401e", width = 640, height = 360, fps = 30, bitrate = 400_000)),
+            audioStreams = listOf(com.github.libretube.api.obj.PipedStream(itag = 140, mimeType = "audio/mp4", codec = "mp4a.40.2", bitrate = 128_000)))
         if (videoId.endsWith("099")) return Streams(title = "How to build a small wooden house in the forest", description = "In this video I show every step of the work, from the first tree to the roof.<br><br>#house #wood #forest<br>Se inscreve no canal e ativa o sininho pra não perder nada<br>0:00 The beginning<br>1:10 Cutting the wood<br>Music: Satinder Sartaaj<br>I spent forty days alone in the mountains and every single tool was made by hand.<br>Follow me: <a href=\"https://example.com\">https://example.com</a>",
             uploaded = x.uploaded, uploader = x.uploaderName!!, uploaderUrl = x.uploaderUrl, uploaderAvatar = x.uploaderAvatar, thumbnailUrl = x.thumbnail!!, category = "", uploaderVerified = true, duration = 300, views = 1000, likes = 10, uploaderSubscriberCount = 10,
             hls = "asset:///demo/none.m3u8", chapters = listOf("The beginning" to 0L, "Cutting the wood" to 70L).map { com.github.libretube.api.obj.ChapterSegment(it.first, x.thumbnail!!, it.second) }, relatedStreams = emptyList())

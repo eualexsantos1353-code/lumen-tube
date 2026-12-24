@@ -442,6 +442,17 @@ def pac6():
     sh("input swipe 540 560 540 560 1200"); time.sleep(1); shot("k2-copiado")
     vivo("pac6")
 
+@step
+def pac7():
+    """live stream piece by piece from the pretend server; screen off and on; next one with the app hidden"""
+    start("cheio", 10)
+    lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(6))
+    lk("https://youtu.be/demo0000098"); shot("l1-capa"); tap("Assistir", wait=6) if find("Assistir") else sh("input tap 390 1320"); time.sleep(8); shot("l1-toca"); time.sleep(6); shot("l1-toca-2"); time.sleep(40); shot("l1-1min")
+    sh("input keyevent 26"); time.sleep(12); sh("input keyevent 26"); sh("wm dismiss-keyguard"); time.sleep(6); shot("l2-tela-voltou"); time.sleep(4); shot("l2-tela-voltou-2")
+    sh("input keyevent 3"); time.sleep(8); sh(f"am start -n {PKG}/com.github.libretube.Default"); time.sleep(5); shot("l3-voltou")
+    sh("input keyevent 127"); time.sleep(8); shot("l4-pausa"); sh("input keyevent 126"); time.sleep(6); shot("l4-continua"); vivo("ao vivo")
+    print(open("/tmp/live.log").read()[-3500:], file=log, flush=True)
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
