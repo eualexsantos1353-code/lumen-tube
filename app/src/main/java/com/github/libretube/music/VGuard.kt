@@ -52,7 +52,9 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
     fun look() {
         if (a.isFinishing || a.isInPictureInPictureMode || !a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { empty = 0; return }
         val v = a.findViewById<View>(R.id.fragment)
-        val flat = v != null && (v.width == 0 || v.height == 0 || a.findViewById<View>(R.id.bottomNav)?.height == 0)
+        val all = a.findViewById<View>(android.R.id.content); val nb = a.findViewById<View>(R.id.bottomNav)
+        // nothing has a size, or what has is still the size of the little floating window
+        val flat = v != null && all != null && all.width > 0 && (v.width < all.width * .9f || v.height < all.height * .5f || nb != null && nb.height == 0)
         if (v == null || !flat && shown(v)) { if (empty > 0 && tried > 0) note("voltou na tentativa $tried"); empty = 0; tried = 0; return }
         if (++empty < 3) return
         empty = 0; tried++
@@ -76,13 +78,15 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
     }
 
     /** the layout that holds the tabs, the bar and the video measures everything again, now, and goes to the right end of its movement */
-    fun settle() = runCatching {
-        note("conserto: medir de novo")
+    fun settle(quiet: Boolean = false) = runCatching {
+        if (com.github.libretube.BuildConfig.DEBUG && java.io.File(a.filesDir, "jeito_antigo").exists()) return@runCatching
+        if (!quiet) note("conserto: medir de novo")
         val m = a.findViewById<androidx.constraintlayout.motion.widget.MotionLayout>(R.id.mainMotionLayout) ?: return@runCatching
         val small = a.supportFragmentManager.findFragmentById(R.id.container).let { it == null || (it as? com.github.libretube.ui.fragments.PlayerFragment)?.isMini == true }
         fun all(x: View) { x.forceLayout(); if (x is ViewGroup) for (i in 0 until x.childCount) all(x.getChildAt(i)) }
         all(m)
-        if (m.width > 0) { m.measure(View.MeasureSpec.makeMeasureSpec(m.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(m.height, View.MeasureSpec.EXACTLY)); m.layout(m.left, m.top, m.right, m.bottom) }
+        val p = m.parent as? View; val w = p?.width ?: 0; val h = p?.height ?: 0
+        if (w > 0 && h > 0) { m.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); m.layout(0, 0, w, h) }
         m.requestLayout(); if (small) { m.progress = .98f; m.progress = 1f }
     }
 

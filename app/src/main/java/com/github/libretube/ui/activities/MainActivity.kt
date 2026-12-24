@@ -724,13 +724,18 @@ class MainActivity : AbstractPlayerHostActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (away != 0L) { away = 0L; settleSoon() }
         // LUMEN TUBIO: always a black app, whatever the phone's theme is
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = com.github.libretube.ui.tubio.T.light; isAppearanceLightNavigationBars = com.github.libretube.ui.tubio.T.light
         }
     }
 
-    override fun onPictureInPictureModeChanged(on: Boolean, newConfig: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, newConfig); music?.pip(on) }
+    override fun onPictureInPictureModeChanged(on: Boolean, newConfig: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, newConfig); music?.pip(on); com.github.libretube.music.VGuard.note(if (on) "janelinha" else "saiu da janelinha"); if (!on) settleSoon() }
+    /** back from the little window or from the background: the screen measures itself again, whatever the player is doing at that moment */
+    private fun settleSoon() { if (!this::binding.isInitialized) return; for (t in listOf(60L, 350L, 1000L)) binding.root.postDelayed({ if (!isDestroyed && !isInPictureInPictureMode) music?.guard?.settle(true) }, t) }
+    private var away = 0L
+    override fun onStop() { super.onStop(); away = android.os.SystemClock.elapsedRealtime() }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

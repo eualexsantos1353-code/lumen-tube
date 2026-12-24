@@ -148,7 +148,7 @@ object Mus {
         index = k; atEnd = false; error = null; wanted = true
         if (!same) { clip = null; lyrics = null }
         clipSound = false; clipMode = keepClip && clipMode; startMs = ms
-        side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel(); fix?.cancel(); stuckAt = 0
+        side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel(); fix?.cancel(); stuckAt = SystemClock.elapsedRealtime()
         if (!same) image.release()
         starting(); service ?: startService()
         val next = ready?.takeIf { readyFor == s.id && ms == 0L && it.p.playerError == null }
@@ -380,7 +380,7 @@ object Mus {
                     val ok = try { withTimeoutOrNull(25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
                     if (!ok) { VTrail.add("tentativa $fixes: ${d.p.playerError?.errorCodeName ?: "demorou"} ${d.p.playerError?.cause?.message.orEmpty()}"); drop(d); continue }
                     if (song?.id != s.id || cur !== old) { drop(d); return@launch }
-                    VTrail.add("voltou em ${at / 1000}s na tentativa $fixes"); loading = false; stuckAt = 0
+                    VTrail.add("voltou em ${at / 1000}s na tentativa $fixes"); loading = false; stuckAt = SystemClock.elapsedRealtime()
                     swap(d, wanted, 0L); image.follow(); bump(); save(); return@launch
                 }
             } finally { runCatching { lock?.release() }; if (job?.isActive != true && (cur === old || cur == null)) { loading = false; bump() } }
