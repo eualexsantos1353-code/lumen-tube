@@ -97,7 +97,7 @@ object VLive {
 
     // ---------------------------------------------------------------------------------------------------------------- asking
     class Session(private val videoId: String, s: Streams, maxHeight: Int) {
-        private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+        private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(7, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
         private val segMs = (s.liveSeconds ?: 5).coerceIn(1, 15) * 1000L
         @Volatile private var url = s.serverAbrStreamingUrl!!
         @Volatile private var config: ByteString = decode(s.videoPlaybackUstreamerConfig!!)
@@ -218,7 +218,8 @@ object VLive {
                         room.release(); if (closed || e is Over) throw e
                         note("${name()}: ${e.message?.take(50) ?: e.javaClass.simpleName}")
                         // a call that hangs says the address is bad sooner than the clock does
-                        if (++errors >= 3) { errors = 0; quiet = System.currentTimeMillis(); if (type == VIDEO) lower(); renew(epoch, "${name()} sem resposta"); continue }
+                        errors += if (e is InterruptedIOException) 2 else 1
+                        if (errors >= 3) { errors = 0; quiet = System.currentTimeMillis(); if (type == VIDEO) lower(); renew(epoch, "${name()} sem resposta"); continue }
                         nap(400L * errors); continue
                     }
                     if (news > 0) {

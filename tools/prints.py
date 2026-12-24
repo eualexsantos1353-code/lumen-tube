@@ -634,7 +634,11 @@ def pac13():
     def onde(): return sh("dumpsys activity top | grep -c PlayerFragment").strip()
     start("cheio", 9); sh("input tap 540 900"); time.sleep(.5); shot("q0-abrindo"); time.sleep(4); shot("q1-aberto"); say("TOCANDO", toca())
     tap("Pausar", wait=1.5); shot("q2-pausado"); say("PAUSADO", toca()); tap("Assistir", wait=2); say("VOLTOU", toca()); sh("input keyevent 127")
-    lk("https://youtu.be/demo0000096", 8); sh("input keyevent 127"); shot("q3-selo"); tap("Traduzido", wait=1.5); shot("q3-original")
+    subprocess.run(["adb", "logcat", "-c"])
+    # another card while the first one is small in the corner
+    back(); time.sleep(1); sh("input tap 540 1300"); time.sleep(4); shot("q2-outro-cartao"); say("OUTRO", toca()); sh("input keyevent 127")
+    say(subprocess.run(["adb", "logcat", "-d", "-v", "brief", "*:I"], capture_output=True, text=True).stdout[-3500:]); subprocess.run(["adb", "logcat", "-c"])
+    lk("https://youtu.be/demo0000096", 8); sh("input keyevent 127"); shot("q3-selo"); say("\n".join(l for l in subprocess.run(["adb", "logcat", "-d", "-v", "brief"], capture_output=True, text=True).stdout.splitlines() if re.search(r"Vibe|libretube|OnlinePlayer|PlayerFragment|ExoPlayer|System.err|MediaSession|Exception", l))[-6000:]); tap("Traduzido", wait=1.5); shot("q3-original")
     lk("https://youtu.be/demo0000095", 8); sh("input keyevent 127"); shot("q4-sem-conferir")
     lk("https://youtu.be/demo0000094", 8); sh("input keyevent 127"); shot("q5-brasileiro")
     # lock, in the full screen

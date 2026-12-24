@@ -286,6 +286,8 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     @CallSuper
     open fun navigateVideo(videoId: String) {
+        // from here on: emptying the player reports "ended", which must not call the next video
+        isTransitioning = true
         sponsorBlockSegments = emptyList()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }

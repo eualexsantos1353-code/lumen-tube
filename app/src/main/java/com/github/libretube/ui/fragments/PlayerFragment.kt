@@ -364,7 +364,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 page.failed()
                 // small in the corner there is no room for the notice: it goes in the white pill instead
                 if (binding.playerMotionLayout.progress > 0.5f) requireContext().tToast(said)
-                errorNoticeRetryButton.isVisible = true
+                errorNoticeRetryButton.isVisible = true; errorNoticeRetryButton.text = "Tentar de novo"
                 // held: the reason goes to the clipboard, never to the screen
                 errorNoticeRetryButton.setOnLongClickListener { b ->
                     val code = error.errorCodeName
@@ -1368,7 +1368,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     fun playVideo(videoId: String) {
         // a Short opened while something else was playing
         if (shorts == null && com.github.libretube.ui.tubio.TShorts.waiting) enterShorts()
-        loadedId = null
+        loadedId = null; Log.i("Vibe", "abrir $videoId")
         // opened from a card while another one was playing: what the card knows shows up at once
         com.github.libretube.ui.tubio.TPlay.item?.takeIf { shorts == null && it.url?.toID() == videoId && page.current?.url?.toID() != videoId }?.let {
             page.preview(videoId, it); showCover(false)

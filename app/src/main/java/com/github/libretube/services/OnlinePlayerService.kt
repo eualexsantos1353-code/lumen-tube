@@ -128,6 +128,10 @@ open class OnlinePlayerService : AbstractPlayerService() {
         liveRetrying = true
         liveJob = scope.launch {
             kotlinx.coroutines.delay(longArrayOf(300, 3_000, 7_000)[liveTries - 1])
+            // the phone itself has no connection (a tunnel, an elevator): waits for it, up to two minutes, without spending a try
+            var gone = 0
+            while (gone < 120 && !com.github.libretube.helpers.NetworkHelper.isNetworkAvailable(this@OnlinePlayerService)) { if (gone == 0) com.github.libretube.player.VLive.note("sem internet"); gone += 2; kotlinx.coroutines.delay(2_000) }
+            if (gone in 1..119) liveTries = 1
             val r = scope.async(Dispatchers.IO) { runCatching { MediaServiceRepository.instance.getStreams(id) } }
             val s = kotlinx.coroutines.withTimeoutOrNull(30_000) { r.await() }?.getOrElse { com.github.libretube.player.VLive.note("sem resposta: ${it.message?.take(70)}"); null }
             if (videoId != id) return@launch
