@@ -484,6 +484,8 @@ class VibePageFragment : MScreen() {
             vSwitch("Fila inteligente", "Continuar com parecidas quando a fila acabar", V.smart) { Mus.setSmart(it) }
             vSwitch("Loop na arte", "O clipe roda atrás do player, sem som. Só no Wi-Fi", V.loop) { V.loop = it; Mus.image.follow() }
             vLink("Equalizador", V.preset) { host?.page("extras") }
+            if (VTrail.any) vLink("A música parou sozinha?", "Copia o motivo pra colar na conversa. Não leva link nem nada da sua conta") {
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Vibe", VTrail.text())); ctx.tToast("Copiado. É só colar na conversa") }
         }, MATCH) })
 
     private fun retro() {

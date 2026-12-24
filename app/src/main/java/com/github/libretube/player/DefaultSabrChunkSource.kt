@@ -341,8 +341,8 @@ class DefaultSabrChunkSource(
         }
         // Workaround for missing segment at the end of the period
         if (chunk is MediaChunk
-            && loadErrorInfo.exception is InvalidResponseCodeException
-            && (loadErrorInfo.exception as InvalidResponseCodeException).responseCode == 404
+            && ((loadErrorInfo.exception as? InvalidResponseCodeException)?.responseCode == 404
+                || loadErrorInfo.exception.cause is SabrClient.LastPiece)
         ) {
             val representationHolder =
                 representationHolders[trackSelection.indexOf(chunk.trackFormat)]

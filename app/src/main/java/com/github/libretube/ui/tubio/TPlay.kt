@@ -17,6 +17,8 @@ object TPlay {
     fun consumeHold(): Boolean = hold.also { hold = false }
     val holding get() = hold
     fun release() { hold = false }
+    /** the app was rebuilt by Android: the video comes back still, waiting for "Assistir" */
+    fun still() { hold = true }
     fun flip() { hold = !hold }
 
     /** the card that was tapped: its cover and title show up at once, before the page loads */

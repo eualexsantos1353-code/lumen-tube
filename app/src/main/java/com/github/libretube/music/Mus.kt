@@ -148,10 +148,10 @@ object Mus {
         index = k; atEnd = false; error = null; wanted = true
         if (!same) { clip = null; lyrics = null }
         clipSound = false; clipMode = keepClip && clipMode; startMs = ms
-        side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel()
+        side?.cancel(); prep?.cancel(); job?.cancel(); syncJob?.cancel(); fix?.cancel(); stuckAt = 0
         if (!same) image.release()
         starting(); service ?: startService()
-        val next = ready?.takeIf { readyFor == s.id && ms == 0L }
+        val next = ready?.takeIf { readyFor == s.id && ms == 0L && it.p.playerError == null }
         if (next != null) { ready = null; readyFor = null; swap(next, true, if (auto) fadeFor() else 0L); after(s); bump(); save(); return }
         drop(ready); ready = null; readyFor = null
         loading = true; cur?.p?.pause(); bump() // "loading" first: this pause is not the user's
@@ -176,7 +176,8 @@ object Mus {
     fun resume() {
         val c = cur
         if (song == null) return
-        if (c == null || error != null) { go(index, startMs); return }
+        if (c == null || error != null) { val at = startMs; error = null; go(index, at); return }
+        if (c.p.playerError != null && !fixing) { wanted = true; starting(); service ?: startService(); service?.attach(); recover("tocou de novo"); tick(); return }
         wanted = true; starting(); service ?: startService(); service?.attach()
         if (atEnd) { atEnd = false; c.p.seekTo(0) }
         c.p.play(); image.follow(); tick(); bump()
@@ -288,7 +289,8 @@ object Mus {
     private fun ExoPlayer.source(id: String, s: Streams?, file: String?, meta: MediaMetadata) {
         fun item(uri: android.net.Uri, mime: String?) = MediaItem.Builder().setMediaId(id).setUri(uri).setMimeType(mime).setMediaMetadata(meta).build()
         when {
-            TDemo.on -> { setMediaItem(item("asset:///demo/v.mp4".toUri(), null)); repeatMode = Player.REPEAT_MODE_ONE }
+            TDemo.on && TDemo.site?.startsWith("http") == true -> setMediaItem(item(TDemo.site!!.toUri(), null))
+            TDemo.on && s == null -> { setMediaItem(item("asset:///demo/v.mp4".toUri(), null)); repeatMode = Player.REPEAT_MODE_ONE }
             file != null -> setMediaItem(item(file.toUri(), null))
             s == null -> error("sem fonte")
             s.serverAbrStreamingUrl != null && s.videoPlaybackUstreamerConfig != null ->
@@ -303,7 +305,7 @@ object Mus {
 
     private suspend fun deck(s: Song, source: String, ms: Long): Deck {
         val file = if (TDemo.on) null else if (s.local) VLocal.uri(s.id).toString() else MLib.soundFile(source)
-        val st = if (file != null || TDemo.on) null else load(source)
+        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source)
         val p = build(false)
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
         if (ms > 0) p.seekTo(ms)
@@ -325,6 +327,7 @@ object Mus {
             if (old.p.isPlaying) { fading += old to SystemClock.elapsedRealtime(); if (fade > 0) d.p.volume = 0f } else drop(old)
         }
         if (play) d.p.play()
+        if (d.p.playerError != null) handler.post { if (cur === d) recover("já veio com erro") }
         Sound.apply()
         service?.attach()
         tick()
@@ -344,15 +347,59 @@ object Mus {
             if (wanted != on && !loading) { wanted = on; if (on) { starting(); image.follow() } else image.pause(); bump() }
         }
         override fun onPlayerError(e: PlaybackException) {
-            val s = song ?: return
-            // an address that expired is asked again once, from the same point
-            if (retried != s.id) { retried = s.id; streams.remove(cur?.source); val at = position; drop(cur); cur = null; go(index, at) } else fail(e.errorCodeName)
+            recover("${e.errorCodeName} ${e.cause?.message.orEmpty()}")
         }
     }
-    private var retried: String? = null
+
+    // ---------------- the sound stopped by itself: put it back at the same point ----------------
+    private var fix: Job? = null; private var fixes = 0; private var fixAt = 0L; private var fixOf: String? = null
+    /** it is trying to put the sound back */
+    val fixing get() = fix?.isActive == true
+    private fun recover(why: String) {
+        val s = song ?: return; if (fixing) return
+        val old = cur; val at = position; startMs = at
+        VTrail.add("música parou em ${at / 1000}s de ${duration / 1000}s: $why" + if (offline) " (sem internet)" else "")
+        if (!wanted) return
+        // so close to the end that there is nothing left to put back: the next one
+        if (duration > 30_000 && at > duration - 3_000 && !clipSound) { if (repeat == 2) go(index) else next(auto = true); return }
+        // it went on for a while since the last time: this is a new problem, with all the tries again
+        if (fixOf != s.id || at > fixAt + 8_000) fixes = 0
+        fixOf = s.id; fixAt = at; loading = true; bump()
+        val from = old?.source ?: s.id
+        val lock = runCatching { app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "vibe:musica").apply { setReferenceCounted(false); acquire(15 * 60_000L) } }.getOrNull()
+        fix = scope.launch {
+            try {
+                while (wanted && song?.id == s.id && cur === old) {
+                    var waited = 0
+                    if (offline && !com.github.libretube.helpers.VOff.on) { app.tToast("A internet caiu. A música volta sozinha quando ela voltar"); while (offline && waited < 600 && wanted) { delay(1000); waited++ } }
+                    if (offline || fixes >= TRIES.size) { VTrail.add("desistiu depois de $fixes tentativas"); drop(old); if (cur === old) cur = null; startMs = at; lost(); return@launch }
+                    delay(TRIES[fixes++]); if (!wanted || song?.id != s.id || cur !== old) return@launch
+                    streams.remove(from)
+                    val d = try { deck(s, from, at) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
+                    val ok = try { withTimeoutOrNull(25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
+                    if (!ok) { VTrail.add("tentativa $fixes: ${d.p.playerError?.errorCodeName ?: "demorou"} ${d.p.playerError?.cause?.message.orEmpty()}"); drop(d); continue }
+                    if (song?.id != s.id || cur !== old) { drop(d); return@launch }
+                    VTrail.add("voltou em ${at / 1000}s na tentativa $fixes"); loading = false; stuckAt = 0
+                    swap(d, wanted, 0L); image.follow(); bump(); save(); return@launch
+                }
+            } finally { runCatching { lock?.release() }; if (job?.isActive != true && (cur === old || cur == null)) { loading = false; bump() } }
+        }
+    }
+    private fun lost() { loading = false; wanted = false; error = "Não deu pra continuar essa música. Confere a internet e toca no play"; app.tToast(error!!); save(); bump() }
+    private val TRIES = listOf(0L, 1_000L, 2_000L, 4_000L, 8_000L, 12_000L, 20_000L, 30_000L)
+
+    /** playing in name only: the point of the song doesn't move and nothing new comes. Looked at all the time while it plays */
+    private var stuckAt = 0L; private var stuckPos = -1L; private var stuckGot = -1L
+    private fun moving(p: ExoPlayer, now: Long) {
+        val still = wanted && !loading && !atEnd && !fixing && p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && p.playbackState != Player.STATE_ENDED && !TDemo.quiet
+        if (!still || p.currentPosition != stuckPos || p.playbackState == Player.STATE_BUFFERING && p.bufferedPosition != stuckGot) { stuckAt = now; stuckPos = p.currentPosition; stuckGot = p.bufferedPosition; return }
+        if (now - stuckAt > if (p.playbackState == Player.STATE_READY) 10_000 else 20_000) { stuckAt = now; recover(if (p.playerError != null) "erro calado" else if (p.playbackState == Player.STATE_READY) "som travado" else "esperando sem receber") }
+    }
 
     private fun ended() {
         if (cur?.p?.playbackState != Player.STATE_ENDED) return
+        // the sound ended long before the song: it was cut, it isn't the end
+        cur?.let { c -> if (!TDemo.on && c.p.duration > 20_000 && c.p.currentPosition < c.p.duration - 6_000) { recover("acabou antes da hora"); return } }
         if (sleepAt < 0) { sleepAt = 0; stopAtEnd(); app.tToast("Dormir: música pausada"); return }
         if (repeat == 2) { cur?.p?.seekTo(0); cur?.p?.play(); return }
         next(auto = true)
@@ -419,6 +466,7 @@ object Mus {
                 }
             } else if (c.p.volume < 1f) c.p.volume = 1f
             if (sleepAt > 0 && now >= sleepAt) { sleepAt = 0; pause(); app.tToast("Dormir: música pausada") }
+            moving(c.p, now)
             val pos = c.p.currentPosition; val dur = c.p.duration
             if (c.p.isPlaying) {
                 VStats.tick()
@@ -558,7 +606,7 @@ object Mus {
     }
 
     /** taken away with the notification or by closing the mini player */
-    fun stop() {
+    fun stop() { fix?.cancel();
         save(); wanted = false; loading = false
         job?.cancel(); side?.cancel(); prep?.cancel(); syncJob?.cancel(); image.release(); endFades()
         drop(ready); ready = null; readyFor = null; drop(cur); cur = null

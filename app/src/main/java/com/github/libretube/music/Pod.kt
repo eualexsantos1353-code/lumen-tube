@@ -394,7 +394,22 @@ object Pod {
         }
         override fun onIsPlayingChanged(on: Boolean) { if (on) tick() else savePoint(); bump() }
         override fun onPlayWhenReadyChanged(on: Boolean, r: Int) { if (on != wanted) { wanted = on; if (on) { Now.pod = true; Mus.yieldTo() }; bump() } }
-        override fun onPlayerError(e: PlaybackException) { startMs = position; savePoint(); drop(); fail() }
+        override fun onPlayerError(e: PlaybackException) { val x = ep; startMs = position; savePoint(); val again = wanted; drop(); VTrail.add("episódio parou em ${startMs / 1000}s: ${e.errorCodeName}"); if (again && x != null) back(x) else fail() }
+    }
+    private var backs = 0; private var backAt = 0L
+    /** the sound fell: waits for the internet and goes on from the same point */
+    private fun back(e: Episode) {
+        if (startMs > backAt + 8_000 || startMs < backAt - 8_000) backs = 0
+        backAt = startMs; loading = true; bump()
+        job = scope.launch {
+            var n = 0; val gone = com.github.libretube.helpers.VOff.none && !com.github.libretube.helpers.VOff.on
+            if (gone) app.tToast("A internet caiu. O episódio volta sozinho quando ela voltar")
+            while (com.github.libretube.helpers.VOff.none && n < 600 && wanted) { kotlinx.coroutines.delay(1000); n++ }
+            if (!wanted) { loading = false; bump(); return@launch }
+            if (com.github.libretube.helpers.VOff.none || backs >= 7) { fail(); return@launch }
+            kotlinx.coroutines.delay(listOf(300L, 1000, 2000, 4000, 8000, 15_000, 25_000)[backs++])
+            val left = sleepAt; if (ep?.id == e.id && wanted) { ep = null; scope.launch { play(e, from); sleepAt = left } }
+        }
     }
     private fun ended() {
         val e = ep ?: return

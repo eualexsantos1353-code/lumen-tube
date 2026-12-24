@@ -723,7 +723,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         PictureInPictureCompat.setPictureInPictureParams(activity, pipParams)
     }
 
-    private val KEY_MINI = "tubio_mini"
+    val isMini get() = arguments?.getBoolean(KEY_MINI) == true
     private var miniStyle: Boolean? = null
 
     /** the small player is a rounded dark card floating over the bar */
@@ -1732,4 +1732,5 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     override fun isVideoLive(): Boolean {
         return ::streams.isInitialized && streams.isLive
     }
+    companion object { const val KEY_MINI = "tubio_mini" }
 }

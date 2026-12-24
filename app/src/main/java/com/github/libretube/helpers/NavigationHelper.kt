@@ -164,12 +164,14 @@ object NavigationHelper {
         context: Context,
         playerData: PlayerData,
         alreadyStarted: Boolean = false,
+        mini: Boolean = false,
     ) {
         val activity = ContextHelper.unwrapActivity<BaseActivity>(context)
 
         val bundle = bundleOf(
             IntentData.playerData to playerData,
             IntentData.alreadyStarted to alreadyStarted,
+            com.github.libretube.ui.fragments.PlayerFragment.KEY_MINI to mini,
         )
         activity.supportFragmentManager.commitNow(allowStateLoss = true) {
             replace<PlayerFragment>(R.id.container, args = bundle)

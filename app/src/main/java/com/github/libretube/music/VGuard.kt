@@ -52,10 +52,12 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
     fun look() {
         if (a.isFinishing || a.isInPictureInPictureMode || !a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { empty = 0; return }
         val v = a.findViewById<View>(R.id.fragment)
-        if (v == null || v.width == 0 || shown(v)) { if (empty > 0 && tried > 0) note("voltou na tentativa $tried"); empty = 0; tried = 0; return }
+        val flat = v != null && (v.width == 0 || v.height == 0 || a.findViewById<View>(R.id.bottomNav)?.height == 0)
+        if (v == null || !flat && shown(v)) { if (empty > 0 && tried > 0) note("voltou na tentativa $tried"); empty = 0; tried = 0; return }
         if (++empty < 3) return
         empty = 0; tried++
         if (tried == 1) write(v)
+        settle()
         runCatching { heal() }.onFailure { note("tentativa $tried: ${it.javaClass.simpleName} ${it.message?.take(80)}") }
     }
 
@@ -71,6 +73,17 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
             "telas " + m?.fragments?.joinToString { it.javaClass.simpleName + " " + it.lifecycle.currentState + " vista " + (it.view != null) + " posta " + it.isAdded + " saindo " + it.isRemoving + " escondida " + it.isHidden + " presa " + (it.view?.parent != null) } +
             "\nresto " + a.supportFragmentManager.fragments.joinToString { it.javaClass.simpleName + " " + it.lifecycle.currentState } + tree(v, 0) + "\n" + synchronized(VGuard) { steps.joinToString("\n") }
         PreferenceHelper.putString(KEY, t.take(6000)); android.util.Log.e("VibeVazia", t)
+    }
+
+    /** the layout that holds the tabs, the bar and the video measures everything again, now, and goes to the right end of its movement */
+    fun settle() = runCatching {
+        note("conserto: medir de novo")
+        val m = a.findViewById<androidx.constraintlayout.motion.widget.MotionLayout>(R.id.mainMotionLayout) ?: return@runCatching
+        val small = a.supportFragmentManager.findFragmentById(R.id.container).let { it == null || (it as? com.github.libretube.ui.fragments.PlayerFragment)?.isMini == true }
+        fun all(x: View) { x.forceLayout(); if (x is ViewGroup) for (i in 0 until x.childCount) all(x.getChildAt(i)) }
+        all(m)
+        if (m.width > 0) { m.measure(View.MeasureSpec.makeMeasureSpec(m.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(m.height, View.MeasureSpec.EXACTLY)); m.layout(m.left, m.top, m.right, m.bottom) }
+        m.requestLayout(); if (small) { m.progress = .98f; m.progress = 1f }
     }
 
     private fun heal() {

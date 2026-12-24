@@ -25,14 +25,14 @@ object VSkip {
     private fun read(): Map<String, SbSkipOptions> {
         // the single switch of before, turned off, means "nothing" for every kind
         if (!PreferenceHelper.getBoolean("sb_enabled_key", true)) {
-            kinds.forEach { PreferenceHelper.putString("${it.key}_category", SbSkipOptions.OFF.name) }
+            kinds.forEach { PreferenceHelper.putString("vibe_part_${it.key}", SbSkipOptions.OFF.name) }
             PreferenceHelper.putBoolean("sb_enabled_key", true)
         }
-        return kinds.associate { k -> k.key to (runCatching { SbSkipOptions.valueOf(PreferenceHelper.getString("vibe_skip_${k.key}", PreferenceHelper.getString("${k.key}_category", k.first.name)).uppercase()) }.getOrNull() ?: k.first) }
+        return kinds.associate { k -> k.key to (runCatching { SbSkipOptions.valueOf(PreferenceHelper.getString("vibe_part_${k.key}", k.first.name).uppercase()) }.getOrNull() ?: k.first) }
     }
     /** 0 Pular, 1 Botão, 2 Não fazer nada */
     fun mode(key: String) = when (config[key]) { SbSkipOptions.AUTOMATIC, SbSkipOptions.AUTOMATIC_ONCE -> 0; SbSkipOptions.MANUAL -> 1; else -> 2 }
-    fun mode(key: String, m: Int) { PreferenceHelper.putString("vibe_skip_$key", listOf(SbSkipOptions.AUTOMATIC, SbSkipOptions.MANUAL, SbSkipOptions.OFF)[m].name); kept = null }
+    fun mode(key: String, m: Int) { PreferenceHelper.putString("vibe_part_$key", listOf(SbSkipOptions.AUTOMATIC, SbSkipOptions.MANUAL, SbSkipOptions.OFF)[m].name); kept = null }
 
     // ---- what the service has just jumped, for the "Voltar" on the screen
     /** the part that the user went back to: it plays until it ends */

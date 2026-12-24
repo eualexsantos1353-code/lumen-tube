@@ -1,5 +1,6 @@
 package com.github.libretube.ui.activities
 
+import com.github.libretube.extensions.parcelable
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
@@ -112,7 +113,34 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    /** what was open when Android took the app out of the memory */
+    private var left: Bundle? = null
+    private var fresh = false
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean(SAME, isChangingConfigurations)
+        runOnPlayerFragment { arguments?.let { out.putParcelable(LEFT, it.parcelable<PlayerData>(IntentData.playerData)?.copy(videoId = getVideoId(), timestamp = 0L)); out.putBoolean(LEFT_MINI, isMini) }; true }
+    }
+    /** the pieces of the old screen are not put back one by one (see onCreate) */
+    override fun onRestoreInstanceState(old: Bundle) { if (!fresh) super.onRestoreInstanceState(old) }
+    /** the video that was open comes back, waiting for a touch, only once the bar has its place */
+    private fun bringBack() {
+        val b = left ?: return; left = null
+        val data = b.parcelable<PlayerData>(LEFT) ?: return; val mini = b.getBoolean(LEFT_MINI)
+        fun go() { if (isDestroyed || supportFragmentManager.isStateSaved || supportFragmentManager.findFragmentById(R.id.container) != null) return
+            com.github.libretube.ui.tubio.TPlay.item = null
+            NavigationHelper.openVideoPlayerFragment(this, data, mini = mini); com.github.libretube.ui.tubio.TPlay.still() }
+        fun wait(n: Int) { binding.root.postDelayed({ if (binding.bottomNav.height > 0 && binding.fragment.height > 0 || n > 40) go() else wait(n + 1) }, 60) }
+        wait(0)
+    }
+
+    override fun onCreate(old: Bundle?) {
+        // VIBE: after a while away Android throws the screen out and gives its pieces back when the user returns. The small player came
+        // back before the bar had a size, the layout that moves the two never finished, and everything stayed black. So the
+        // screen is built from the beginning, in the mode where it was; only a change made by the app itself (theme) keeps the pieces.
+        fresh = old != null && !old.getBoolean(SAME) && !(BuildConfig.DEBUG && java.io.File(filesDir, "jeito_antigo").exists())
+        if (fresh) left = old
+        val savedInstanceState = old.takeIf { !fresh }
         installSplashScreen()
         // the gesture of going back prepares the screen under this one before the finger lets go; interrupted, it could leave none
         androidx.fragment.app.FragmentManager.enablePredictiveBack(false)
@@ -283,7 +311,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         setupSubscriptionsBadge()
 
-        loadIntentData()
+        if (fresh) { com.github.libretube.music.VGuard.note("tela refeita"); bringBack() } else loadIntentData()
 
         showUserInfoDialogIfNeeded()
     }
@@ -719,6 +747,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         this.intent = intent
         // tests: episodes of a pretend site, also some that the phone's download manager left waiting
         if (BuildConfig.DEBUG) intent.getStringExtra("vibe_pod")?.let { u -> com.github.libretube.music.PLib.test(this, u); return }
+        if (BuildConfig.DEBUG) intent.getStringExtra("vibe_site")?.let { u -> com.github.libretube.ui.tubio.TDemo.site = u.takeIf { it.length > 5 }; return }
         if (BuildConfig.DEBUG) intent.getStringExtra("vibe_vazia")?.let { music?.guard?.spoil(it.toInt()); return }
         loadIntentData()
     }
@@ -800,6 +829,7 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     companion object {
+        private const val SAME = "vibe_same"; private const val LEFT = "vibe_left"; private const val LEFT_MINI = "vibe_left_mini"
         const val MINIMUM_SCREEN_SIZE_TABLET = 600
     }
 }

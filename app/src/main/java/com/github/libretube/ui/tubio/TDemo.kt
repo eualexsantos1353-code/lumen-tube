@@ -24,6 +24,9 @@ object TDemo {
     @JvmField var empty = false
     val on: Boolean get() = BuildConfig.DEBUG && enabled
 
+    /** tests: the music comes from a pretend site that fails on purpose */
+    @Volatile var site: String? = null
+    val quiet get() = on && site == null
     private const val H = 3_600_000L
     private const val D = 24 * H
     private val ch = listOf("Play DMF" to 6_200_000L, "Tips Official" to 12_800_000L, "Canal da Maria" to 4_300_000L, "Rito Riba" to 7_100_000L,
@@ -79,9 +82,12 @@ object TDemo {
     /** 096: YouTube translated the title of the list; 095: the same, but the original can't be checked; 094: Brazilian video whose page comes in English */
     fun card(id: String) = when (id.takeLast(3)) { "096", "095", "097" -> "Como construir uma casinha de madeira no meio da floresta"; "094" -> "O dia em que a gente construiu uma casa de madeira"; else -> null }?.let { item(3).copy(url = id, title = it) }
     fun original(id: String): String? = when (id.takeLast(3)) { "095" -> null; "094" -> "O dia em que a gente construiu uma casa de madeira"; "096", "097" -> HOUSE; else -> null }
-    fun crowd(id: String): String? = when (id.takeLast(3)) { "002" -> "Clipe de Dai Dai: a dança da praia"; "096" -> "How a small house is built from fallen trees"; "003" -> "Testei o controle por 80 horas: o que melhorou"; else -> null }
+    fun crowd(id: String): String? = when (id.takeLast(3)) { "004" -> "O que mudou hoje e o que vem amanhã";  "002" -> "Clipe de Dai Dai: a dança da praia"; "096" -> "How a small house is built from fallen trees"; "003" -> "Testei o controle por 80 horas: o que melhorou"; else -> null }
     fun segments() = listOf(Triple("sponsor", 14f, 60f), Triple("selfpromo", 90f, 160f), Triple("interaction", 200f, 230f), Triple("outro", 860f, 905f)).map { (k, a, b) -> com.github.libretube.api.obj.Segment(uuid = k, actionType = "skip", category = k, locked = 0, segment = listOf(a, b), videoDuration = 910.0, votes = 1) }
     fun streams(videoId: String): Streams {
+        site?.takeIf { it.startsWith("sabr:") && videoId.startsWith("demom") }?.let { u -> return Streams(title = "Música de teste", description = "", uploader = "Teste", uploaderUrl = "", uploaderAvatar = "", thumbnailUrl = "", category = "", uploaderVerified = false, duration = 120,
+            serverAbrStreamingUrl = u.substring(5) + "/sabr?x=${++turn}&v=$videoId", videoPlaybackUstreamerConfig = "QUJD", videoStreams = emptyList(),
+            audioStreams = listOf(com.github.libretube.api.obj.PipedStream(itag = 140, mimeType = "audio/mp4", codec = "mp4a.40.2", bitrate = 128_000, lastModified = 1L, quality = "128", format = "M4A"))) }
         if (videoId.takeLast(3) in listOf("094", "095", "096", "097")) { strict = videoId.endsWith("097"); return streams("demo0000099").apply { title = HOUSE } }
         val i = videoId.removePrefix("demo").toIntOrNull()?.coerceIn(v.indices) ?: 1
         val x = item(i)
