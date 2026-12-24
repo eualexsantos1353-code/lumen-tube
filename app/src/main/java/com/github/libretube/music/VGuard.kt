@@ -26,7 +26,9 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
         var healed = 0; private set
     }
     private var empty = 0; private var tried = 0
-    private val host get() = a.supportFragmentManager.findFragmentById(R.id.fragment) as? NavHostFragment
+    /** kept from the start: once off the window it can't be found by its place */
+    private val kept = a.supportFragmentManager.findFragmentById(R.id.fragment) as? NavHostFragment
+    private val host get() = a.supportFragmentManager.findFragmentById(R.id.fragment) as? NavHostFragment ?: kept
     private fun name(id: Int?) = id?.let { runCatching { a.resources.getResourceEntryName(it) }.getOrNull() } ?: "nada"
 
     init {
@@ -55,7 +57,8 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
 
     /** only the test build: leaves the screen empty in the ways that could happen */
     fun spoil(how: Int) { val m = host!!.childFragmentManager; val f = m.fragments.last()
-        when (how) { 1 -> f.view!!.visibility = View.INVISIBLE; 2 -> m.beginTransaction().remove(f).commitNowAllowingStateLoss(); 3 -> a.supportFragmentManager.beginTransaction().detach(host!!).commitNowAllowingStateLoss() } }
+        when (how) { 1 -> f.view!!.visibility = View.INVISIBLE; 2 -> m.beginTransaction().remove(f).commitNowAllowingStateLoss(); 3 -> a.supportFragmentManager.beginTransaction().detach(host!!).commitNowAllowingStateLoss()
+            4 -> (a.findViewById<ViewGroup>(R.id.fragment)).removeAllViews() } }
 
     private fun write(v: View) {
         val h = host; val m = h?.childFragmentManager
@@ -68,15 +71,24 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
 
     private fun heal() {
         val id = nav.currentDestination?.id ?: R.id.homeFragment; healed++
+        val h = host; val m = a.supportFragmentManager
+        // the frame that holds the tabs came off the window: every tab is empty until it is put back
+        val loose = h == null || h.isDetached || h.view?.parent == null
         when (tried) {
-            // the view is there but was left hidden
-            1 -> { note("conserto: mostrar"); host?.childFragmentManager?.fragments?.lastOrNull()?.view?.let { it.animate().cancel(); it.visibility = View.VISIBLE; it.alpha = 1f; it.translationX = 0f; it.requestLayout() } }
+            1 -> if (loose) frame(h, m) else { note("conserto: mostrar"); h?.childFragmentManager?.fragments?.lastOrNull()?.view?.let { it.animate().cancel(); it.visibility = View.VISIBLE; it.alpha = 1f; it.translationX = 0f; it.requestLayout() } }
             // the same screen again
             2 -> { note("conserto: abrir de novo"); if (id == R.id.homeFragment) { nav.navigate(R.id.subscriptionsFragment); nav.popBackStack(R.id.homeFragment, false) } else { nav.popBackStack(R.id.homeFragment, false); nav.navigate(R.id.homeFragment) } }
+            3 -> frame(h, m)
             // the whole window again, without what was kept of it; music goes on
-            3 -> { val now = System.currentTimeMillis(); if (now - healedAt < 120_000) return; healedAt = now; note("conserto: janela nova")
-                val i = Intent(a, a.javaClass).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK); a.finish(); a.startActivity(i) }
+            4 -> { val now = System.currentTimeMillis(); if (now - healedAt < 60_000) return; healedAt = now; note("conserto: janela nova")
+                val app = a.applicationContext; val i = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
+                a.finishAndRemoveTask(); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ app.startActivity(i) }, 250) }
             else -> if (tried > 40) tried = 2
         }
+    }
+    private fun frame(h: NavHostFragment?, m: androidx.fragment.app.FragmentManager) {
+        note("conserto: moldura"); if (h == null) return
+        if (!h.isDetached) m.beginTransaction().detach(h).commitNowAllowingStateLoss()
+        m.beginTransaction().attach(h).commitNowAllowingStateLoss()
     }
 }
