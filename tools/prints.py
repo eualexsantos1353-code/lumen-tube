@@ -620,7 +620,7 @@ def pod():
     import subprocess as sp
     log = open("/tmp/site.txt", "w"); sv = sp.Popen(["python3", "tools/podsite.py"], stdout=log, stderr=log); time.sleep(6)
     act = f"{PKG}/com.github.libretube.Default"; D = f"/sdcard/Android/data/{PKG}/files/podcasts"
-    sh(f"am force-stop {PKG}"); sh(f"am start -n {act}"); time.sleep(12); sh(f"am start -n {act} --es vibe_pod http://10.0.2.2:8077"); time.sleep(2)
+    sh(f"am force-stop {PKG}"); sh(f"am start -n {act}"); time.sleep(12); tap("OK", wait=14); shot("p0"); sh(f"am start -n {act} --es vibe_pod http://10.0.2.2:8077"); time.sleep(2)
     sh("input tap 535 2213"); time.sleep(3); shot("p1"); time.sleep(12); shot("p2"); say(sh("dumpsys notification --noredact | grep -c 'Baixando podcast'"))
     sh("input keyevent 26"); time.sleep(75); say("TELA APAGADA", sh("dumpsys power | grep -m1 mWakefulness"), sh(f"md5sum {D}/*")); sh("input keyevent 82"); sh("wm dismiss-keyguard"); time.sleep(3); shot("p3")
     say("SERVICO", sh(f"dumpsys activity services {PKG} | grep -c PodService")); tap("Fora do ar", wait=3); shot("p4"); tap("Oito desvios", wait=6); shot("p5"); sv.kill()
