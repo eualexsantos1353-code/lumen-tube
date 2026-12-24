@@ -72,7 +72,8 @@ class PodHomeFragment : MScreen() {
         out += title("Seus programas", if (f.isEmpty()) null else "Ver todos") { host?.tab(R.id.podLibraryFragment) }
         if (f.isEmpty()) out += TItem.Block(keep("nofol") { pad(ctx.vEmpty("podcasts", "Nenhum programa ainda", "Segue um programa e os episódios novos dele aparecem aqui.")) })
         else out += TItem.Block(keep("shows") { TRow(ctx, 136, 12, make = { VPod(cx) }, pad = 18) { v: VPod, i -> PLib.follows.getOrNull(i)?.let { s -> v.bind(s, fresh.any { it.showId == s.id && day(it.date) == 0 && PLib.at(it.id) == null }) { host?.openShow(s) } } } }.apply { show(f.size) })
-        val seen = go?.ep?.id; fun box(t: String, l: List<Episode>) { if (l.isNotEmpty()) { out += title(t); out += TItem.Block(ctx.col { padDp(18, 0, 18, 0); l.forEach { put(VEpBox(ctx).apply { bind(it, t) }, MATCH, b = 10) } }) } }
+        val seen = go?.ep?.id
+        fun box(t: String, l: List<Episode>) { if (l.isNotEmpty()) { out += title(t); out += TItem.Block(ctx.col { padDp(18, 0, 18, 0); l.forEach { put(VEpBox(ctx).apply { bind(it, t) }, MATCH, b = 10) } }) } }
         box("Hoje", today.filter { it.id != seen }); box("Ontem", fresh.filter { day(it.date) == 1 && it.id != seen })
         if (today.isEmpty() && fresh.none { day(it.date) == 1 }) box("Últimos episódios", fresh.filter { it.id != seen }.take(4))
         out += title("Em alta", "no Brasil")
@@ -309,7 +310,8 @@ class VibePageFragment : MScreen() {
 
     private fun config() {
         val a = requireActivity() as com.github.libretube.ui.base.BaseActivity; val watch = com.github.libretube.constants.PreferenceKeys.WATCH_HISTORY_TOGGLE; val on = TubioAccount.isLoggedIn || TDemo.on
-        fun has(k: String) = com.github.libretube.helpers.PreferenceHelper.getBoolean(k, true); fun set(k: String, v: Boolean) = com.github.libretube.helpers.PreferenceHelper.putBoolean(k, v)
+        fun has(k: String) = com.github.libretube.helpers.PreferenceHelper.getBoolean(k, true)
+        fun set(k: String, v: Boolean) = com.github.libretube.helpers.PreferenceHelper.putBoolean(k, v)
         val sizes = listOf(4, 8, 16, 9999); val sizeNames = sizes.map { if (it > 1000) "Sem limite" else "$it GB" }
         page(keep("ch") { ctx.vHead("Configurações") { onBack() } },
             VGuard.report?.let { r -> group("Reparo automático") {
