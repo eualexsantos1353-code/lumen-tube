@@ -65,6 +65,15 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
 
     // ---- the card
     private val title = a.tText("", 22f, 900, G.text, 2, tracking = -.3f, lineHeight = 1.15f); private val artist = a.tText("", 14.5f, 600, G.mut, 1).apply { tap { goArtist() } }
+    private val fromIcon = a.dIcon("music", 15f, stroke = 2f); private val fromText = a.dText("", 12f, 800, lines = 1)
+    private val from = a.row { background = shape(G.inner, dp(99).toFloat()); padDp(13, 0, 13, 0); put(fromIcon, 15, 15, r = 7); put(fromText); tap { sourceSheet(); stay() } }
+    private fun sourceSheet() { val x = Mus.source() ?: return; val s = TSheet(a); s.title("De onde vem o som")
+        s.body.put(a.tText(x.said, 13.5f, 600, T.MUT, lineHeight = 1.5f), MATCH, l = 22, r = 22, b = 8)
+        listOf("Origem" to (if (x.from == "Baixada") "Baixada pelo Vibe" else x.from), "Formato" to x.format, "Taxa" to x.rate, "Profundidade" to x.bits, "Frequência" to x.hertz).forEach { (n, v) -> if (v != null) { s.body.put(View(a).apply { setBackgroundColor(T.LN) }, MATCH, 1, l = 22, r = 22)
+            s.body.put(a.row { padDp(22, 0, 22, 0); put(a.tText(n, 15f, 800, lines = 1), weight = 1f); put(a.tText(v, 14f, 600, T.MUT, 1)) }, MATCH, 50) } }
+        s.show() }
+    private fun source() { val x = Mus.source(); val t = x?.short.orEmpty(); if (fromText.text.toString() == t) return
+        fromText.text = t; from.contentDescription = "De onde vem o som: $t"; fromIcon.setTIcon(if (x?.from == "Arquivo do celular") "folder" else if (x?.from == "Baixada") "check" else "music", 15f, G.text, 2f); from.visibility = if (t.isEmpty()) INVISIBLE else VISIBLE }
     private val seek = MSeek(a, 8); private val gone = a.tText("0:00", 12f, 700, G.faint); private val remain = a.tText("", 12f, 700, G.faint)
     private val main = a.dIcon("play", 34f).apply { background = oval(T.RED); contentDescription = "Tocar ou pausar"; tap { Mus.toggle() } }
     private val heart = step("vheart", "Curtir neste celular") { Mus.song?.let { MLib.toggleLike(a, it) } }
@@ -121,6 +130,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         body = a.col {
             padDp(22, 80, 22, 22); clipToPadding = false; clipChildren = false
             put(a.row { put(a.col { put(title, MATCH); put(artist, MATCH, t = 4) }, weight = 1f, r = 12); put(heart, 48, 48, r = -8) }, MATCH)
+            put(from, WRAP, 32, t = 10)
             put(seek, MATCH, 40, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(remain) }, MATCH, t = -5)
             put(a.row { listOf(shuffle to 48, step("vprev", "Anterior") { Mus.prev() } to 48, main to 72, step("vnext", "Próxima") { Mus.next() } to 48, FrameLayout(a).apply { put(repeat, MATCH, MATCH); put(one, 16, 16, Gravity.TOP or Gravity.END, t = 6, r = 4) } to 48).forEachIndexed { i, (v, s) -> if (i > 0) put(View(a), h = 1, weight = 1f); put(v, s, s) } }, MATCH, t = 10)
             put(a.row { put(pWords, h = 50, weight = 1f); put(pDown, h = 50, weight = 1f, l = 8); put(pNext, h = 50, weight = 1f, l = 8) }, MATCH, t = 16)
@@ -259,7 +269,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         queue?.draw(); time()
     }
     private fun time() {
-        val p = Mus.position; val d = Mus.duration
+        source(); val p = Mus.position; val d = Mus.duration
         if (d > 0) { seek.fraction = p.toFloat() / d; remain.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }
         gone.text = TFmt.time(p / 1000); val l = Mus.lyrics
         if (wordsOn && l != null) {
@@ -424,9 +434,9 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         fun set(icon: String, on: Boolean, t: String = label) { (mark as ImageView).setTIcon(icon, 24f, if (on) T.ACC else T.TXT, 1.9f); name.text = t; name.setTextColor(if (on) T.ACC else T.MUT); view.contentDescription = t } }
     private val rates = listOf(1f, 1.25f, 1.5f, 2f)
     private val speed = Tool(null, "Velocidade") { Pod.speed(rates[(rates.indexOf(Pod.speed) + 1) % rates.size]) }; private val chap = Tool("list", "Capítulos") { chapOn = !chapOn; draw() }
-    private val moon = Tool("moon", "Timer") { timer() }; private val down = Tool("dlSimple", "Baixar") { Pod.ep?.let { PLib.toggleDownload(a, it); draw() } }
-    private fun timer() = MSheets.options(a, "Parar de tocar", listOfNotNull(if (Pod.sleepAt != 0L) Triple("close", "Desligar" to Pod.sleepLabel().orEmpty()) { Pod.sleep(0); a.tToast("Timer desligado") } else null) +
-        listOf(15 to "Em 15 minutos", 30 to "Em 30 minutos", 60 to "Em 1 hora").map { (m, t) -> Triple("moon", t to "") { Pod.sleep(m); a.tToast("Para em $m minutos") } } + Triple("check", "No fim deste episódio" to "") { Pod.sleep(-1); a.tToast("Para quando esse episódio acabar") })
+    private val voice = Tool("eq", "Voz") { VPodSheets.voice(a) { draw() } }
+    private val moon = Tool("moon", "Timer") { VPodSheets.timer(a) { draw() } }; private val down = Tool("dlSimple", "Baixar") { Pod.ep?.let { PLib.toggleDownload(a, it); draw() } }
+    private val cutText = a.tText("", 12.5f, 600, T.SOFT, 1); private val cut = a.row { gravity = Gravity.CENTER; put(a.tIcon("clock", 15f, T.MUT), 15, 15, r = 8); put(cutText); visibility = GONE }
     private val sleep = a.tText("", 12.5f, 800, T.ACC, 1).apply { gravity = Gravity.CENTER; visibility = GONE }
     private val chaps = a.col { background = shape(T.FLAT, dp(20).toFloat()); padDp(10, 16, 10, 10); visibility = GONE }
     private var chapOn = false; private var ticks: Job? = null; var opened = false; private set
@@ -436,7 +446,7 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 78 / 100, dp(300)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 14, g = Gravity.CENTER_HORIZONTAL)
         put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(rest) }, MATCH, t = -6)
         put(a.row { gravity = Gravity.CENTER; put(skip("back15", "Voltar 15 segundos", -15), 60, 60); put(main, 76, 76, l = 24, r = 24); put(skip("fwd15", "Avançar 15 segundos", 15), 60, 60) }, MATCH, t = 14)
-        put(a.row { listOf(speed, chap, moon, down).forEach { put(it.view, weight = 1f) } }, MATCH, t = 20); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 14)
+        put(a.row { listOf(speed, voice, chap, moon, down).forEach { put(it.view, weight = 1f) } }, MATCH, t = 20); put(cut, MATCH, t = 6); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 14)
     }
     private val scroll = object : android.widget.ScrollView(a) {
         private var y0 = 0f
@@ -460,6 +470,7 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (t == said) return; said = t; down.set(if (n == 100) "check" else if (n >= 0) "clock" else "dlSimple", n >= 0, t)
     }
     private fun time() { fetched(); val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; rest.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
+        val q = Pod.cutSay(); cutText.text = q.orEmpty(); cut.visibility = if (q == null) GONE else VISIBLE; moon.set("moon", Pod.sleepAt != 0L, Pod.sleepShort() ?: "Timer")
         val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; mark() }
     private fun mark() { if (!chapOn) return; val now = Pod.marks.indexOfLast { it.sec * 1000L <= Pod.position + 300 }; for (i in 1 until chaps.childCount) { val on = i - 1 == now; chaps.getChildAt(i).background = if (on) shape(T.red(0x29), dp(14).toFloat()) else null } }
     private var sig = ""
@@ -475,6 +486,6 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             Pod.marks.forEach { m -> chaps.put(a.row { padDp(8, 11, 8, 11); put(a.tText(TFmt.time(m.sec.toLong()), 12.5f, 800, T.ACC, 1), 58); put(a.tText(m.title, 14f, 700, lines = 2), weight = 1f); contentDescription = "Ir para ${m.title}"; tap { Pod.seek(m.sec * 1000L); if (!Pod.wanted) Pod.resume() } }, MATCH) }
         }
         (speed.mark as TextView).text = (if (Pod.speed % 1 == 0f) "${Pod.speed.toInt()}" else "${Pod.speed}".replace(".", ",")) + "x"; speed.view.contentDescription = "Velocidade ${(speed.mark as TextView).text}"
-        chap.set("list", chapOn); moon.set("moon", Pod.sleepAt != 0L); fetched(); time()
+        chap.set("list", chapOn); voice.set("eq", V.voice || V.cutOf(e.showId) > 0); fetched(); time()
     }
 }

@@ -102,19 +102,26 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     // ---------------- details ----------------
     private val title = c.tText("", 20f, 900, lines = 4, lineHeight = 1.15f, tracking = -0.2f)
     private val meta = c.tText("", 12.5f, 600, T.MUT, 2)
-    private val sealText = c.tText("Traduzido", 11f, 800, lines = 1)
-    private val seal = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); minimumHeight = dp(26); put(c.tIcon("globe", 12f, T.ACC, 2.2f), 12, 12, r = 5); put(sealText); visibility = View.GONE; tap { swap() } }
+    private val sealText = c.tText("Traduzido", 11f, 800, lines = 1); private val sealIcon = c.tIcon("globe", 12f, T.ACC, 2.2f)
+    private val seal = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); minimumHeight = dp(26); put(sealIcon, 12, 12, r = 5); put(sealText); visibility = View.GONE; tap { swap() } }
     private val avatar = TAvatar(c, 18f)
     private val name = c.tText("", 16f, 900, lines = 1)
     private val fans = c.tText("", 13f, 600, T.MUT, 1)
     private val sub = c.tText("Inscrever-se", 14f, 900, lines = 1).apply { gravity = Gravity.CENTER; padDp(18, 0, 18, 0) }
-    private val likeIcon = c.tIcon("vheart", 22f); private val likeCount = c.tText("", 13.5f, 800, lines = 1)
+    private val likeIcon = c.tIcon("vheart", 22f); private val likeCount = c.tText("", 11.5f, 800, lines = 1)
+    private val disIcon = c.tIcon("like", 21f).apply { rotation = 180f }; private val disCount = c.tText("", 11.5f, 800, lines = 1)
+    private fun thumb(icon: View, count: View, label: String, act: () -> Unit) = c.col { gravity = Gravity.CENTER; minimumWidth = dp(52); padDp(5, 0, 5, 0); put(icon, 22, 22); put(count, t = 3); contentDescription = label; tap { act() } }
+    private val disBox = thumb(disIcon, disCount, "Não gostei") { item?.let { TState.toggleDisliked(c, it) } }
+    /** the number is an estimate: it says so, always beside it */
+    private val estimate = c.row { padDp(8, 0, 8, 0); put(c.tIcon("words", 15f, T.MUT), 15, 15, r = 6); put(c.tText("Não gostei: estimativa da comunidade", 12.5f, 600, T.MUT, 1)); visibility = View.GONE
+        contentDescription = "Não gostei: estimativa da comunidade. Saber mais"; tap { estimateSheet() } }
     private val watchIcon = c.tIcon("play", 22f, BLACK)
     private val watchLabel = c.tText("Assistir", 17f, 900, BLACK, 1)
     private val actions = c.row {
         background = shape(T.V1, dp(99).toFloat()); padDp(6, 6, 6, 6)
-        put(c.row { gravity = Gravity.CENTER; padDp(12, 0, 12, 0); put(likeIcon, 22, 22); put(likeCount, l = 7); contentDescription = "Curtir"; tap { item?.let { TState.toggleLiked(c, it) } } }, WRAP, 56)
-        put(c.tIcon("dotsH", 24f).apply { contentDescription = "Mais opções"; tap { more() } }, 48, 56)
+        put(thumb(likeIcon, likeCount, "Curtir") { item?.let { TState.toggleLiked(c, it) } }, WRAP, 56)
+        put(disBox, WRAP, 56)
+        put(c.tIcon("dotsH", 22f).apply { contentDescription = "Mais opções"; tap { more() } }, 42, 56)
         put(c.row { gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat()); put(watchIcon, 22, 22, r = 9); put(watchLabel); tap { host.play() } }, h = 56, weight = 1f, l = 4)
     }
     private val desc = c.tText("", 13f, 600, T.MUT, 4, 1.38f)
@@ -138,6 +145,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             put(sub, WRAP, 42, l = 10)
         }, MATCH, l = 18, t = 10, r = 18)
         put(actions, MATCH, l = 18, t = 14, r = 18)
+        put(estimate, WRAP, 40, l = 18, t = 4)
         put(c.row { put(half("Descrição", null, desc) { descSheet() }, h = 134, weight = 1f); put(half("Comentários", talker, talk) { talkSheet() }, h = 134, weight = 1f, l = 10) }, MATCH, l = 18, t = 12, r = 18)
         put(c.row {
             padDp(18, 24, 18, 6)
@@ -175,7 +183,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             if (i.isLive) null else Triple(if (down) "check" else "dlSimple", (if (down) "Baixado" else if (id in TState.downloading) "Baixando" else "Baixar") to if (down) "Toca pra apagar deste celular" else "") { TState.toggleDownload(c, i) },
             Triple(if (saved) "check" else "bookmark", (if (saved) "Salvo" else "Salvar") to "Em Assistir mais tarde") { TState.toggleSaved(c, i) },
             Triple("plus", "Adicionar à fila" to "") { TQueue.addLast(i); c.tToast("Entrou na fila") },
-            Triple("ban", (if (dis) "Tirar o não gostei" else "Não gostei") to "") { TState.toggleDisliked(c, i) },
+            if (com.github.libretube.music.V.dislikes) null else Triple("ban", (if (dis) "Tirar o não gostei" else "Não gostei") to "Só neste celular") { TState.toggleDisliked(c, i) },
             Triple("share", "Compartilhar" to "") { host.share() },
             Triple("screen", "Qualidade" to "") { host.quality() }, Triple("speed", "Velocidade" to "") { host.speed() }, Triple("cc", "Legendas" to "") { host.captions() },
             Triple("car", "Modo carro" to "Botões grandes, só o som") { com.github.libretube.music.MHost.of(c)?.car() }))
@@ -218,18 +226,19 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     fun preview(id: String, i: StreamItem?) {
         val known = i?.takeIf { it.url?.toID() == id } ?: (if (TDemo.on) TDemo.card(id) else null) ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
         transJob?.cancel(); tr = null; original = false; ask = null; seal.visibility = View.GONE; VidTrans.use(null); waiting.clear(); waits.clear()
-        listed = known.title?.takeIf { it.isNotBlank() }; plainTitle = null
+        listed = known.title?.takeIf { it.isNotBlank() }; plainTitle = null; crowdJob?.cancel(); crowd = null; crowdPt = null; real = null; disCount.visibility = View.GONE; estimate.visibility = View.GONE
         VidTrans.of(id)?.let { if (com.github.libretube.music.V.transVideo) { tr = it; VidTrans.use(id) } }
         streams = null; related = emptyList(); talks = emptyList(); talkNext = null; talkTotal = 0; descSheet = null; talkSheet = null
         nextBox.removeAllViews(); talk.text = "Carregando…"; talker.visibility = View.GONE
         desc.text = "Carregando…"; likeCount.text = ""
         bindItem(known)
         progress(0, (known.duration ?: 0).takeIf { it > 1 } ?: 0, !TPlay.holding, true)
+        if (!known.isLive) community(id)
     }
 
     private fun bindItem(i: StreamItem) {
         item = i
-        ImageHelper.loadImage(i.thumbnail, coverImg)
+        ImageHelper.loadImage(i.thumbnail, coverImg); com.github.libretube.api.VCrowd.dress(i, null, coverImg)
         drawTitle()
         light(i.thumbnail)
         avatar.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url); name.text = TFmt.channel(i)
@@ -245,7 +254,42 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private var listed: String? = null
     /** shown without a seal: while it is being checked, or when it couldn't be */
     private var plainTitle: String? = null
+    // ---- what the community says
+    private var crowdJob: Job? = null; private var crowd: String? = null; private var crowdPt: String? = null
+    /** the title of the channel, checked at the source; null = it couldn't be checked */
+    private var real: String? = null
+    /** first the title of the community, in Portuguese when it was written in another language; and how many didn't like the video */
+    private fun community(id: String) {
+        val V = com.github.libretube.music.V; val T = com.github.libretube.music.VTrans; val W = com.github.libretube.api.VCrowd
+        crowdJob = scope.launch {
+            if (V.dislikes) launch { val n = W.dislikes(id); if (item?.url?.toID() == id && n != null) { disCount.text = "≈ " + TFmt.count(n); disCount.visibility = View.VISIBLE; estimate.visibility = View.VISIBLE; disBox.contentDescription = "Não gostei, estimativa: " + TFmt.count(n) } }
+            if (!V.clearTitle) return@launch
+            val t = W.face(id).title ?: return@launch; val from = if (V.transVideo) T.usable(T.detect(t)) else null
+            var pt: String? = null
+            if (from != null) {
+                // without the language on the phone, the title that is already there (in Portuguese) stays
+                if (from !in T.okay && !runCatching { T.has(from) }.getOrDefault(false) && metered()) return@launch
+                pt = runCatching { T.texts(listOf(t), from).first() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@launch
+            }
+            if (item?.url?.toID() != id) return@launch
+            crowdPt = pt; crowd = t; drawTitle(); real = YtTitle.original(id); if (original) drawTitle()
+        }
+    }
+    private fun estimateSheet() { val s = TSheet(c); s.title("Quantos não gostaram")
+        s.body.put(c.tText("O YouTube esconde esse número. Este é calculado pela comunidade do Return YouTube Dislike e pode ser diferente do real.\n\nQuando não tem estimativa, o número não aparece.", 14f, 600, T.MUT, lineHeight = 1.5f), MATCH, l = 22, r = 22)
+        s.body.put(c.tText("returnyoutubedislike.com", 14f, 800, T.ACC).apply { tap { s.dismiss(); com.github.libretube.helpers.IntentHelper.openLinkFromHref(c, (c.act as androidx.fragment.app.FragmentActivity).supportFragmentManager, "https://returnyoutubedislike.com") } }, WRAP, 44, l = 22, t = 6)
+        s.show() }
+
     private fun drawTitle() {
+        sealIcon.setTIcon(if (crowd != null && crowdPt == null) "tag" else "globe", 12f, T.ACC, 2.2f)
+        if (crowd != null) {
+            title.text = if (original) real ?: item?.title.orEmpty() else crowdPt ?: crowd
+            if (streams != null) host.titled(title.text.toString())
+            seal.visibility = View.VISIBLE
+            sealText.text = if (original) (if (real != null) "Original" else "Do YouTube") + " · ver o da comunidade" else if (crowdPt != null) "Da comunidade · traduzido" else "Da comunidade"
+            seal.contentDescription = if (original) "Ver o título da comunidade" else "Título escrito pela comunidade. Toca pra ver o original"
+            return
+        }
         title.text = tr?.title?.takeIf { !original } ?: plainTitle?.takeIf { !original } ?: item?.title.orEmpty()
         if (streams != null) host.titled(title.text.toString())
         val r = tr ?: return
@@ -256,7 +300,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         seal.contentDescription = if (original) "Ver em português" else "Traduzido$from. Toca pra ver o original"
     }
     /** a touch on the seal or on the title: original or Portuguese */
-    private fun swap() { if (tr?.title == null) { ask?.invoke(); return }; original = !original; drawTitle(); renderDesc() }
+    private fun swap() { if (tr?.title == null && crowd == null) { ask?.invoke(); return }; original = !original; drawTitle(); renderDesc() }
 
     /**
      * The title of the list against the one the channel wrote. Gives the title in Portuguese when it was YouTube that
@@ -289,14 +333,14 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             suspend fun run() {
                 val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, plan, yt?.first, yt?.second) }.getOrNull()
                 if (item?.url?.toID() != id) return
-                if (r == null) { if (tr == null) seal.visibility = View.GONE; return }
+                if (r == null) { if (tr == null && crowd == null) seal.visibility = View.GONE; return }
                 VidTrans.use(id); if (V.transVideo) { tr = r; drawTitle(); renderDesc() }
             }
             val ready = need.all { it in VTransOk || runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }
             if (!ready && metered()) {
                 // a title that YouTube already translated keeps its seal; then only the description waits, inside its own sheet
-                if (tr == null) { seal.visibility = View.VISIBLE; sealText.text = "Traduzir" }
-                ask = { packages { ask = null; if (tr == null) sealText.text = "Baixando o idioma…"; VTransOk += need; transJob = scope.launch { run() } } }
+                if (tr == null && crowd == null) { seal.visibility = View.VISIBLE; sealText.text = "Traduzir" }
+                ask = { packages { ask = null; if (tr == null && crowd == null) sealText.text = "Baixando o idioma…"; VTransOk += need; transJob = scope.launch { run() } } }
                 return@launch
             }
             run()
@@ -332,6 +376,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         val id = item?.url?.toID() ?: return
         val liked = id in TState.liked
         likeIcon.setTIcon(if (liked) "vheartFull" else "vheart", 22f, if (liked) T.RED else T.TXT, 1.9f); (likeIcon.parent as View).contentDescription = if (liked) "Curtido" else "Curtir"
+        disBox.visibility = if (com.github.libretube.music.V.dislikes) View.VISIBLE else View.GONE; disIcon.setTIcon("like", 21f, if (id in TState.disliked) T.ACC else T.TXT, 1.9f); disCount.setTextColor(if (id in TState.disliked) T.ACC else T.TXT)
         val on = TState.isSubscribed(item?.uploaderUrl)
         sub.text = if (on) "Inscrito ✓" else "Inscrever-se"
         sub.background = shape(if (on) T.V2 else T.ON, c.dp(99).toFloat()); sub.setTextColor(if (on) T.TXT else T.ONT)

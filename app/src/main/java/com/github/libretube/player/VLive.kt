@@ -97,7 +97,7 @@ object VLive {
 
     // ---------------------------------------------------------------------------------------------------------------- asking
     class Session(private val videoId: String, s: Streams, maxHeight: Int) {
-        private val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(7, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+        private val http = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).connectTimeout(6, TimeUnit.SECONDS).readTimeout(7, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
         private val segMs = (s.liveSeconds ?: 5).coerceIn(1, 15) * 1000L
         @Volatile private var url = s.serverAbrStreamingUrl!!
         @Volatile private var config: ByteString = decode(s.videoPlaybackUstreamerConfig!!)

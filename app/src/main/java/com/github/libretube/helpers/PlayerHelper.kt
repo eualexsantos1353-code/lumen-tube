@@ -93,12 +93,6 @@ object PlayerHelper {
      * A list of all categories that are not disabled by default
      * Also update `sponsorblock_settings.xml` when modifying this!
      */
-    private val sbDefaultValues = mapOf(
-        "sponsor" to SbSkipOptions.AUTOMATIC,
-        "selfpromo" to SbSkipOptions.AUTOMATIC,
-        "exclusive_access" to SbSkipOptions.AUTOMATIC,
-    )
-
     /**
      * Create a base64 encoded DASH stream manifest
      */
@@ -504,20 +498,7 @@ object PlayerHelper {
      * get the categories for sponsorBlock
      */
     fun getSponsorBlockCategories(): MutableMap<String, SbSkipOptions> {
-        val categories: MutableMap<String, SbSkipOptions> = mutableMapOf()
-
-        for (category in LibreTubeApp.instance.resources.getStringArray(
-            R.array.sponsorBlockSegments
-        )) {
-            val defaultCategoryValue = sbDefaultValues.getOrDefault(category, SbSkipOptions.OFF)
-            val skipOption = PreferenceHelper
-                .getString("${category}_category", defaultCategoryValue.name)
-                .let { SbSkipOptions.valueOf(it.uppercase()) }
-
-            if (skipOption != SbSkipOptions.OFF) {
-                categories[category] = skipOption
-            }
-        }
+        val categories = com.github.libretube.util.VSkip.config.filterValues { it != SbSkipOptions.OFF }.toMutableMap()
 
         // Add the highlights category to display in the chapters
         if (sponsorBlockHighlights) categories[SPONSOR_HIGHLIGHT_CATEGORY] = SbSkipOptions.OFF
@@ -535,7 +516,7 @@ object PlayerHelper {
         segments: List<Segment>,
         sponsorBlockConfig: MutableMap<String, SbSkipOptions>,
     ): Pair<Segment, SbSkipOptions>? {
-        for (segment in segments.filter { it.category != SPONSOR_HIGHLIGHT_CATEGORY }) {
+        for (segment in segments.filter { it.category != SPONSOR_HIGHLIGHT_CATEGORY && it.actionType == "skip" }) {
             val (start, end) = segment.segmentStartAndEnd
             val (segmentStart, segmentEnd) = (start * 1000f).toLong() to (end * 1000f).toLong()
 
@@ -544,9 +525,10 @@ object PlayerHelper {
             if (currentPosition !in segmentStart until segmentEnd) continue
 
             val key = sponsorBlockConfig[segment.category]
+            if (key == null || key == SbSkipOptions.OFF) continue
             if (key == SbSkipOptions.AUTOMATIC_ONCE && segment.skipped) continue
 
-            return segment to (key ?: SbSkipOptions.AUTOMATIC)
+            return segment to key
         }
 
         return null

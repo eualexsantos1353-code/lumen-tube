@@ -30,7 +30,7 @@ fun Context.openVideo(item: StreamItem, offline: Boolean = false, autoStart: Boo
     val id = item.url?.toID() ?: return
     if (list != null) TSeq.set(list) else if (!TSeq.has(id)) TSeq.clear()
     // Shorts have their own screen; inside a playlist they play like the rest of it
-    if (item.isShort && !offline && list == null) { TShorts.open(this, item); return }
+    if (item.isShort && !offline && list == null && !com.github.libretube.helpers.VOff.none) { TShorts.open(this, item); return }
     TShorts.cancel()
     if (autoStart) TPlay.startNext()
     TPlay.item = item
@@ -172,7 +172,7 @@ class TBigCard(c: Context) : LinearLayout(c) {
         seals.bind(i)
         av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
         title.text = i.title
-        meta.text = TFmt.brief(i)
+        meta.text = TFmt.brief(i); com.github.libretube.api.VCrowd.dress(i, title, thumb.image)
         contentDescription = "Assistir ${i.title}"
     }
 }
@@ -208,7 +208,7 @@ class TWideCard(c: Context) : LinearLayout(c) {
         meta.text = if (x.kind == null) TFmt.channel(i) else x.sub
         val total = (i.duration ?: 0).coerceAtLeast(1)
         left.text = "faltam ${((total - x.positionSec + 59) / 60).coerceAtLeast(1)} min"
-        fill.scaleX = (x.positionSec.toFloat() / total).coerceIn(0.02f, 1f)
+        fill.scaleX = (x.positionSec.toFloat() / total).coerceIn(0.02f, 1f); if (x.kind == null) com.github.libretube.api.VCrowd.dress(i, title, thumb.image) else { title.tag = null; thumb.image.tag = null }
         contentDescription = "Continuar ${i.title}"
     }
 }
@@ -249,7 +249,7 @@ class TOver(c: Context) : FrameLayout(c) {
         thumb.put(tag, l = 12, t = 12); thumb.put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, MATCH, WRAP, Gravity.BOTTOM, 16, 0, 16, 15)
         tap { item?.let { open(it) } }; holdForMenu { item?.let { c.openVideoMenu(it) } }
     }
-    fun bind(i: StreamItem, mark: String, act: (StreamItem) -> Unit) { item = i; open = act; tag.text = if (i.isLive) "AO VIVO" else mark; ImageHelper.loadImage(i.thumbnail, thumb.image); title.text = i.title; meta.text = TFmt.brief(i); contentDescription = "Próximo: ${i.title}" }
+    fun bind(i: StreamItem, mark: String, act: (StreamItem) -> Unit) { item = i; open = act; tag.text = if (i.isLive) "AO VIVO" else mark; ImageHelper.loadImage(i.thumbnail, thumb.image); title.text = i.title; meta.text = TFmt.brief(i); com.github.libretube.api.VCrowd.dress(i, title, thumb.image); contentDescription = "Próximo: ${i.title}" }
 }
 
 /** half width: picture, name, channel and views */
@@ -261,7 +261,7 @@ class TSmall(c: Context) : LinearLayout(c) {
         put(c.row { gravity = Gravity.TOP; put(c.col { put(title, MATCH); put(meta, MATCH, t = 3) }, weight = 1f); put(c.tIcon("dots", 19f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 28, 40, t = -6, r = -6) }, MATCH, t = 9)
         tap { item?.let { open(it) } }; holdForMenu { item?.let { c.openVideoMenu(it) } }
     }
-    fun bind(i: StreamItem, act: (StreamItem) -> Unit) { item = i; open = act; ImageHelper.loadImage(i.thumbnail, thumb.image); seals.bind(i, false); title.text = i.title; meta.text = listOf(TFmt.channel(i), TFmt.meta(i).substringBefore(" · ")).filter { it.isNotEmpty() }.joinToString("\n"); contentDescription = "Assistir ${i.title}" }
+    fun bind(i: StreamItem, act: (StreamItem) -> Unit) { item = i; open = act; ImageHelper.loadImage(i.thumbnail, thumb.image); seals.bind(i, false); title.text = i.title; com.github.libretube.api.VCrowd.dress(i, title, thumb.image); meta.text = listOf(TFmt.channel(i), TFmt.meta(i).substringBefore(" · ")).filter { it.isNotEmpty() }.joinToString("\n"); contentDescription = "Assistir ${i.title}" }
 }
 
 /** compact row: A seguir, Baixados, Histórico, listas */
@@ -291,7 +291,7 @@ class TNextItem(c: Context) : LinearLayout(c) {
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         seals.bind(i, showNew = false)
         // channel on one line, views and date on the other: a "·" never starts or ends a line
-        title.text = i.title; meta.text = sub.replaceFirst(" · ", "\n")
+        title.text = i.title; com.github.libretube.api.VCrowd.dress(i, title, thumb.image); meta.text = sub.replaceFirst(" · ", "\n")
         contentDescription = "Assistir ${i.title}"
     }
 }

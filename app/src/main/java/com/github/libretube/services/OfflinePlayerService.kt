@@ -210,6 +210,7 @@ open class OfflinePlayerService : AbstractPlayerService() {
                 Database.downloadDao().getAll()
             }
                 .filterByTab(playerData.downloadTab!!)
+                .filter { !com.github.libretube.music.VClean.hidden(it.download.videoId) }
                 .map { it.download }
 
             if (playerData.shuffle) downloads = downloads.shuffled()

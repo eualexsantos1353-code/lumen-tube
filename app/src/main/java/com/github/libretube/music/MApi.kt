@@ -42,7 +42,7 @@ class MFound(val songs: List<Song> = emptyList(), val albums: List<MCard> = empt
 
 /** LUMEN: public pages of YouTube Music (search, album, artist, radio, lyrics), always read without the account */
 object MApi {
-    private val http by lazy { OkHttpClient.Builder().callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build() }
+    private val http by lazy { OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build() }
     private val JSON = "application/json".toMediaType()
     private const val WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
     private const val APP = "com.google.android.apps.youtube.music/7.21.50 (Linux; U; Android 11) gzip"

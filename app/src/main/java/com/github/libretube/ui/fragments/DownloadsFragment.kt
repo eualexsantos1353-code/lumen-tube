@@ -69,6 +69,7 @@ import com.github.libretube.music.PDown
 import com.github.libretube.music.PLib
 import com.github.libretube.music.V
 import com.github.libretube.music.vH
+import com.github.libretube.music.vOffSwitch
 import com.github.libretube.music.vRb
 import com.github.libretube.music.vEmpty
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,7 @@ sealed class DownloadSortingOrder(
 class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
     private lateinit var header: android.widget.LinearLayout
     private lateinit var box: android.widget.LinearLayout
+    private val offBox by lazy { android.widget.FrameLayout(ctx) }
     private var items: List<DownloadWithItems>? = null
     private val kinds = listOf("Tudo", "Vídeos", "Músicas", "Podcasts")
     private val tints get() = listOf(T.RED, T.TXT, if (T.light) 0xFF7A8C9C.toInt() else 0xFF77777D.toInt())
@@ -155,8 +157,10 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
             val inVideo = host?.music != true
             put(ctx.row { padDp(18, 14, 18, 6); if (!inVideo) put(ctx.vRb("back", "Voltar") { host?.pop() }, 44, 44, r = 12); put(ctx.tText("Downloads", 32f, 900, lines = 1, tracking = -.7f), weight = 1f)
                 put(ctx.vRb("search", "Buscar") { if (inVideo) { TrendsFragment.focusSearch = true; goTab(R.id.trendsFragment) } else host?.tab(if (host?.mode == 2) R.id.podSearchFragment else R.id.musicSearchFragment, true) }, 44, 44) }, MATCH)
+            put(offBox, MATCH, l = 18, t = 4, r = 18, b = 8)
             put(box, MATCH)
         }
+        com.github.libretube.helpers.VOff.changed.observe(viewLifecycleOwner) { offBox.removeAllViews(); offBox.put(ctx.vOffSwitch(), com.github.libretube.ui.tubio.MATCH) }
         TState.changed.observe(viewLifecycleOwner) { reload() }
         MLib.changed.observe(viewLifecycleOwner) { reload() }
         PLib.changed.observe(viewLifecycleOwner) { draw() }
@@ -177,7 +181,7 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
 
     private fun reload() {
         viewLifecycleOwner.lifecycleScope.launch {
-            items = withContext(Dispatchers.IO) { runCatching { Database.downloadDao().getAll() }.getOrDefault(emptyList()) }.reversed()
+            items = withContext(Dispatchers.IO) { runCatching { Database.downloadDao().getAll() }.getOrDefault(emptyList()) }.filter { !com.github.libretube.music.VClean.hidden(it.download.videoId) }.reversed()
             draw()
         }
     }
@@ -232,7 +236,10 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
         if (f == "Tudo" || f == "Podcasts") eps.forEach { d -> val p = PLib.progress(c, d.ep.id) ?: 0
             out += row(2, d.ep.art ?: d.ep.showArt, d.ep.title, if (d.err != null) com.github.libretube.music.PodDl.say(d) else meta(d.ep.showTitle, if (d.ep.sec > 0) TFmt.mins(d.ep.sec.toLong()) else "", if (p == 100) V.size(epSize(d)) else if (p < 0) "falhou, toca pra tentar" else if (d.ep.yt) "baixando" else com.github.libretube.music.PodDl.say(d)),
                 { if (p == 100) { com.github.libretube.music.Pod.play(d.ep, "Downloads"); host?.openPlayer() } else if (p < 0) PLib.download(c, d.ep) else { com.github.libretube.music.PodDl.wake(c); c.tToast(if (d.ep.yt) "Ainda está baixando" else com.github.libretube.music.PodDl.say(d).replaceFirstChar { it.uppercase() }) } }) { PLib.remove(c, d.ep.id) } }
-        val n = out.size; out.add(0, TItem.Block(header)); out.add(1, TItem.Block(c.vH(listOf("Pronto sem internet", "Vídeos", "Músicas", "Episódios")[kinds.indexOf(f)], if (n == 1) "1 item" else "$n itens")))
+        val n = out.size; out.add(0, TItem.Block(header))
+        com.github.libretube.music.VClean.label()?.let { t -> out.add(1, TItem.Block(android.widget.FrameLayout(c).apply { put(c.row { background = shape(T.V1, dp(18).toFloat()); padDp(16, 0, 8, 0); put(c.tIcon("trash", 19f, T.MUT, 1.9f), 19, 19, r = 12); put(c.tText(t, 14f, 800, lines = 1), weight = 1f)
+            put(c.tText("Desfazer", 14f, 900, T.ACC, 1).apply { gravity = android.view.Gravity.CENTER; padDp(12, 0, 12, 0); contentDescription = "Desfazer: $t"; tap { com.github.libretube.music.VClean.undo(); c.tToast("Voltou pros Downloads") } }, com.github.libretube.ui.tubio.WRAP, 52) }, com.github.libretube.ui.tubio.MATCH, 52, l = 18, t = 12, r = 18) })) }
+        out.add(if (com.github.libretube.music.VClean.label() == null) 1 else 2, TItem.Block(c.vH(listOf("Pronto sem internet", "Vídeos", "Músicas", "Episódios")[kinds.indexOf(f)], if (n == 1) "1 item" else "$n itens")))
         if (items != null && n == 0) out += TItem.Block(android.widget.FrameLayout(c).apply { put(c.vEmpty("dlSimple", "Nada baixado ainda", when (f) { "Músicas" -> "No menu de uma música, toca em Baixar."; "Podcasts" -> "Toca num episódio e depois em Baixar."; else -> "Baixa um vídeo, uma música ou um episódio e ele aparece aqui." }), com.github.libretube.ui.tubio.MATCH, l = 18, t = 10, r = 18) })
         l.show(out)
     }

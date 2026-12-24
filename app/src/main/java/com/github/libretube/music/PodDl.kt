@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
 object PodDl {
     private val app: Context get() = LibreTubeApp.instance
     /** up to 20 redirects, also between https and http */
-    private val http by lazy { OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build() }
+    private val http by lazy { OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).connectTimeout(20, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build() }
     private var job: Job? = null
     @Volatile private var call: Call? = null
     /** the episode that is coming now */

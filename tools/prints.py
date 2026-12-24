@@ -42,7 +42,7 @@ def back(): sh("input keyevent 4"); time.sleep(1.2)
 def start(mode, wait=6):
     if find("Wait"): tap("Wait")
     sh(f"am force-stop {PKG}"); act = (sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines() or [f"{PKG}/com.github.libretube.Default"])[-1]
-    say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
+    say("abrindo", act, sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {act} --es tubio_demo {mode}")); time.sleep(wait)
 size = sh("wm size"); say(size)
 sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
 steps = []
@@ -318,12 +318,12 @@ def regressao():
 
 def modo(i):
     """0 Vídeo, 1 Música, 2 Podcast"""
-    for _ in range(3):
-        n = 0 if find("Inscrições", n=0) and find("Eu, sua conta") else None
-        t = [x for x, d, b in nodes()]
-        now = 2 if "Seus programas" in t or "Podcast" in t and "O que você quer ouvir?" in t else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 0
+    for _ in range(4):
+        l = nodes(); t = [x for x, d, b in l]; ds = [d for x, d, b in l]
+        now = 0 if "Inscrições" in ds else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 2
         if now == i: return
         pill(-320); time.sleep(3)
+    say("  MODO ERRADO", i)
 @step
 def vmusica():
     start("cheio", 8); shot("a0-video"); pill(-320); time.sleep(3); shot("a1-inicio")
@@ -691,6 +691,106 @@ def canal13():
         for x in (359, 711, 183): sh(f"input tap {x} 2213"); olha(f"aba {x} {k}")
         sh("input tap 400 2050"); time.sleep(2.5)
     say("TELAS", tot, "VAZIAS", bad); say(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A40 vibe_blank | head -60"))
+
+@step
+def pacb13():
+    """package B: parts, title of the community, dislikes, offline, cleaning, voice, timer, list of programs"""
+    def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
+    def onde(): return sh("dumpsys media_session | grep -m1 'state=PlaybackState'")[:75].strip()
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    def rola(nm, n):
+        for k in range(n): swipe(1300); shot(f"{nm}-{k}")
+    start("cheio", 12); shot("a0-inicio")
+    sh("input keyevent 4"); start("cheio", 9)
+    lk("https://youtu.be/demo0000004", 3); fotos = 0
+    for k in range(16):
+        d = onde(); m = re.search(r"position=(\d+)", d); a = int(m[1]) if m else 0
+        if a >= 59000: say("PULOU", d); shot("a1-pulou"); sh("input tap 960 625"); time.sleep(1.2); say("VOLTOU", onde()); shot("a1-voltou"); break
+        time.sleep(1)
+    back(); lk("https://youtu.be/demo0000002", 3); sh("input keyevent 3"); time.sleep(4); lk("https://youtu.be/demo0000004?t=95", 9); say("BOTAO", onde()); shot("a4-botao"); sh("input tap 930 625"); time.sleep(1.5); say("DEPOIS DO BOTAO", onde())
+    tap("Da comunidade", exact=False, wait=1.5); shot("a2-original"); tap("Não gostei: estimativa", exact=False, wait=1.5); shot("a3-estimativa"); back(); tap("Não gostei, estimativa", exact=False, wait=.6); shot("a3-marcado")
+    sh("input tap 540 420; sleep 0.7; input tap 1010 640"); time.sleep(4); sh("input tap 1200 300"); time.sleep(.8); shot("a5-cheia"); time.sleep(4); back(); back()
+    # settings
+    start("cheio", 10); aba(4); tap("Configurações", n=-1, wait=3); shot("b0-config"); rola("b0-config", 6)
+    [swipe(-1500, y=600) for _ in range(9)]
+    tap("Pular trechos", wait=2) or (swipe(500), tap("Pular trechos", wait=2)); shot("b1-trechos"); tap("Não fazer nada", wait=1); shot("b1-trechos-2"); swipe(900); shot("b1-trechos-3"); back()
+    tap("Apagar depois de ver", wait=2) or (swipe(700), tap("Apagar depois de ver", wait=2)); shot("b2-apagar"); tap("Apagar sozinho", wait=1.2); tap("Menos: Vídeos guardados"); shot("b2-apagar-ligado"); back()
+    # offline
+    aba(2, 3); shot("c0-downloads"); tap("Modo sem internet, desligado", wait=3); shot("c1-ligado"); aba(0); shot("c2-inicio"); aba(3); shot("c3-busca"); tap("Buscar nos seus downloads", wait=1); sh("input text 'controle'"); time.sleep(2); shot("c3-achou"); back()
+    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); pass
+    start("cheio", 9); modo(0); aba(2, 3); tap("Modo sem internet, ligado", wait=2)
+
+@step
+def pacc13():
+    """package B, the other half: podcast without internet, voice, timer, list of programs, quality, cleaning"""
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    def onde(): return sh("dumpsys media_session | grep -m1 'state=PlaybackState'")[:75].strip()
+    start("cheio", 10); modo(0); aba(2, 3); tap("Modo sem internet, desligado", wait=3); modo(2); aba(0); tap("Tocar Hist", exact=False, wait=5); shot("c7-episodio")
+    tap("Voz", wait=1.5); shot("d0-voz"); tap("Médio", wait=1); tap("Realçar a voz, desligado", wait=1); shot("d1-voz-ligada"); back(); time.sleep(8); shot("d2-silencios"); say("CORTOU", [k for k in nodes_fast() if "Silêncios" in k])
+    sh("input tap 733 1810"); time.sleep(1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
+    start("cheio", 9); modo(0); aba(4); shot("e0-eu"); tap("Configurações", n=-1, wait=3); shot("e0-config")
+    def ate(x):
+        for k in range(14):
+            b = find(x)
+            if b and b[3] < 2000: return
+            swipe(700)
+    ate("Modo sem internet")
+    shot("e0-achou"); tap("Modo sem internet", wait=3); shot("e0-internet-de-volta"); say("SEM INTERNET?", sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep vibe_offline").strip())
+    # list of programs
+    open("/tmp/lista.opml", "w").write('<?xml version="1.0"?><opml version="1.0"><head><title>x</title></head><body><outline text="feeds"><outline type="rss" text="Conversa Aberta &amp; amigos" xmlUrl="https://exemplo.com/a.xml"/><outline type="rss" text="Apito" xmlUrl="http://exemplo.com/b.xml"/><outline type="rss" text="Papo de Garagem" xmlUrl="https://exemplo.com/fora.xml"/></outline></body></opml>')
+    subprocess.run(["adb", "push", "/tmp/lista.opml", "/sdcard/Download/lista.opml"]); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/lista.opml")
+    ate("Importar e exportar")
+    tap("Importar e exportar", wait=2); shot("f0-opml"); tap("Trazer de outro app", wait=5); shot("f1-escolha"); tap("lista.opml", wait=4) or (tap("Show roots", wait=2), tap("Downloads", n=-1, wait=3), tap("lista.opml", wait=4)); shot("f2-lista"); tap("Seguir ", exact=False, wait=2); shot("f3-seguiu")
+    # music: where the sound comes from
+    start("cheio", 9); modo(1); aba(0, 4); swipe(900); tap("Guzarish", wait=6); shot("g0-qualidade"); tap("De onde vem o som", exact=False, wait=2); shot("g1-de-onde"); back(); back()
+    # cleaning: two videos and one episode seen, the newest one stays
+    sh(f"am force-stop {PKG}"); open("/tmp/vibe_clean.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><set name="seen"><string>demo0000003</string><string>demo0000005</string><string>demo0000007</string><string>1-0</string></set></map>')
+    subprocess.run(["adb", "push", "/tmp/vibe_clean.xml", "/data/local/tmp/vibe_clean.xml"]); sh(f"chmod 644 /data/local/tmp/vibe_clean.xml; run-as {PKG} cp /data/local/tmp/vibe_clean.xml shared_prefs/vibe_clean.xml")
+    sh(f"run-as {PKG} sed -i 's#</map>#<boolean name=\"vibe_auto_del\" value=\"true\" /><int name=\"vibe_keep_videos\" value=\"1\" /></map>#' shared_prefs/{PKG}_preferences.xml") if "vibe_auto_del" not in sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml") else sh(f"run-as {PKG} sed -i 's#name=\"vibe_keep_videos\" value=\"[0-9]*\"#name=\"vibe_keep_videos\" value=\"1\"#' shared_prefs/{PKG}_preferences.xml")
+    start("cheio", 14); modo(0); aba(2, 4); shot("h0-apagou"); say("LIXEIRA", sh(f"run-as {PKG} cat shared_prefs/vibe_clean.xml")[:900]); tap("Desfazer", exact=False, wait=3); shot("h1-voltou")
+    # the finished app, without any internet
+    R = "app.lumen.tube"
+    sh(f"am force-stop {PKG}; monkey -p {R} -c android.intent.category.LAUNCHER 1"); time.sleep(8); tap("OK", wait=6); shot("i0-antes"); sh(f"am force-stop {R}")
+    sh("svc wifi disable; svc data disable"); time.sleep(4); sh(f"am force-stop {PKG}; monkey -p {R} -c android.intent.category.LAUNCHER 1"); time.sleep(9); shot("i0-sem-rede"); say("FRENTE", sh("dumpsys activity activities | grep -m1 topResumedActivity")); sh("svc wifi enable; svc data enable"); time.sleep(10); shot("i1-rede-voltou")
+
+@step
+def musica13():
+    """a whole song that YouTube cuts in every way: proof, empty answers, 403, restart, dead for 40 s; screen on and off"""
+    log2 = open("/tmp/mus.txt", "w"); sv = subprocess.Popen(["python3", "tools/musica.py"], stdout=log2, stderr=log2); time.sleep(6)
+    start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site sabr:http://10.0.2.2:8098"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3); swipe(900); tap("Guzarish", wait=5); shot("m0-tocando")
+    t0 = time.time(); fim = 0; off = False
+    while time.time() - t0 < 420:
+        a = int(time.time() - t0); d = sh("dumpsys media_session | grep -E 'state=PlaybackState|description=' | head -3").replace("\n", " | ")
+        m = re.search(r"state=(\w+)\((\d+)\), position=(-?\d+)", d) or re.search(r"state=(\d+)(), position=(-?\d+)", d); n = re.search(r"description=([^|]{0,40})", d)
+        say("SOM", a, m and m[1], m and int(m[3]) // 1000, n and n[1].strip())
+        if a > 70 and not off: off = True; shot("m1-antes-de-apagar"); sh("input keyevent 26"); say("TELA APAGADA")
+        time.sleep(8)
+    sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3); shot("m2-fim"); sv.kill(); say("SERVIDOR\n" + open("/tmp/mus.txt").read()[-5000:]); say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeSom"], capture_output=True, text=True).stdout[-4000:])
+
+@step
+def volta13():
+    """the user leaves for a while and comes back: little window, process thrown out, three modes; the old way and the new one"""
+    A = f"{PKG}/com.github.libretube.Default"
+    def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
+    def entra(): sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {A}")
+    def medidas(): return " ".join(re.sub(r"\s+", " ", l.strip()).split("{")[1][:75] for l in sh(f"dumpsys activity {PKG}").splitlines() if re.search(r"app:id/(mainMotionLayout|tubioContent|fragment|bottomNav|container|playerMotionLayout)}", l))[:700]
+    def conta(j, n):
+        time.sleep(7); ok = cheia(f"{j}-{n}"); shot(f"v-{j}-{n}"); say("VOLTA", j, n, "OK" if ok else "VAZIA"); say("   ", medidas())
+        if not ok: time.sleep(6); say("   depois:", "OK" if cheia(f"{j}-{n}b") else "VAZIA"); shot(f"v-{j}-{n}-depois")
+    for j in ("novo",):
+        start("cheio", 8); sh(f"run-as {PKG} " + ("touch files/jeito_antigo" if j == "antigo" else "rm -f files/jeito_antigo"))
+        def novo(m=0): sh(f"am force-stop {PKG}"); start("cheio", 8); modo(m); sh("input tap 183 2213"); time.sleep(2)
+        novo(); lk("https://youtu.be/demo0000004", 7); sh("input keyevent 3"); time.sleep(5); lk("https://youtu.be/demo0000002", 1); conta(j, "link")
+        novo(); lk("https://youtu.be/demo0000004", 7); sh("input keyevent 3"); time.sleep(12); shot(f"v-{j}-janelinha"); entra(); conta(j, "grande-janelinha")
+        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(12); entra(); conta(j, "mini-janelinha")
+        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(4); sh("input swipe 800 1750 540 2330 700"); time.sleep(14); shot("v-fechei"); entra(); conta(j, "mini-fechou")
+        for m, k in ((0, "pausado"), (0, "grande"), (0, "tocando"), (1, "musica"), (2, "podcast")):
+            novo(m)
+            if m == 0: lk("https://youtu.be/demo0000004", 7); k == "grande" or back(); time.sleep(1)
+            if k in ("pausado", "grande"): sh("input keyevent 127"); time.sleep(1)
+            if m == 1: swipe(900); tap("Guzarish", wait=5); back()
+            sh("input keyevent 3"); time.sleep(5); pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(150 if k == "pausado" else 4); entra(); say("  derrubado", pid, "->", sh(f"pidof {PKG}").strip()); conta(j, "morto-" + k)
+    say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeVazia", "AndroidRuntime"], capture_output=True, text=True).stdout[-5000:])
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):

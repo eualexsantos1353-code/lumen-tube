@@ -33,7 +33,7 @@ object TubioTvPlayer {
 
     class Player(val key: String, val sts: Int)
 
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate)
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
     private val app get() = LibreTubeApp.instance
     private val main = Handler(Looper.getMainLooper())

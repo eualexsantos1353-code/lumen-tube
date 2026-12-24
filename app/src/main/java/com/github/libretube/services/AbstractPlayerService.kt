@@ -93,7 +93,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     // SponsorBlock Segment data
     private var sponsorBlockAutoSkip = true
-    protected val sponsorBlockConfig = PlayerHelper.getSponsorBlockCategories()
+    private val segmentTick = Runnable { checkForSegments() }
     private var sponsorBlockSegments = listOf<Segment>()
 
     /**
@@ -289,6 +289,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         // from here on: emptying the player reports "ended", which must not call the next video
         isTransitioning = true
         sponsorBlockSegments = emptyList()
+        com.github.libretube.util.VSkip.reset()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
         // Clearing media items and then calling prepare() will force the player into IDLE state and
@@ -328,18 +329,22 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      * 100ms using [handler], so it's not needed to schedule it manually.
      */
     private fun checkForSegments() {
-        handler.postDelayed(this::checkForSegments, 100)
-
-        val (currentSegment, sbSkipOption) = exoPlayer?.getCurrentSegment(
-            sponsorBlockSegments,
-            sponsorBlockConfig
-        ) ?: return
-
-        if (sbSkipOption in arrayOf(SbSkipOptions.AUTOMATIC, SbSkipOptions.AUTOMATIC_ONCE) && sponsorBlockAutoSkip) {
-            exoPlayer?.seekTo(currentSegment.segmentStartAndEnd.second.toLong() * 1000)
-            currentSegment.skipped = true
-
-            if (PlayerHelper.sponsorBlockNotifications) toastFromMainThread(R.string.segment_skipped)
+        handler.removeCallbacks(segmentTick)
+        if (sponsorBlockSegments.isEmpty()) return
+        handler.postDelayed(segmentTick, 100)
+        val p = exoPlayer ?: return
+        val skip = com.github.libretube.util.VSkip
+        // the part the user went back to plays whole; out of it, everything is as before
+        skip.hold?.let { h ->
+            val s = sponsorBlockSegments.firstOrNull { it.uuid == h }
+            if (s == null || p.currentPosition < s.segmentStartAndEnd.first * 1000f - 2000 || p.currentPosition >= s.segmentStartAndEnd.second * 1000f) skip.hold = null
+        }
+        val (segment, option) = p.getCurrentSegment(sponsorBlockSegments, PlayerHelper.getSponsorBlockCategories()) ?: return
+        if (segment.uuid == skip.hold || !sponsorBlockAutoSkip) return
+        if (option == SbSkipOptions.AUTOMATIC || option == SbSkipOptions.AUTOMATIC_ONCE) {
+            p.seekTo((segment.segmentStartAndEnd.second * 1000f).toLong())
+            segment.skipped = true
+            skip.jumped(segment)
         }
     }
 
@@ -484,6 +489,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     }
 
     private fun saveWatchPosition() {
+        if (!isTransitioning && ::videoId.isInitialized && !com.github.libretube.player.VLiveLoad.on) exoPlayer?.let { com.github.libretube.music.VClean.video(videoId, it.currentPosition, it.duration) }
         if (isTransitioning || !watchPositionsEnabled || !::videoId.isInitialized || exoPlayer?.isCurrentMediaItemLive == true || com.github.libretube.player.VLiveLoad.on) return
 
         exoPlayer?.let { PlayerHelper.saveWatchPosition(it, videoId) }

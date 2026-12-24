@@ -62,7 +62,7 @@ object TubioAccount {
     private val JSON = "application/json".toMediaType()
 
     private val http by lazy {
-        OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
 
     class DeviceCode(val deviceCode: String, val userCode: String, val url: String, val intervalSec: Int, val expiresInSec: Int)

@@ -9,7 +9,7 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
 
 class NewPipeDownloaderImpl : Downloader() {
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate)
         .build()
 
     @Throws(IOException::class, ReCaptchaException::class)

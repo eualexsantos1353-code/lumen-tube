@@ -40,7 +40,7 @@ object ImageHelper {
      * Initialize the image loader
      */
     fun initializeImageLoader(context: Context) {
-        val httpClient = OkHttpClient().newBuilder()
+        val httpClient = OkHttpClient().newBuilder().addInterceptor(com.github.libretube.helpers.VOff.gate)
 
         if (BuildConfig.DEBUG) {
             val loggingInterceptor = HttpLoggingInterceptor().apply {

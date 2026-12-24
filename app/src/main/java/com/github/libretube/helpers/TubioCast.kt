@@ -27,7 +27,7 @@ object TubioCast {
     private const val KEY_DEVICE = "tubio_tv_device_id"
     private const val BASE = "https://www.youtube.com/api/lounge"
 
-    private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).callTimeout(20, TimeUnit.SECONDS).build()
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun isPaired(c: Context) = prefs(c).getString(KEY_SCREEN, null) != null

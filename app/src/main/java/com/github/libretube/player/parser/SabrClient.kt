@@ -155,11 +155,12 @@ class SabrClient private constructor(
     /** The URL pointing to the SABR/UMP stream. */
     var url: String,
     /** UStreamer configuration data. */
-    private val ustreamerConfig: ByteString,
+    private var ustreamerConfig: ByteString,
 ) {
 
-    /** Generator to create PoTokens. */
-    private var poTokenGenerator = PoTokenGenerator()
+    /** the server doesn't accept this session any more: the next piece is asked in a new one */
+    private var spent: String? = null
+    private var proofs = 0
     /** Po (Proof of Origin) Token. */
     private var poToken: ByteString? = null
 
@@ -178,12 +179,10 @@ class SabrClient private constructor(
     )
 
     /** LUMEN TUBIO: stream came from the signed-in TV answer -> introduce ourselves as the TV app (no poToken needed) */
-    private val tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
+    private var tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
 
     init {
-        if (!tubioTv) poTokenGenerator.getCachedWebClientPoToken()?.let {
-            poToken = ByteString.copyFrom(it.streamingDataPoToken!!.toByteArray())
-        }
+        if (!tubioTv) poToken = proven[videoId]
     }
 
     /**
@@ -204,7 +203,7 @@ class SabrClient private constructor(
     private val partialSegments = mutableMapOf<Int, Segment>()
 
     /** HTTP Client for requesting UMP data. */
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .addHeader("Content-Type", CONTENT_TYPE)
@@ -292,9 +291,6 @@ class SabrClient private constructor(
      * Segments are usually of a length between 2 and 10 seconds.
      */
     fun getNextSegment(playbackRequest: PlaybackRequest): Segment? {
-        if (fatalError != null) {
-            throw Exception("SABR error: ${fatalError!!.type}")
-        }
         val itag = playbackRequest.format.itag
 
         // the player should never request data past the end of the stream
@@ -313,26 +309,55 @@ class SabrClient private constructor(
         return runBlocking {
             // ensure that the data is only ever accessed by a single thread
             withContext(dispatcher) {
-                var format = initializedFormats[itag]
-                if (format == null || !format.hasSegment(playbackRequest.segment)) {
+                var turn = 0
+                while (initializedFormats[itag]?.hasSegment(playbackRequest.segment) != true) {
+                    // VIBE: an answer without the piece isn't the end of the song. The server may only have asked to wait, or
+                    // closed this session (it does that to phones without an account): then the same piece is asked again
+                    if (turn++ > 0) {
+                        // some songs don't really have the last piece that the list promises: that is the end, not a fall
+                        val last = initializedFormats[itag]?.endSegmentNumber?.takeIf { it > 0 }
+                        if (turn > 2 && spent == null && last != null && playbackRequest.segment >= last) throw LastPiece()
+                        if (turn > 7) throw java.io.IOException(spent ?: "sem resposta")
+                        if (spent == null && backoffTime == null) delay(500L * turn)
+                    }
+                    if (spent != null) renew(turn)
                     // remove segments that where downloaded, but never requested by the player
                     // (e.g. due to seeking), to avoid keeping them around forever and thus leaking memory
-                    format?.downloadedSegments?.clear()
+                    initializedFormats[itag]?.downloadedSegments?.clear()
 
                     // fetch new data
-                    media(playbackRequest)
+                    try { media(playbackRequest) } catch (e: java.io.IOException) { throw e } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: InterruptedException) { throw e }
+                    catch (e: Exception) { partialSegments.clear(); if (spent == null) spent = e.message ?: e.javaClass.simpleName }
 
                     // clear previous formats to prevent advertising stale data to the server/buffering them
                     // we only dio this after requesting new data, to avoid accidentally clearing to the currently selected format,
                     // e.g. killing the current buffer
                     initializedFormats.keys.retainAll { audioFormat?.stream?.itag == it || videoFormat?.stream?.itag == it }
                 }
-                format = format ?: initializedFormats[itag]
+                val format = initializedFormats[itag]
                 return@withContext format?.getSegment(playbackRequest.segment)
             }
         }
     }
 
+
+    /** a new session for the same video: another address, another proof, and it goes on from the same piece */
+    private suspend fun renew(turn: Int) {
+        val why = spent
+        if (turn > 1) delay(1_200L * (turn - 1))
+        com.github.libretube.music.VTrail.add("sessão nova ($why) tentativa $turn conta ${if (tubioTv) "sim" else "não"}")
+        val s = try {
+            // the same way first; when it keeps being refused, the other one (with the account, without it)
+            if (tubioTv && turn < 3) com.github.libretube.api.TubioAuthStreams.streams(videoId, null) else com.github.libretube.api.MediaServiceRepository.instance.getStreams(videoId)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { throw java.io.IOException("sessão nova: ${e.javaClass.simpleName}", e) }
+        if (s.serverAbrStreamingUrl == null || s.videoPlaybackUstreamerConfig == null) throw java.io.IOException("sessão nova sem endereço")
+        val m = SabrManifest(videoId, s)
+        url = m.serverAbrStreamingUri.toString(); ustreamerConfig = ByteString.copyFrom(m.videoPlaybackUstreamerConfig)
+        tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
+        spent = null; fatalError = null; playbackCookie = null; backoffTime = null; requestNumber = 1; proofs = 0
+        sabrContexts.clear(); activeSabrContexts.clear(); partialSegments.clear()
+        poToken = if (tubioTv) null else proven[videoId]
+    }
 
     /**
      * Extracts the raw media data from the stream.
@@ -449,7 +474,8 @@ class SabrClient private constructor(
         val response = client.newCall(request).execute()
         if (!response.isSuccessful) {
             Log.e(TAG, "fetchStreamData: Failed to fetch data (${response.code})")
-            throw Exception("HTTP request failed: ${response.code}")
+            response.close()
+            throw Exception("HTTP ${response.code}")
         }
 
         return response.body.bytes()
@@ -604,7 +630,7 @@ class SabrClient private constructor(
                 // this is called if the streams are expired or a new configuration feature needs to be set
                 // in either case, we purposefully crash the player here, as the first one is a rare edge-case
                 // and the second one cannot be handled
-                throw Exception("Server requested player reload")
+                spent = "recarregar"
             }
 
             UMPPartId.STREAM_PROTECTION_STATUS -> {
@@ -614,12 +640,13 @@ class SabrClient private constructor(
                     1 -> Log.i(TAG, "processPart: [StreamProtectionStatus] OK")
                     2 -> {
                         Log.i(TAG, "processPart: [StreamProtectionStatus] Attestation pending.")
-                        // try to regenerate the poToken for the next request
-                        poToken = generatePoToken()
+                        // try to regenerate the poToken for the next request; one that wasn't accepted isn't insisted on
+                        if (proofs++ < 2) runCatching { generatePoToken() }.onFailure { Log.w(TAG, "proof: ${it.javaClass.simpleName}") }.getOrNull()?.let { poToken = it }
                     }
                     // we assume that we got an attestation pending warning before and already tried to regenerate the token,
                     // but it's not accepted, so we bail
-                    3 -> throw Exception("Attestation required")
+                    // what still came in this answer is used; the next piece comes from a new session
+                    3 -> spent = "prova"
                     else -> Log.e(TAG, "processPart: Unknown StreamProtectionStatus (${status.status})")
                 }
             }
@@ -628,7 +655,7 @@ class SabrClient private constructor(
                 val error = SabrError.parseFrom(part.data)
                 Log.e(TAG, "processPart: Received SABR error: ${error.type} (${error.code})")
                 fatalError = error
-                throw Exception("SABR error: ${error.type}")
+                spent = "erro ${error.type}"
             }
 
             else -> {
@@ -646,10 +673,16 @@ class SabrClient private constructor(
         // LUMEN TUBIO: the signed-in TV stream plays without one; a website token would be the wrong kind
         if (tubioTv) return null
         val poTokenResult = poTokenGenerator.getWebClientPoToken(videoId) ?: return null
-        return ByteString.copyFrom(poTokenResult.streamingDataPoToken!!.toByteArray())
+        return ByteString.copyFrom(poTokenResult.streamingDataPoToken!!.toByteArray()).also { if (proven.size > 60) proven.clear(); proven[videoId] = it }
     }
 
+    class LastPiece : java.io.IOException("sem o último pedaço")
+
     companion object {
+        /** one for the whole app: each song used to build its own page to make the proof */
+        private val poTokenGenerator = PoTokenGenerator()
+        /** a proof is only good for its own video */
+        private val proven = java.util.concurrent.ConcurrentHashMap<String, ByteString>()
         private const val TAG = "SabrStream"
         private const val CONTENT_TYPE = "application/x-protobuf"
         private const val ENCODING = "identity"

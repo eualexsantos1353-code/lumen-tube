@@ -268,10 +268,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
     }
 
     private suspend fun getSponsorBlockSegments(): List<Segment> {
+        if (com.github.libretube.ui.tubio.TDemo.on) return com.github.libretube.ui.tubio.TDemo.segments()
         return runCatching {
             MediaServiceRepository.instance.getSegments(
                 videoId,
-                sponsorBlockConfig.keys.toList(),
+                com.github.libretube.util.VSkip.kinds.map { it.key } + "poi_highlight",
                 listOf("skip", "mute", "full", "poi", "chapter")
             ).segments
         }.getOrElse { emptyList() }
