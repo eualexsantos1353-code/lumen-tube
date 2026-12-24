@@ -558,6 +558,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      * Stop the service when app is removed from the task manager.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (com.github.libretube.music.VLink.door(rootIntent)) return
         super.onTaskRemoved(rootIntent)
         onDestroy()
     }

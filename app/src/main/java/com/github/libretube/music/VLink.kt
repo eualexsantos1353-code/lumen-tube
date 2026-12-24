@@ -18,6 +18,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** VIBE: a link that came from another app opens here, on the right side: video, music or podcast */
 object VLink {
     const val EXTRA = "vibe_link"
+    /** the little screen that receives a shared link closes at once: that isn't the user closing the app */
+    fun door(i: android.content.Intent?) = i?.component?.className?.endsWith("RouterActivity") == true
     private val music = setOf("music.youtube.com")
     /** the first link of a shared text ("Olha isso: https://…") */
     fun find(t: String?): Uri? = t?.let { Regex("https?://[^\\s<>\"]+").find(it)?.value?.trimEnd('.', ',', ')', ';', '!', '?', '\'')?.toUri() }

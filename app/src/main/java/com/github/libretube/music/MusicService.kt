@@ -74,7 +74,7 @@ class MusicService : MediaLibraryService() {
     fun detach() { session?.run { runCatching { removeSession(this) }; release() }; session = null; idle?.release(); idle = null }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? { if (session == null) attach(); return session }
-    override fun onTaskRemoved(rootIntent: Intent?) { if (!Now.wanted) { if (Now.pod) Pod.stop(); Mus.stop(); stopSelf() } }
+    override fun onTaskRemoved(rootIntent: Intent?) { if (VLink.door(rootIntent)) return; if (!Now.wanted) { if (Now.pod) Pod.stop(); Mus.stop(); stopSelf() } }
     override fun onDestroy() { runCatching { unregisterReceiver(screen) }; detach(); if (Mus.service === this) Mus.service = null; super.onDestroy() }
 
     companion object { const val OPEN = "lumen_open_music" }

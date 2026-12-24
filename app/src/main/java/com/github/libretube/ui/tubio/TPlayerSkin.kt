@@ -169,7 +169,10 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         b.lockPlayer.icon(if (on) "lock" else "unlock", 21f)
         b.lockPlayer.contentDescription = if (on) "Destravar a tela" else "Travar a tela"
         val vis = if (on) View.INVISIBLE else View.VISIBLE
-        top.visibility = vis; b.exoCenterControls.visibility = vis
+        top.visibility = vis
+        // the player shows its middle buttons again by itself every time: while locked they simply aren't there
+        val mid = b.exoCenterControls; val three = listOf(b.seekButtonRewind.rewindBTN, b.playPauseBTN, b.seekButtonForward.forwardBTN)
+        if (on) mid.removeAllViews() else if (mid.childCount == 0) three.forEach { mid.addView(it, it.layoutParams) }
         if (full) { b.exoTime.visibility = vis; b.progressBar.visibility = vis }
         b.chapterName.alpha = if (on) 0f else 1f; b.chapterName.isEnabled = !on
         shade()

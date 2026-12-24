@@ -23,6 +23,7 @@ class OnClearFromRecentService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (com.github.libretube.music.VLink.door(rootIntent)) return
         BackgroundHelper.stopBackgroundPlay(this)
         nManager?.cancel(NotificationId.PLAYER_PLAYBACK.id)
         stopSelf()
