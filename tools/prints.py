@@ -675,8 +675,22 @@ def vivo13():
 
 @step
 def canal13():
+    """a channel opened from the video, back, other tabs: is any screen left empty?"""
     def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
-    start("cheio", 10); lk("https://youtu.be/demo0000003", 8); sh("input keyevent 127"); time.sleep(1); sh("input tap 330 1030"); time.sleep(5); shot("t1-canal"); swipe(700); shot("t2-canal"); back(); time.sleep(2); shot("t3-volta"); tap("Vídeos de Gameplay do Lezin"); sh("input tap 359 2213"); time.sleep(4); shot("t4-inscricoes"); tap("Abrir Gameplay do Lezin", wait=4); shot("t5-canal")
+    start("cheio", 10); bad = tot = 0
+    def olha(o, w=1.2):
+        nonlocal bad, tot
+        time.sleep(w); tot += 1; ok = cheia(f"c{tot:02d}"); bad += not ok
+        if not ok: say("VAZIA", tot, o)
+    lk("https://youtu.be/demo0000003", 8); sh("input keyevent 127")
+    for k in range(6):
+        sh("input tap 330 1030"); time.sleep(3)
+        if k == 0: shot("t1-canal")
+        olha(f"canal {k}", .1); sh("input keyevent 4"); olha(f"volta {k}"); 
+        if k == 0: shot("t3-volta")
+        for x in (359, 711, 183): sh(f"input tap {x} 2213"); olha(f"aba {x} {k}")
+        sh("input tap 400 2050"); time.sleep(2.5)
+    say("TELAS", tot, "VAZIAS", bad); say(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A40 vibe_blank | head -60"))
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):

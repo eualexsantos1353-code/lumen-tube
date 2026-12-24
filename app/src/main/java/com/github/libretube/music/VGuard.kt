@@ -10,6 +10,7 @@ import androidx.navigation.fragment.NavHostFragment
 import com.github.libretube.R
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.activities.MainActivity
+import com.github.libretube.ui.tubio.keepLaidOut
 
 /**
  * VIBE: once the place of the tabs was left with nothing in it, in every tab, until the app was closed. This looks from time to
@@ -33,6 +34,9 @@ class VGuard(private val a: MainActivity, private val nav: NavController) {
 
     init {
         nav.addOnDestinationChangedListener { _, d, _ -> note("tela ${name(d.id)}") }
+        // the cause of it: while the video shrinks to the corner Android swallows the request to lay out the screen that comes in,
+        // and from then on every screen put in this place stayed without a size. Now the place itself makes sure of it.
+        a.findViewById<View>(R.id.fragment)?.let { it.keepLaidOut() }
         a.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e != Lifecycle.Event.ON_CREATE) note(e.name) })
     }
 
