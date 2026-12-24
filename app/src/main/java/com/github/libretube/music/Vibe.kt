@@ -41,13 +41,22 @@ object V {
     var limitGb get() = i("limit_gb", 8); set(v) = set("limit_gb", v)
     /** title, description and chapters of videos in Portuguese */
     var transVideo get() = b("trans_video", true); set(v) = b("trans_video", v, Unit)
+    /** comments and chapters in Portuguese */
+    var transTalk get() = b("trans_talk", true); set(v) = b("trans_talk", v, Unit)
+    /** what was heard stays in the history of this phone */
+    var histMusic get() = b("hist_music", true); set(v) = b("hist_music", v, Unit)
+    var histPod get() = b("hist_pod", true); set(v) = b("hist_pod", v, Unit)
+    /** new episodes of every programme that is followed */
+    var autoPod get() = b("auto_pod", false); set(v) = b("auto_pod", v, Unit)
+    fun limitText() = if (limitGb >= 1000) "Sem limite" else "$limitGb GB"
     /** the lyrics also in Portuguese */
     var translate get() = b("translate", false); set(v) = b("translate", v, Unit)
     var noticeMusic get() = b("notice_music", true); set(v) = b("notice_music", v, Unit)
     var noticePod get() = b("notice_pod", true); set(v) = b("notice_pod", v, Unit)
-    var preset get() = PreferenceHelper.getString("vibe_eq", "Normal"); set(v) = PreferenceHelper.putString("vibe_eq", v)
-    fun eq(band: Int) = i("eq_$band", 0)
-    fun eq(band: Int, v: Int) { set("eq_$band", v); Sound.apply() }
+    /** the five sliders, 0..100, 50 = as recorded. The three of before are kept as the starting point */
+    fun eq(band: Int) = i("eq5_$band", (50 + 5 * i("eq_${listOf(0, 0, 1, 2, 2)[band]}", 0)).coerceIn(0, 100))
+    fun eq(band: Int, v: Int) { set("eq5_$band", v.coerceIn(0, 100)); Sound.apply() }
+    val preset get() = List(5) { eq(it) }.let { now -> Sound.presets.firstOrNull { it.second == now }?.first ?: "Seu ajuste" }
 
     /** null = may download now; otherwise why it can't, in plain words. Nothing is ever deleted by itself. */
     fun blocked(): String? = when {
@@ -71,19 +80,25 @@ object Sound {
     val session: Int by lazy { LibreTubeApp.instance.getSystemService(AudioManager::class.java)?.generateAudioSessionId() ?: 0 }
     private var eq: Equalizer? = null
     private var dyn: DynamicsProcessing? = null
-    val presets = listOf("Normal" to listOf(0, 0, 0), "Grave forte" to listOf(8, 2, -1), "Voz" to listOf(-2, 7, 3), "Festa" to listOf(6, 3, 7))
+    val presets = listOf("Normal" to listOf(50, 50, 50, 50, 50), "Grave" to listOf(88, 72, 48, 50, 56), "Voz" to listOf(34, 48, 74, 70, 46), "Agudo" to listOf(42, 46, 52, 74, 88))
+    val hertz = listOf(60, 230, 910, 3600, 14000)
+    /** the gain of any note, between the two nearest sliders */
+    private fun gain(hz: Int, v: List<Int>): Double {
+        fun db(i: Int) = (v[i] - 50) / 5.0
+        if (hz <= hertz.first()) return db(0); if (hz >= hertz.last()) return db(4)
+        val i = hertz.indexOfLast { it <= hz }; val f = kotlin.math.ln(hz.toDouble() / hertz[i]) / kotlin.math.ln(hertz[i + 1].toDouble() / hertz[i]); return db(i) + (db(i + 1) - db(i)) * f
+    }
 
     /** some phones refuse sound effects: the music then plays without them */
     fun apply() {
-        val v = List(3) { V.eq(it) }
+        val v = List(5) { V.eq(it) }
         runCatching {
-            if (v.all { it == 0 }) { eq?.enabled = false; return@runCatching }
+            if (v.all { it == 50 }) { eq?.enabled = false; return@runCatching }
             val e = eq ?: Equalizer(10, session).also { eq = it }
             val lo = e.bandLevelRange[0].toInt(); val hi = e.bandLevelRange[1].toInt()
             for (n in 0 until e.numberOfBands) {
                 val hz = e.getCenterFreq(n.toShort()) / 1000
-                val db = when { hz < 400 -> v[0]; hz < 3500 -> v[1]; else -> v[2] }
-                e.setBandLevel(n.toShort(), (db * 100).coerceIn(lo, hi).toShort())
+                e.setBandLevel(n.toShort(), (gain(hz, v) * 100).toInt().coerceIn(lo, hi).toShort())
             }
             e.enabled = true
         }.onFailure { runCatching { eq?.release() }; eq = null }

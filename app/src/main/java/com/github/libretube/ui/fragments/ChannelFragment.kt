@@ -21,9 +21,7 @@ import com.github.libretube.constants.IntentData
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.TubioHidden
-import com.github.libretube.music.MCardView
 import com.github.libretube.music.MProfile
-import com.github.libretube.music.mSection
 import com.github.libretube.ui.sheets.ChannelOptionsBottomSheet
 import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
@@ -46,12 +44,12 @@ class ChannelFragment : Fragment() {
     private var at = 0
     private var job: Job? = null
     private val names get() = mapOf("videos" to "Vídeos", "shorts" to "Shorts", "livestreams" to "Ao vivo", "playlists" to "Playlists", "albums" to "Álbuns", "podcasts" to "Podcasts", "courses" to "Cursos")
-    private var chips: TChips? = null; private var gallery: View? = null; private var wait: TSkeleton? = null
+    private var chips: TChips? = null; private var wait: TSkeleton? = null
 
     override fun onCreateView(i: LayoutInflater, box: ViewGroup?, s: Bundle?): View {
         val l = TList(ctx).apply { bleed = true }
-        list = l; p = MProfile(ctx, tall = true, roundPhoto = true)
-        chips = TChips(ctx, round = true) { k -> at = k; more(); draw() }; wait = TSkeleton(ctx); gallery = null
+        list = l; p = MProfile(ctx)
+        chips = TChips(ctx, round = true) { k -> at = k; more(); draw() }; wait = TSkeleton(ctx)
         l.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(r: RecyclerView, dx: Int, dy: Int) { if (dy > 0 && (r.layoutManager as LinearLayoutManager).findLastVisibleItemPosition() >= (r.adapter?.itemCount ?: 0) - 6) more(next = true) }
         })
@@ -64,7 +62,7 @@ class ChannelFragment : Fragment() {
         if (ch == null) load() else { chipsShow(); header() }
         draw()
     }
-    override fun onDestroyView() { list = null; chips = null; gallery = null; wait = null; super.onDestroyView() }
+    override fun onDestroyView() { list = null; chips = null; wait = null; super.onDestroyView() }
 
     private fun load() {
         error = false
@@ -110,9 +108,7 @@ class ChannelFragment : Fragment() {
 
     private fun header() {
         val c = ch ?: return
-        val first = c.relatedStreams.firstOrNull()?.thumbnail
-        p.text(c.name.orEmpty(), "Canal do YouTube", c.description.orEmpty().trim(), listOfNotNull("Canal", if (c.verified) "Verificado" else null),
-            listOfNotNull(if (c.subscriberCount > 0) "person" to TFmt.count(c.subscriberCount) + " inscritos" else null), "A inscrição fica só neste celular, nada muda na sua conta.", c.bannerUrl?.ifEmpty { null } ?: first, c.avatarUrl)
+        p.text(c.name.orEmpty(), c.verified, if (c.subscriberCount > 0) TFmt.count(c.subscriberCount) + (if (c.subscriberCount >= 1_000_000) " de" else "") + " inscritos" else "", c.description.orEmpty().trim(), c.avatarUrl)
         buttons()
     }
     private fun buttons() {
@@ -126,19 +122,13 @@ class ChannelFragment : Fragment() {
         val l = list ?: return
         val out = mutableListOf<TItem>(TItem.Block(p.head)); val c = ch
         if (c == null) { out += TItem.Block(if (error) ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { load(); draw() } else wait!!); l.show(out); return }
-        val recent = (c.relatedStreams.ifEmpty { parts.firstOrNull()?.items.orEmpty().filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() } }).filter { !it.isShort }.take(8)
-        if (gallery == null && recent.isNotEmpty()) gallery = ctx.col {
-            put(ctx.mSection("Vídeos recentes"), MATCH)
-            put(TRow(ctx, 240, make = { MCardView(requireContext(), play = false).apply { getChildAt(0).layoutParams.height = dp(135) } }) { v, i -> recent.getOrNull(i)?.let { s -> v.bind(s.title.orEmpty(), TFmt.meta(s), s.thumbnail) { ctx.openVideo(s) } } }.apply { show(recent.size) }, MATCH)
-        }
-        gallery?.let { out += TItem.Block(it) }
         chips?.let { out += TItem.Block(it) }
         val q = parts.getOrNull(at) ?: return
         if (q.label == "Sobre") out += TItem.Block(ctx.col { padDp(20, 14, 20, 0); put(ctx.tText(c.description.orEmpty().trim().ifEmpty { "Este canal não escreveu nada sobre ele." }, 15f, 500, 0xFFE3E3E8.toInt(), lineHeight = 1.58f), MATCH) })
         else if (q.items.isEmpty()) out += TItem.Block(if (q.failed) ctx.emptyBlock("Não carregou agora", "Confere a internet e tenta de novo.", "Tentar de novo") { q.ended = false; q.started = false; more() } else if (q.ended) ctx.emptyBlock("Nada por aqui", "Este canal não tem nada nessa parte.") else wait!!)
         else {
             val vids = q.items.filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() }.let { TubioHidden.filter(it) }
-            if (q.tab?.name == "shorts") vids.chunked(2).forEach { out += TItem.Posters(it[0], it.getOrNull(1)) } else vids.forEach { out += TItem.Next(it) }
+            if (q.tab?.name == "shorts") vids.chunked(2).forEach { out += TItem.Posters(it[0], it.getOrNull(1)) } else vids.forEach { out += TItem.Next(it, TFmt.meta(it), own = true) }
             q.items.filter { it.type == StreamItem.TYPE_PLAYLIST }.forEach { x -> out += TItem.Lib(x.name.orEmpty(), if (x.videos > 0) "${x.videos} vídeos" else "Playlist", x.thumbnail) { NavigationHelper.navigatePlaylist(ctx, x.url, PlaylistType.PUBLIC) } }
         }
         l.show(out)

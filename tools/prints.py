@@ -552,6 +552,44 @@ def pac11():
         pill(-320); time.sleep(3)
     say("RUINS", bad); modo(1); sh("input tap 922 2213"); time.sleep(2); tap("Configurações", n=-1, wait=2.5); shot("q-config"); print(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A60 vibe_blank | head -60"), file=log, flush=True); tap("A tela ficou vazia e o Vibe consertou", wait=1.5); shot("q-copiado")
 
+@step
+def pac12():
+    """the twenty screens of the approved drawing, in its order"""
+    TX = (183, 359, 535, 711, 922)
+    def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
+    def rola(nome, n):
+        for i in range(n): swipe(1200); shot(f"{nome}-{i+2}")
+    start("cheio", 12)
+    modo(0); aba(0); shot("n02-inicio"); rola("n02-inicio", 2)
+    aba(1, 4); shot("n03-inscricoes")
+    for i in range(9): swipe(1900, y=2000)
+    shot("n03-inscricoes-2"); tap("Abrir Play DMF", wait=4) or tap("Abrir ", exact=False, wait=4); shot("n07-canal"); swipe(900); shot("n07-canal-2"); back()
+    aba(2, 4); shot("n04-downloads"); tap("Vídeo, ", exact=False, wait=2); shot("n04-downloads-video")
+    aba(3, 4); shot("n05-explorar"); rola("n05-explorar", 3)
+    aba(0); swipe(700); tap("Assistir ", exact=False, wait=5); shot("n21-video"); tap("Mais opções", wait=2); shot("n21-video-mais"); back(); tap("Abrir descrição", wait=3); shot("n21-descricao"); back(); tap("Abrir comentários", wait=5); shot("n21-comentarios"); back(); swipe(1100); shot("n21-video-2"); swipe(-1100, y=700)
+    tap("Assistir", wait=6); shot("n21-tocando"); back(); back(); time.sleep(2)
+    start("cheio", 10); modo(1); aba(0, 4); shot("n08-musica"); rola("n08-musica", 2)
+    aba(3, 4); shot("n06-busca"); sh("input tap 500 420"); time.sleep(1); sh("input text casa"); time.sleep(5); back(); shot("n06-busca-2"); swipe(1200); shot("n06-busca-3")
+    aba(2, 4); shot("n09-biblioteca"); rola("n09-biblioteca", 2)
+    for i in range(5): swipe(-1700, y=500)
+    swipe(700); tap("Abrir Pagodin", wait=4); shot("n10-playlist"); back()
+    tap("Abrir Sessão Acústica", wait=4); shot("n11-album"); swipe(1200); shot("n11-album-2"); back(); swipe(900); tap("Abrir Play DMF", wait=4) or tap("Abrir Rito Riba", wait=4); shot("n12-artista"); swipe(900); shot("n12-artista-2"); swipe(-1700, y=500); swipe(-1700, y=500)
+    for t in ("Álbuns", "Clipes", "Sobre"): tap(t, wait=3); shot("n12-artista-" + t[:3].replace("Á", "A"))
+    tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); back()
+    modo(2); aba(0, 4); shot("n14-podcast-vazio"); aba(1); shot("n14-explorar"); tap("Comédia", wait=5); tap("Abrir Conversa Aberta", wait=4); shot("n15-programa"); tap("Seguir", wait=4)
+    if find("Agora não"): tap("Agora não", wait=1)
+    shot("n15-programa-2"); tap("Ouvir", wait=6); shot("n16-pplayer"); sh("input tap 540 1500"); time.sleep(1)
+    b = find("Avançar 15 segundos")
+    for i in range(8):
+        if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(.3)
+    tap("Capítulos", wait=2); shot("n16-pplayer-2"); tap("Capítulos", wait=1); tap("Velocidade 1x", wait=1); tap("Timer", wait=2); shot("n16-timer"); back(); tap("Tocar ou pausar o episódio", wait=2); back(); time.sleep(1)
+    aba(0, 4); shot("n14-podcast"); rola("n14-podcast", 2)
+    aba(4, 4); shot("n17-eu"); swipe(1100); shot("n17-eu-2")
+    tap("Histórico", wait=4); shot("n17-historico"); tap("Podcast", wait=2); shot("n17-historico-pod"); back(); swipe(-1500, y=600); tap("Configurações", wait=4); shot("n18-config"); rola("n18-config", 5); back()
+    swipe(1100); tap("Extras", wait=4); shot("n19-extras"); tap("Grave", wait=2); swipe(700); shot("n19-extras-2"); tap("Timer pra dormir", wait=2); shot("n19-timer"); back(); back()
+    swipe(-1500, y=600); tap("Avisos", wait=5); shot("n20-avisos"); tap("Agora não", wait=2); shot("n20-avisos-2"); tap("Marcar lidos", wait=2); shot("n20-avisos-3"); back()
+    tap("Configurações", wait=3); tap("Tema Claro", wait=8); shot("b18-config"); back(); time.sleep(1); shot("b17-eu"); aba(0, 4); shot("b14-podcast"); modo(0); aba(0, 4); shot("b02-inicio"); swipe(700); tap("Assistir ", exact=False, wait=5); shot("b21-video"); back(); aba(2, 3); shot("b04-downloads"); modo(1); aba(2, 4); shot("b09-biblioteca")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

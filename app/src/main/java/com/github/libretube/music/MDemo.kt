@@ -22,7 +22,7 @@ object MDemo {
     fun playlist(c: MCard) = MPage(c, all, "", facts(all), c.art)
     fun artist(n: String): MPage { val f = all.firstOrNull { it.artist == n } ?: all[0]; val l = all.filter { it.artist == f.artist } + all.filter { it.artist != f.artist }.take(3)
         return MPage(MCard(f.artistId!!, "artist", f.artist, "Artista", f.art), l, "Voz e violão, sessões ao vivo e aquele clima de fim de tarde.", listOf("bg" to "1,2 mi de ouvintes mensais", "person" to "7,1 mi de inscritos"), f.art, f.artist to f.artistId,
-            listOf("Álbuns" to albums, "Os fãs também podem gostar de…" to artists.filter { it.title != f.artist })) }
+            listOf("Álbuns" to albums, "Os fãs também podem gostar de…" to artists.filter { it.title != f.artist }), clips = l.take(4).map { it.copy(video = true) }) }
     fun radio(s: Song) = listOf(s) + all.filter { it.id != s.id }
     fun clip(s: Song) = if (s.id == all[4].id) null else Clip(s.id, s.sec)
     fun lyrics(s: Song, sec: Int) = if (s.id == all[5].id) null else (if (s.id == all[1].id) listOf("(example lyrics)", "The night is falling over the city", "And the music comes through the window", "Every note is a little memory", "That we keep and never throw away", "If the chorus comes back again", "Sing with me, there is no hurry") else listOf("(letra de exemplo)", "A noite cai devagar na cidade", "E o som atravessa a janela", "Cada nota conta uma saudade", "Que a gente guarda e revela", "Se o refrão voltar de novo", "Canta junto, sem pressa"))

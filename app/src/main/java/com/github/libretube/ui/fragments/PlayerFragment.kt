@@ -989,6 +989,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
                     isEnteringPiPMode = true
                 }
+                if (!streams.isLive) tools += Triple("Baixar em outro formato", "Escolher a qualidade ou só o som") { downloadOptions() }
                 tools += Triple("Captura de tela", "Salva a imagem que está passando") { takeScreenshot() }
             }
             if (tools.isNotEmpty()) sheet.withVideoTools(tools)
@@ -1015,6 +1016,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
         override fun downloadOptions() = DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, videoId)
         override fun openNext(item: com.github.libretube.api.obj.StreamItem) = openNextSheet(item)
+        /** before "Assistir" there is no player to ask: then it is the setting for the next videos */
+        private fun tool(act: () -> Unit) { if (::streams.isInitialized && !onCover) act() else requireContext().tToast("Toca em Assistir primeiro") }
+        override fun quality() { if (::streams.isInitialized && !onCover) binding.player.onQualityClicked() else openSettings() }
+        override fun speed() = tool { binding.player.onPlaybackSpeedClicked() }
+        override fun captions() = tool { binding.player.onCaptionsClicked() }
     }
 
     private fun takeScreenshot() {
@@ -1235,6 +1241,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     /** music started: only one thing plays at a time */
+    /** "Timer pra dormir" */
+    fun pauseForSleep() { if (::playerController.isInitialized) playerController.pause() }
     fun closeForMusic() { if (isAdded && !baseActivity.supportFragmentManager.isStateSaved) killPlayerFragment() }
 
     /**

@@ -88,7 +88,7 @@ class TNavBar @JvmOverloads constructor(c: Context, attrs: AttributeSet? = null)
             put(ring, 63, 63, Gravity.CENTER)
             put(photo, 55, 55, Gravity.CENTER)
             contentDescription = "Eu, sua conta"
-            tap { onTab(if (mode == 0) R.id.libraryFragment else 0) }
+            tap { onTab(R.id.libraryFragment) }
         }, 63, 63, l = 6, r = -4)
         refreshPhoto()
         select(R.id.homeFragment)

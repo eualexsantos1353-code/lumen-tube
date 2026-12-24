@@ -30,13 +30,12 @@ class SubscriptionsFragment : TScreen() {
     private var channels: List<Subscription> = emptyList()
 
     override fun build() {
-        avatars = ctx.row { gravity = Gravity.TOP; padDp(20, 14, 20, 20); clipToPadding = false; clipChildren = false }
+        avatars = ctx.row { gravity = Gravity.TOP; padDp(20, 10, 20, 16); clipToPadding = false; clipChildren = false }
         progress = ctx.tText("", 13f, 600, T.MUT2).apply { padDp(20, 0, 20, 8); visibility = View.GONE }
         header = ctx.col {
-            put(ctx.screenHeader("Inscrições", 24, 4, tvButton(), ctx.roundIcon("search", "Buscar") {
+            put(ctx.screenHeader("Inscrições", 22, 6, ctx.roundIcon("search", "Buscar") {
                 TrendsFragment.focusSearch = true; goTab(R.id.trendsFragment)
             }), MATCH)
-            put(subtitle("O que os canais que você segue postaram, do mais novo pro mais antigo"), MATCH)
             put(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(avatars) }, MATCH)
             put(progress, MATCH)
         }
@@ -86,7 +85,7 @@ class SubscriptionsFragment : TScreen() {
             tap { limit += 40; draw() }
         }.let { b -> FrameLayout(ctx).apply { put(b, MATCH, 48, l = 20, r = 20) } })
         if (channels.isNotEmpty()) {
-            out += TItem.Block(ctx.sectionTitle("Canais que você segue", size = 23f))
+            out += TItem.Block(ctx.sectionTitle("Canais que você segue", size = 20f, bottom = 10))
             val key = channels.hashCode() * 31 + TState.subscribed.hashCode() + feed.size
             if (rows == null || key != rowsKey) { rows = channelList(); rowsKey = key }
             out += TItem.Block(rows!!)
@@ -116,16 +115,16 @@ class SubscriptionsFragment : TScreen() {
                     clipChildren = false
                     // 4.5 dp ring with a 2 dp gap
                     if (on) put(View(ctx).apply { background = oval(0, dp(2.5f), T.RED) }, 69, 69, Gravity.CENTER)
-                    face.alpha = if (on) 1f else 0.55f
+                    face.alpha = if (on || picked == null) 1f else 0.55f
                     put(face, 60, 60, Gravity.CENTER)
                     if (dot) put(View(ctx).apply { background = oval(T.RED, dp(2.5f), T.BG) }, 16, 16, Gravity.BOTTOM or Gravity.END, r = 4, b = 5)
                 }, 70, 70)
-                put(ctx.tText(name, 13f, 700, if (on) T.TXT else T.MUT2, 1).apply { gravity = Gravity.CENTER }, 70, t = 4)
+                put(ctx.tText(name, 12f, 700, if (on && picked != null) T.TXT else T.MUT2, 1).apply { gravity = Gravity.CENTER }, 70, t = 4)
                 contentDescription = "Vídeos de $name"
                 tap { picked = pick; draw() }
-            }, 70, l = if (first) -5 else 16)
+            }, 70, l = if (first) -4 else 10)
         }
-        cell(picked == null, "Todos", ctx.tText("Tudo", 14f, 800).apply { gravity = Gravity.CENTER; background = oval(T.PANEL2) }, false, true, null)
+        cell(picked == null, "Todos", ctx.tText("Tudo", 13f, 800).apply { gravity = Gravity.CENTER; background = oval(T.PANEL2) }, false, true, null)
         channels.filter { TState.isSubscribed(it.url) || TState.subscribed.isEmpty() }
             .sortedBy { order[it.url.toID()] ?: Int.MAX_VALUE }.take(60).forEach { s ->
                 val id = s.url.toID()
@@ -134,35 +133,15 @@ class SubscriptionsFragment : TScreen() {
     }
 
     private fun channelList(): View = ctx.col {
-        // "Último vídeo há X" only with a list checked in the last 24 h, counting everything the channel posted
-        // (Shorts too); without a known date nothing is written
-        val last = HashMap<String, Long>()
-        val now = System.currentTimeMillis()
-        val checked = PreferenceHelper.getLong(com.github.libretube.constants.PreferenceKeys.LAST_LOCAL_FEED_REFRESH_TIMESTAMP_MILLIS, 0L)
-        if (TDemo.on || now - checked < 86_400_000L) vm.videoFeed.value.orEmpty().filter { !it.isUpcoming && it.uploaded in 1..now }.forEach { i ->
-            i.uploaderUrl?.toID()?.let { id -> last[id] = maxOf(last[id] ?: 0L, i.uploaded) }
-        }
-        channels.forEach { s ->
-            val id = s.url.toID()
-            val on = TState.isSubscribed(id)
+        // one touch opens the channel; following or not is decided there
+        channels.filter { TState.isSubscribed(it.url) || TState.subscribed.isEmpty() }.forEach { s ->
             put(ctx.row {
-                padDp(20, 12, 20, 12)
-                put(TAvatar(ctx, 20f).apply { set(s.avatar, s.name, s.url) }, 52, 52, r = 14)
-                put(ctx.col {
-                    put(ctx.tText(s.name, 16f, 800, lines = 1), MATCH)
-                    val sub = TSubs.count(id)?.let { TFmt.count(it) + " inscritos" } ?: last[id]?.let { "Último vídeo " + TFmt.ago(it) } ?: ""
-                    if (sub.isNotEmpty()) put(ctx.tText(sub, 13f, 500, T.MUT, 1), MATCH, t = 2)
-                }, weight = 1f)
-                put(ctx.tText(if (on) "Inscrito" else "Inscrever-se", 13.5f, 800, lines = 1).apply {
-                    gravity = Gravity.CENTER; padDp(18, 0, 18, 0)
-                    background = shape(if (on) T.PANEL2 else T.RED, dp(99).toFloat())
-                    tap {
-                        if (picked == id) picked = null
-                        TState.toggleSubscribed(requireContext(), s.url, s.name, s.avatar, s.verified) { context?.let { c -> vm.fetchSubscriptions(c) } }
-                    }
-                }, WRAP, 48, l = 10)
-                isClickable = true
-                setOnClickListener { NavigationHelper.navigateChannel(requireContext(), s.url) }
+                padDp(20, 8, 20, 8)
+                put(TAvatar(ctx, 18f).apply { set(s.avatar, s.name, s.url) }, 44, 44, r = 14)
+                put(ctx.tText(s.name, 16f, 800, lines = 1), weight = 1f)
+                put(ctx.tIcon("chev", 18f, T.MUT2, 2f), 18, 18, l = 10)
+                contentDescription = "Abrir ${s.name}"
+                tap { NavigationHelper.navigateChannel(requireContext(), s.url) }
             }, MATCH)
         }
     }

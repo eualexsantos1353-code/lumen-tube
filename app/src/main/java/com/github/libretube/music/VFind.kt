@@ -43,7 +43,7 @@ class VFind(private val c: Context, private val changed: () -> Unit) {
     }
 
     private val heads = HashMap<String, View>()
-    private fun head(t: String, seal: String, more: (() -> Unit)?) = TItem.Block(heads.getOrPut(t + (more != null)) { c.vSection(t, seal, more != null, 22) { more?.invoke() } })
+    private fun head(t: String, more: (() -> Unit)?) = TItem.Block(heads.getOrPut(t + (more != null)) { c.vSection(t, more != null, 22) { more?.invoke() } })
     private val streams get() = TubioHidden.filter(videos.orEmpty().filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() })
 
     /** [all] = the list alone on the screen; otherwise the first ones, with "Ver tudo" */
@@ -51,21 +51,21 @@ class VFind(private val c: Context, private val changed: () -> Unit) {
         val out = mutableListOf<TItem>(); val v = streams
         val ch = videos.orEmpty().filter { it.type == StreamItem.TYPE_CHANNEL }.take(if (all) 4 else 1)
         if (v.isEmpty() && ch.isEmpty()) return out
-        out += head("Vídeos", "YouTube", if (all) null else more)
+        out += head("Vídeos", if (all) null else more)
         ch.forEach { x -> out += TItem.Lib(x.name.orEmpty(), if (x.subscribers > 0) TFmt.count(x.subscribers) + " inscritos" else "Canal", x.thumbnail, true) { NavigationHelper.navigateChannel(c, x.url) } }
-        v.take(if (all) 60 else 5).mapTo(out) { TItem.Next(it, TFmt.line(it)) }
+        v.take(if (all) 60 else 3).mapTo(out) { TItem.Big(it) }
         return out
     }
     fun musicRows(all: Boolean, more: (() -> Unit)?): List<TItem> {
         val f = music ?: return emptyList(); if (f.empty) return emptyList(); val h = MHost.of(c)
-        val out = mutableListOf<TItem>(head("Músicas", "YouTube Music", if (all) null else more))
+        val out = mutableListOf<TItem>(head("Músicas", if (all) null else more))
         f.songs.take(if (all) 30 else 4).forEach { s -> out += TItem.Track(s) { h?.play(listOf(s), 0, "Pesquisar") } }
         (f.artists.take(if (all) 5 else 1) + if (all) f.albums + f.lists else emptyList()).forEach { x -> out += TItem.Lib(x.title, x.sub, x.art, x.kind == "artist") { h?.open(x) } }
         return out
     }
     fun podRows(all: Boolean, more: (() -> Unit)?): List<TItem> {
         val s = shows.orEmpty(); if (s.isEmpty() && eps.isEmpty()) return emptyList()
-        val out = mutableListOf<TItem>(head("Podcasts", "Apple Podcasts", if (all) null else more))
+        val out = mutableListOf<TItem>(head("Podcasts", if (all) null else more))
         s.take(if (all) 25 else 2).forEach { x -> out += TItem.Lib(x.title, x.author, x.art) { MHost.of(c)?.openShow(x) } }
         eps.take(if (all) 25 else 2).forEach { out += TItem.Ep(it, "Pesquisar") }
         return out

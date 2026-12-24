@@ -77,6 +77,14 @@ object T {
     val PILL get() = p.pill
     val TRACK get() = p.track
     val ICON get() = p.icon
+    /** see-through boxes: the light behind passes */
+    val V1 get() = if (light) 0x1216222E else 0x17FFFFFF
+    val V2 get() = if (light) 0x1F16222E else 0x26FFFFFF
+    val LN get() = if (light) 0x1A16222E else 0x17FFFFFF
+    /** flat boxes of the lists */
+    val FLAT get() = if (light) 0xFFFFFFFF.toInt() else 0xFF141414.toInt()
+    /** chip that isn't chosen */
+    val CHIP get() = if (light) 0xFFE9ECF1.toInt() else 0xFF1A1A1A.toInt()
     /** over pictures and videos the text is white in both themes */
     const val W = 0xFFFFFFFF.toInt()
     const val K = 0xFF000000.toInt()
@@ -256,22 +264,21 @@ fun Context.screenHeader(title: CharSequence, top: Int, bottom: Int, vararg acti
     actions.forEach { put(it, 48, 48, l = 10) }
 }
 
-fun Context.sectionTitle(title: String, more: String? = null, top: Int = 30, bottom: Int = 16, size: Float = 26f, onMore: () -> Unit = {}): LinearLayout = row {
+fun Context.sectionTitle(title: String, more: String? = null, top: Int = 26, bottom: Int = 14, size: Float = 22f, onMore: () -> Unit = {}): LinearLayout = row {
     padDp(20, top, 20, bottom)
-    minimumHeight = dp(top + bottom + 26)
     put(tText(title, size, 900, lines = 1, tracking = -0.4f), weight = 1f)
-    // the link has a 48 dp touch area without making the row taller than in the prototype
-    if (more != null) put(tText(more, 13.5f, 700, T.MUT).apply { gravity = Gravity.CENTER; padDp(4, 12, 4, 12); tap { onMore() } }, WRAP, 48, l = 12, t = 0)
+    // the link has a 44 dp touch area without making the row taller than in the prototype
+    if (more != null) put(tText(more, 13f, 700, T.MUT, 1).apply { gravity = Gravity.CENTER; padDp(12, 0, 0, 0); contentDescription = "$more: $title"; tap { onMore() } }, WRAP, 44, t = -8, b = -8)
 }
 
 /** horizontal chips; [icons] by name */
 class TChips(c: Context, private val round: Boolean = false, private val onPick: (Int) -> Unit) : HorizontalScrollView(c) {
-    private val box = c.row { padDp(20, 16, 20, 4) }
+    private val box = c.row { padDp(if (round) 18 else 20, 10, 20, 4) }
     private var labels: List<String> = emptyList()
     private var icons: List<String?> = emptyList()
     var selected = 0; private set
     init { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(box) }
-    fun topPadding(dpv: Int) { box.padDp(20, dpv, 20, 4) }
+    fun topPadding(dpv: Int) { box.padDp(if (round) 18 else 20, dpv, 20, 4) }
     fun set(labels: List<String>, icons: List<String?>, selected: Int) { this.labels = labels; this.icons = icons; this.selected = selected; draw() }
     fun select(i: Int) { selected = i; draw() }
     private fun draw() {
@@ -279,16 +286,16 @@ class TChips(c: Context, private val round: Boolean = false, private val onPick:
         labels.forEachIndexed { i, label ->
             val on = i == selected
             val fg = if (on) T.ONT else T.TXT
-            box.put(context.row {
-                gravity = Gravity.CENTER
-                background = if (round) shape(if (on) T.ON else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) T.ON else T.PANEL2, dp(12).toFloat())
-                padDp(16, 0, 16, 0)
-                icons.getOrNull(i)?.let { put(context.tIcon(it, 17f, fg, 2f), 17, 17, r = 8) }
-                put(context.tText(label, 14f, 700, fg, 1))
+            // 38 dp to the eye, 48 dp to the finger
+            box.put(FrameLayout(context).apply {
+                put(context.row {
+                    gravity = Gravity.CENTER; background = shape(if (on) T.ON else T.CHIP, dp(99).toFloat()); padDp(16, 0, 16, 0)
+                    put(context.tText(label, 14f, 700, fg, 1))
+                }, WRAP, 38, Gravity.CENTER_VERTICAL)
                 isSelected = on
                 contentDescription = label
                 tap { if (i != this@TChips.selected) { select(i) }; onPick(i) }
-            }, WRAP, 48, l = if (i == 0) 0 else 9)
+            }, WRAP, 48, l = if (i == 0) 0 else 7)
         }
     }
 }
@@ -303,13 +310,13 @@ class TToggle(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ev = android.animation.ArgbEvaluator()
     fun set(v: Boolean, animate: Boolean) { if (animate) on = v else { on = v; anim?.cancel(); pos = if (v) 1f else 0f } }
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(dp(42), dp(24))
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(dp(46), dp(27))
     override fun onDraw(canvas: Canvas) {
         p.color = ev.evaluate(pos, T.TRACK, T.RED) as Int
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), height / 2f, height / 2f, p)
         p.color = T.W
-        val r = dp(9).toFloat()
-        canvas.drawCircle(dp(12) + pos * dp(18), height / 2f, r, p)
+        val r = dp(10.5f).toFloat()
+        canvas.drawCircle(dp(13.5f) + pos * dp(19), height / 2f, r, p)
     }
 }
 

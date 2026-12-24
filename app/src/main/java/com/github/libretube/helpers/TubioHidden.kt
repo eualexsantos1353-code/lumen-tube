@@ -46,6 +46,8 @@ object TubioHidden {
     const val KEY_HIDE_SHORTS = "tubio_hide_shorts"
     val hideShorts get() = PreferenceHelper.getBoolean(KEY_HIDE_SHORTS, false)
 
+    fun hideShorts(on: Boolean) { PreferenceHelper.putBoolean(KEY_HIDE_SHORTS, on); changed.postValue((changed.value ?: 0) + 1) }
+
     fun isHidden(item: StreamItem): Boolean {
         if (item.isShort && hideShorts) return true
         val id = item.url?.toID()

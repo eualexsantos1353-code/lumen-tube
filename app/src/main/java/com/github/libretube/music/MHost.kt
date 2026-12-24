@@ -54,6 +54,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         // the picture of each followed channel is known from the start, on any screen
         TState.scope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.github.libretube.db.DatabaseHolder.Database.localSubscriptionDao().getAll().forEach { TAvatars.learn(it.channelId, it.avatar, it.name) } } } }
         a.onBackPressedDispatcher.addCallback(a, back)
+        // Avisos counts the videos in every mode, also before Início do Vídeo is opened
+        androidx.lifecycle.ViewModelProvider(a)[com.github.libretube.ui.models.SubscriptionsViewModel::class.java].videoFeed.observe(a) { TNotices.feed = it.orEmpty() }
         Now.changed.observe(a) { mini() }
         Mus.onStart = { VGuard.note("música começou"); if (!a.isDestroyed) a.runOnPlayerFragment { closeForMusic(); true } }
         Mus.openEnd = { if (full.opened) full.openQueue(atEnd = true) }
@@ -83,7 +85,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     }
 
     /** what scrolls disappears before reaching the bar and the mini player, so that nothing is ever read behind them */
-    private val veil by lazy { Veil(a.findViewById(R.id.fragment), { if (noBar(nav.currentDestination?.id)) 0 else if (up.value == true) 146 else 78 }) }
+    private val veil by lazy { Veil(a.findViewById(R.id.fragment), { if (noBar(nav.currentBackStackEntry)) 0 else if (up.value == true) 146 else 78 }) }
 
     // ---------------- mini ----------------
     private fun mini() {
@@ -93,7 +95,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         if (up.value != (on || video)) up.value = on || video
         veil.invalidateSelf()
         if (!on) return
-        (mini.layoutParams as FrameLayout.LayoutParams).let { val b = content.navInset() + a.dp(if (noBar(nav.currentDestination?.id)) 104 else 88); if (it.bottomMargin != b) { it.bottomMargin = b; mini.requestLayout() } }
+        (mini.layoutParams as FrameLayout.LayoutParams).let { val b = content.navInset() + a.dp(if (noBar(nav.currentBackStackEntry)) 104 else 88); if (it.bottomMargin != b) { it.bottomMargin = b; mini.requestLayout() } }
         val u = Now.art; if (art.tag != "$u${Now.title}") { art.tag = "$u${Now.title}"; art.set(u) }
         title.text = Now.title; sub.text = Now.sub + if (if (Now.pod) Pod.loading else Mus.loading) " · abrindo" else if (!Now.wanted) " · pausado" else ""
         play.setTIcon(if (Now.wanted) "pause" else "play", 21f, T.ACC); next.contentDescription = if (Now.pod) "Próximo episódio da fila" else "Próxima música"
@@ -123,6 +125,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         if (nav.currentDestination?.id == id) return
         // from a page opened over the tab, going back to it is enough
         if (nav.popBackStack(id, false)) return
+        // Eu belongs to the three modes: going back returns to where it was opened
+        if (id == R.id.libraryFragment && music) { nav.navigate(id); return }
         go(id, null)
     }
     /**
@@ -202,8 +206,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         val up = androidx.lifecycle.MutableLiveData(false)
         private val kept = listOf(setOf(R.id.homeFragment, R.id.subscriptionsFragment, R.id.downloadsFragment, R.id.trendsFragment, R.id.libraryFragment, R.id.channelFragment, R.id.playlistFragment),
             setOf(R.id.musicHomeFragment, R.id.musicExploreFragment, R.id.musicSearchFragment, R.id.musicLibraryFragment), setOf(R.id.podHomeFragment, R.id.podExploreFragment, R.id.podSearchFragment, R.id.podLibraryFragment))
-        /** the channel page has its own two buttons at the bottom */
-        fun noBar(id: Int?) = id == R.id.channelFragment
+        /** the pages of a channel and of an artist have their own two buttons at the bottom */
+        fun noBar(e: androidx.navigation.NavBackStackEntry?) = e?.destination?.id == R.id.channelFragment || e?.destination?.id == R.id.musicPageFragment && "\"kind\":\"artist\"" in e.arguments?.getString("card").orEmpty()
         fun of(c: Context): MHost? = (c.act as? MainActivity)?.music
     }
 }

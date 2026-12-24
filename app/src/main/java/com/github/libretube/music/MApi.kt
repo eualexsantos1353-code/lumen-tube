@@ -34,7 +34,7 @@ class Clip(val id: String, val sec: Int)
 
 class MPage(
     val card: MCard, val songs: List<Song> = emptyList(), val desc: String = "", val facts: List<Pair<String, String>> = emptyList(),
-    val hero: String? = null, val artist: Pair<String, String?>? = null, val rows: List<Pair<String, List<MCard>>> = emptyList(), val moreSongs: String? = null
+    val hero: String? = null, val artist: Pair<String, String?>? = null, val rows: List<Pair<String, List<MCard>>> = emptyList(), val moreSongs: String? = null, val clips: List<Song> = emptyList()
 )
 class MFound(val songs: List<Song> = emptyList(), val albums: List<MCard> = emptyList(), val artists: List<MCard> = emptyList(), val lists: List<MCard> = emptyList()) {
     val empty get() = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && lists.isEmpty()
@@ -238,7 +238,8 @@ object MApi {
         return MPage(MCard(id, "artist", title, "Artista", big), objs(shelf, "musicResponsiveListItemRenderer").mapNotNull { song(it, artistOf = title to id) },
             text(h.optJSONObject("description")).trim(),
             listOfNotNull(monthly.ifEmpty { null }?.let { "bg" to it }, subs.ifEmpty { null }?.let { "person" to it }), big, title to id, rows,
-            shelf?.let { objs(it.optJSONObject("bottomEndpoint"), "browseEndpoint").firstOrNull()?.optString("browseId") ?: objs(it.optJSONObject("title"), "browseEndpoint").firstOrNull()?.optString("browseId") }?.ifEmpty { null })
+            shelf?.let { objs(it.optJSONObject("bottomEndpoint"), "browseEndpoint").firstOrNull()?.optString("browseId") ?: objs(it.optJSONObject("title"), "browseEndpoint").firstOrNull()?.optString("browseId") }?.ifEmpty { null },
+            clips = objs(r, "musicCarouselShelfRenderer").firstNotNullOfOrNull { s -> objs(s.optJSONArray("contents"), "musicTwoRowItemRenderer").mapNotNull { video(it) }.ifEmpty { null } }.orEmpty())
     }
 
     /** what a link of YouTube is, as YouTube Music sees it: "song", "podcast" or "video" (clips included), with its name and author */

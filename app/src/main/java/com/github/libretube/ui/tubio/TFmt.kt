@@ -44,6 +44,9 @@ object TFmt {
         else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
     }
 
+    /** "1h 02" / "11 min" */
+    fun mins(sec: Long) = if (sec >= 3600) "%dh %02d".format(sec / 3600, sec % 3600 / 60) else "${((sec + 59) / 60).coerceAtLeast(1)} min"
+
     /** the account's cards already bring "Canal · visualizações · data" in the uploader field */
     fun channel(i: StreamItem) = i.uploaderName?.substringBefore(" · ")?.trim().orEmpty()
 
@@ -66,6 +69,9 @@ object TFmt {
     }
 
     fun line(i: StreamItem) = listOf(channel(i), meta(i)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+    /** "Canal · 1,2 mi · há 5 horas": the number says views by itself */
+    fun brief(i: StreamItem) = line(i).replace(" de visualizações", "").replace(" visualizações", "")
 
     /** short second line of the compact rows: "Canal · 18 mi" */
     fun short(i: StreamItem): String {

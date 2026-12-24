@@ -14,7 +14,7 @@ object VidTrans {
     fun use(id: String?) { now = id?.let { kept[it] } }
     fun source(title: String, desc: String, chapters: List<ChapterSegment>) = (title + "\u0000" + desc + "\u0000" + chapters.joinToString("|") { it.title }).hashCode()
     /** the name of a chapter as it is shown */
-    fun chapter(t: String): String = if (V.transVideo) now?.chapters?.get(t) ?: t else t
+    fun chapter(t: String): String = if (V.transTalk) now?.chapters?.get(t) ?: t else t
 
     /** what has to be translated: language of the title and, line by line, of the description (null = stays as it is) */
     class Plan(val title: String?, val lines: List<String?>, val base: String?, val html: Boolean) {

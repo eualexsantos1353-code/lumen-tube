@@ -145,7 +145,6 @@ class TBigCard(c: Context) : LinearLayout(c) {
     private val av = TAvatar(c)
     private val title = c.tText("", 16.5f, 700, lines = 2, lineHeight = 1.32f)
     private val meta = c.tText("", 13.5f, 500, T.MUT, 2, 1.4f)
-    private val dl = com.github.libretube.music.VDl(c, size = 22f)
     private var item: StreamItem? = null
     var onOpen: ((StreamItem) -> Unit)? = null
 
@@ -155,9 +154,8 @@ class TBigCard(c: Context) : LinearLayout(c) {
         put(thumb, MATCH)
         put(c.row {
             gravity = Gravity.TOP
-            put(av, 42, 42, r = 12)
+            put(av, 38, 38, r = 12)
             put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, weight = 1f)
-            put(dl, 44, 48, t = -10, l = 2)
             put(c.tIcon("dots", 22f, T.MUT).apply {
                 contentDescription = "Opções do vídeo"
                 tap { item?.let { c.openVideoMenu(it) } }
@@ -165,91 +163,66 @@ class TBigCard(c: Context) : LinearLayout(c) {
         }, MATCH, l = 2, t = 14, r = 2)
         setOnClickListener { item?.let { i -> onOpen?.invoke(i) ?: c.openVideo(i) } }
         holdForMenu { item?.let { c.openVideoMenu(it) } }
-        layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(20), 0, dp(20), dp(30)) }
+        layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(20), 0, dp(20), dp(26)) }
     }
 
     fun bind(i: StreamItem) {
         item = i
         ImageHelper.loadImage(i.thumbnail, thumb.image)
-        seals.bind(i); dl.bind(i)
+        seals.bind(i)
         av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
         title.text = i.title
-        meta.text = TFmt.line(i)
+        meta.text = TFmt.brief(i)
         contentDescription = "Assistir ${i.title}"
     }
 }
 
-/** card of the horizontal rows: 262 dp (Dos seus canais) or 300 dp with the progress line (Continuar assistindo) */
+/** card of "Continuar": how much is left over the picture, the red line, one line of title and where it is from */
 @SuppressLint("ViewConstructor")
-class TWideCard(c: Context, private val cont: Boolean) : LinearLayout(c) {
-    private val thumb = TThumb(c, 9f / 16f, if (cont) 24f else 22f)
-    private val seals = if (cont) null else Seals(c, thumb)
-    private val left = c.seal(radius = 8f, h = 9, v = 4)
+class TWideCard(c: Context) : LinearLayout(c) {
+    private val thumb = TThumb(c, 149f / 264f, 20f)
+    private val left = c.seal(12.5f, radius = 8f, h = 9, v = 4)
     private val track = FrameLayout(c).apply { setBackgroundColor(0x52FFFFFF) }
     private val fill = View(c).apply { setBackgroundColor(T.RED); pivotX = 0f }
-    private val av = TAvatar(c, 14f)
-    private val title = c.tText("", if (cont) 15.5f else 15f, 700, lines = 2, lineHeight = 1.32f)
-    private val meta = c.tText("", if (cont) 13.5f else 13f, 500, T.MUT, 2, 1.4f)
+    private val title = c.tText("", 14.5f, 700, lines = 1)
+    private val meta = c.tText("", 13f, 500, T.MUT, 1)
     private var item: StreamItem? = null
-    private val dl = com.github.libretube.music.VDl(c, over = true, size = 18f)
-    private val what = c.seal(bg = T.RED, weight = 800, h = 9)
     private var go: (() -> Unit)? = null
 
     init {
         orientation = VERTICAL
         isClickable = true
         put(thumb, MATCH)
-        thumb.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 9, r = 9)
-        if (cont) {
-            thumb.put(what, l = 10, t = 12)
-            thumb.put(left, g = Gravity.BOTTOM or Gravity.START, l = 10, b = 14)
-            track.addView(fill, FrameLayout.LayoutParams(MATCH, MATCH))
-            thumb.put(track, MATCH, 4, Gravity.BOTTOM)
-        }
-        put(c.row {
-            gravity = Gravity.TOP
-            val s = if (cont) 38 else 36
-            put(av, s, s, r = 12)
-            put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, weight = 1f)
-        }, MATCH, l = 2, t = 12, r = 2)
+        thumb.put(left, g = Gravity.BOTTOM or Gravity.START, l = 10, b = 13)
+        track.addView(fill, FrameLayout.LayoutParams(MATCH, MATCH))
+        thumb.put(track, MATCH, 4, Gravity.BOTTOM)
+        put(title, MATCH, l = 2, t = 10, r = 2); put(meta, MATCH, l = 2, t = 2, r = 2)
         setOnClickListener { go?.invoke() ?: item?.let { c.openVideo(it) } }
         holdForMenu { go?.invoke() ?: item?.let { c.openVideoMenu(it) } }
     }
 
-    /** a card of "Continuar": what isn't a video says so and opens in its own player */
     fun bind(x: TContinue) {
-        bind(x.item, x.sub, x.positionSec)
-        go = x.open; what.text = x.kind.orEmpty(); what.visibility = if (x.kind == null) View.GONE else View.VISIBLE
-        av.visibility = if (x.kind == null) View.VISIBLE else View.GONE; dl.visibility = if (x.kind == null) View.VISIBLE else View.GONE
-    }
-
-    fun bind(i: StreamItem, sub: String? = null, positionSec: Long = 0) {
-        item = i; dl.bind(i)
+        val i = x.item; item = i; go = x.open
         ImageHelper.loadImage(i.thumbnail, thumb.image)
-        av.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
         title.text = i.title
-        meta.text = sub ?: TFmt.line(i)
-        seals?.bind(i)
-        if (cont) {
-            val total = (i.duration ?: 0).coerceAtLeast(1)
-            left.text = "faltam ${((total - positionSec + 59) / 60).coerceAtLeast(1)} min"
-            fill.scaleX = (positionSec.toFloat() / total).coerceIn(0.02f, 1f)
-        }
+        meta.text = if (x.kind == null) TFmt.channel(i) else x.sub
+        val total = (i.duration ?: 0).coerceAtLeast(1)
+        left.text = "faltam ${((total - x.positionSec + 59) / 60).coerceAtLeast(1)} min"
+        fill.scaleX = (x.positionSec.toFloat() / total).coerceIn(0.02f, 1f)
+        contentDescription = "Continuar ${i.title}"
     }
 }
 
 /** vertical poster of Shorts / "Pra você explorar" */
 @SuppressLint("ViewConstructor")
 class TShortCard(c: Context) : FrameLayout(c) {
-    private val thumb = TThumb(c, 15f / 9f, 20f)
+    private val thumb = TThumb(c, 270f / 169f, 20f)
     private val title = c.dText("", 14.5f, 800, lines = 3, lineHeight = 1.28f)
     private val meta = c.tText("", 13f, 600, 0xFFDCDCE2.toInt(), 2, 1.35f)
     private var item: StreamItem? = null
-    private val dl = com.github.libretube.music.VDl(c, over = true, size = 18f)
     init {
         isClickable = true
         addView(thumb, LayoutParams(MATCH, WRAP))
-        thumb.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 9, r = 9)
         thumb.addView(View(c).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE0000000.toInt(), 0x66000000, 0, 0))
         }, LayoutParams(MATCH, MATCH))
@@ -258,7 +231,7 @@ class TShortCard(c: Context) : FrameLayout(c) {
         holdForMenu { item?.let { c.openVideoMenu(it) } }
     }
     fun bind(i: StreamItem, sub: String) {
-        item = i; dl.bind(i); dl.bringToFront()
+        item = i
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         title.text = i.title; meta.text = sub
         meta.visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE
@@ -266,32 +239,54 @@ class TShortCard(c: Context) : FrameLayout(c) {
     }
 }
 
+/** big picture with the name over it: what plays next */
+@SuppressLint("ViewConstructor")
+class TOver(c: Context) : FrameLayout(c) {
+    private val thumb = TThumb(c, 9f / 16f, 24f); private val tag = c.dText("", 11f, 900, lines = 1, tracking = .4f).apply { background = shape(T.RED, dp(99).toFloat()); padDp(11, 5, 11, 5) }
+    private val title = c.dText("", 18f, 900, lines = 2, lineHeight = 1.2f); private val meta = c.dText("", 12.5f, 600, 0xFFE4E4E8.toInt(), 1); private var item: StreamItem? = null; private var open: (StreamItem) -> Unit = {}
+    init {
+        addView(thumb, LayoutParams(MATCH, WRAP)); thumb.put(View(c).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE0000000.toInt(), 0x59000000, 0, 0)) }, MATCH, MATCH)
+        thumb.put(tag, l = 12, t = 12); thumb.put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, MATCH, WRAP, Gravity.BOTTOM, 16, 0, 16, 15)
+        tap { item?.let { open(it) } }; holdForMenu { item?.let { c.openVideoMenu(it) } }
+    }
+    fun bind(i: StreamItem, mark: String, act: (StreamItem) -> Unit) { item = i; open = act; tag.text = if (i.isLive) "AO VIVO" else mark; ImageHelper.loadImage(i.thumbnail, thumb.image); title.text = i.title; meta.text = TFmt.brief(i); contentDescription = "Próximo: ${i.title}" }
+}
+
+/** half width: picture, name, channel and views */
+@SuppressLint("ViewConstructor")
+class TSmall(c: Context) : LinearLayout(c) {
+    private val thumb = TThumb(c, 9f / 16f, 18f); private val seals = Seals(c, thumb, small = true); private val title = c.tText("", 14.5f, 800, lines = 2, lineHeight = 1.28f); private val meta = c.tText("", 12.5f, 600, T.MUT, 2, 1.35f); private var item: StreamItem? = null; private var open: (StreamItem) -> Unit = {}
+    init {
+        orientation = VERTICAL; put(thumb, MATCH)
+        put(c.row { gravity = Gravity.TOP; put(c.col { put(title, MATCH); put(meta, MATCH, t = 3) }, weight = 1f); put(c.tIcon("dots", 19f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 28, 40, t = -6, r = -6) }, MATCH, t = 9)
+        tap { item?.let { open(it) } }; holdForMenu { item?.let { c.openVideoMenu(it) } }
+    }
+    fun bind(i: StreamItem, act: (StreamItem) -> Unit) { item = i; open = act; ImageHelper.loadImage(i.thumbnail, thumb.image); seals.bind(i, false); title.text = i.title; meta.text = listOf(TFmt.channel(i), TFmt.meta(i).substringBefore(" · ")).filter { it.isNotEmpty() }.joinToString("\n"); contentDescription = "Assistir ${i.title}" }
+}
+
 /** compact row: A seguir, Baixados, Histórico, listas */
 @SuppressLint("ViewConstructor")
 class TNextItem(c: Context) : LinearLayout(c) {
     private val thumb = TThumb(c, 9f / 16f, 16f)
     private val seals = Seals(c, thumb)
-    private val title = c.tText("", 15.5f, 700, lines = 3, lineHeight = 1.32f)
+    private val title = c.tText("", 15.5f, 700, lines = 2, lineHeight = 1.32f)
     private val meta = c.tText("", 13f, 500, T.MUT, 2, 1.45f)
     private var item: StreamItem? = null
     private var open: (StreamItem) -> Unit = { c.openVideo(it) }
-    private val dl = com.github.libretube.music.VDl(c)
+    private val dl = com.github.libretube.music.VDl(c); private val dots = c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }
     init {
         orientation = HORIZONTAL; gravity = Gravity.TOP
         isClickable = true
         padDp(20, 10, 12, 10)
         put(thumb, 148, r = 12)
         put(c.col { put(title, MATCH); put(meta, MATCH, t = 5) }, weight = 1f)
-        put(c.col {
-            put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 42)
-            put(dl, 48, 42)
-        }, 48, l = 2)
+        put(dots, 48, 42, l = 2); put(dl, 48, 42, l = 2)
         setOnClickListener { item?.let { open(it) } }
         holdForMenu { item?.let { c.openVideoMenu(it) } }
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
     }
-    fun bind(i: StreamItem, sub: String = TFmt.short(i), onOpen: ((StreamItem) -> Unit)? = null) {
-        item = i; dl.bind(i)
+    fun bind(i: StreamItem, sub: String = TFmt.short(i), own: Boolean = false, onOpen: ((StreamItem) -> Unit)? = null) {
+        item = i; dots.visibility = if (own) GONE else VISIBLE; if (own) dl.bind(i) else dl.visibility = GONE
         open = onOpen ?: { context.openVideo(it) }
         ImageHelper.loadImage(i.thumbnail, thumb.image)
         seals.bind(i, showNew = false)
@@ -341,9 +336,9 @@ class TRow<V : View>(c: Context, private val widthDp: Int, gapDp: Int = 16, snap
 sealed class TItem {
     class Block(val view: View) : TItem()
     class Big(val item: StreamItem) : TItem()
-    class Next(val item: StreamItem, val sub: String? = null, val open: ((StreamItem) -> Unit)? = null) : TItem()
+    class Next(val item: StreamItem, val sub: String? = null, /** inside a channel: only the download at the right */ val own: Boolean = false, val open: ((StreamItem) -> Unit)? = null) : TItem()
     class Posters(val a: StreamItem, val b: StreamItem?) : TItem()
-    class Track(val song: com.github.libretube.music.Song, val rank: Int = 0, val sub: String? = null, val more: (() -> Unit)? = null, val open: () -> Unit) : TItem()
+    class Track(val song: com.github.libretube.music.Song, val rank: Int = 0, val sub: String? = null, val cover: Boolean = true, val more: (() -> Unit)? = null, val open: () -> Unit) : TItem()
     class Lib(val title: String, val sub: String, val art: String?, val round: Boolean = false, val hold: (() -> Unit)? = null, val open: () -> Unit) : TItem()
     class Ep(val ep: com.github.libretube.music.Episode, val from: String, val rank: Int = 0) : TItem()
 }
@@ -384,7 +379,7 @@ class TList(c: Context) : RecyclerView(c) {
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             when (val i = items[position]) {
                 is TItem.Big -> (holder.itemView as TBigCard).bind(i.item)
-                is TItem.Next -> (holder.itemView as TNextItem).bind(i.item, i.sub ?: TFmt.short(i.item), i.open)
+                is TItem.Next -> (holder.itemView as TNextItem).bind(i.item, i.sub ?: TFmt.short(i.item), i.own, i.open)
                 is TItem.Track -> (holder.itemView as com.github.libretube.music.MTrackRow).bind(i)
                 is TItem.Lib -> (holder.itemView as com.github.libretube.music.MLibRow).bind(i)
                 is TItem.Ep -> (holder.itemView as com.github.libretube.music.VEpRow).bind(i.ep, i.from, i.rank)
@@ -400,7 +395,7 @@ class TList(c: Context) : RecyclerView(c) {
                 }
             }
         }
-        private fun sub(i: StreamItem) = TFmt.channel(i) + if ((i.duration ?: 0) > 0) " · " + TFmt.time(i.duration!!) else ""
+        private fun sub(i: StreamItem) = TFmt.channel(i)
     }
 
     init {
@@ -424,6 +419,22 @@ class TList(c: Context) : RecyclerView(c) {
     var spot: Pair<Int, Int>? = null
     fun where(): Pair<Int, Int>? { val m = layoutManager as LinearLayoutManager; val p = m.findFirstVisibleItemPosition(); val v = m.findViewByPosition(p) ?: return null; return if (p == 0 && v.top >= paddingTop) null else p to v.top - paddingTop }
     override fun onScrollStateChanged(state: Int) { if (state == SCROLL_STATE_DRAGGING) spot = null }
+    /** the melted picture behind the top of the calm screens; it goes up with the list */
+    private var lamp: android.graphics.Bitmap? = null; private var lampOf: String? = null; private var glow = 0f; private var gone = 0
+    val lit get() = lamp != null
+    fun light(url: String?) {
+        if (url == lampOf) return; lampOf = url
+        TState.scope.launch {
+            val b = TLight.of(context, url); if (lampOf != url) return@launch
+            lamp = b; invalidate(); if (b == null) return@launch
+            if (T.reduceMotion(context)) { glow = 1f; return@launch }
+            android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(600).apply { addUpdateListener { glow = it.animatedValue as Float; invalidate() }; start() }
+        }
+    }
+    val lampTop: Int get() { val m = layoutManager as LinearLayoutManager; if (m.findFirstVisibleItemPosition() == 0) m.findViewByPosition(0)?.let { gone = paddingTop - it.top }; return gone }
+    override fun onScrolled(dx: Int, dy: Int) { super.onScrolled(dx, dy); gone += dy; if (lamp != null) invalidate() }
+    override fun onDraw(cv: android.graphics.Canvas) { lamp?.let { TLight.draw(cv, this, it, -lampTop.toFloat(), glow) }; super.onDraw(cv) }
+
     /** profile and album pages: the picture goes up to the top edge and two fixed buttons stay at the bottom */
     var bleed = false
     /** Música and Podcast keep a taller mini player over the bar */

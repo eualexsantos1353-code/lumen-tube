@@ -94,6 +94,7 @@ object MLib {
     private var recentCache: List<Song>? = null
     val recent: List<Song> get() = recentCache ?: readLocal("recent", emptyList<Song>()).also { recentCache = it }
     fun played(s: Song) {
+        if (!V.histMusic) return
         val l = (listOf(s) + recent.filter { it.id != s.id }).take(120)
         recentCache = l
         local.edit().putString("recent", json.encodeToString(l)).apply()

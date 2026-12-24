@@ -39,17 +39,14 @@ fun Context.vTop(title: String, sub: String? = null, big: Boolean = true, vararg
     put(col {
         if (sub != null && !big) put(tText(sub, 13f, 600, T.MUT, 1), MATCH, b = 2)
         put(tText(title, if (big) 27f else 23f, 800, lines = 2, tracking = -0.5f, lineHeight = 1.15f), MATCH)
-        if (sub != null && big) put(tText(sub, 13f, 500, T.MUT, 2), MATCH, t = 4)
     }, weight = 1f, r = 12)
     actions.forEachIndexed { i, v -> put(v, 42, 42, l = if (i == 0) 0 else 10) }
 }
 
-fun Context.vSection(title: String, seal: String? = null, more: Boolean = false, top: Int = 26, onMore: () -> Unit = {}): LinearLayout = row {
+fun Context.vSection(title: String, more: Boolean = false, top: Int = 26, onMore: () -> Unit = {}): LinearLayout = row {
     padDp(18, top, 18, 10)
-    put(tText(title, 17.5f, 800, lines = 1, tracking = -0.2f))
-    if (seal != null) put(vBadge(seal), l = 8)
-    put(View(context), h = 1, weight = 1f)
-    if (more) put(tText("Ver tudo", 12.5f, 700, T.MUT, 1).apply { gravity = Gravity.CENTER; background = shape(T.PANEL, dp(99).toFloat(), dp(1), T.LINE); padDp(13, 8, 13, 8); contentDescription = "Ver tudo: $title"; tap { onMore() } })
+    put(tText(title, 18.5f, 800, lines = 1, tracking = -0.2f), weight = 1f)
+    if (more) put(tText("Ver tudo", 13f, 700, T.MUT, 1).apply { gravity = Gravity.CENTER; padDp(14, 0, 0, 0); contentDescription = "Ver tudo: $title"; tap { onMore() } }, WRAP, 44, t = -10, b = -10)
 }
 
 /** cover + name of the shelves; [round] for artists */
@@ -77,28 +74,28 @@ private fun veil(r: Float) = GradientDrawable(GradientDrawable.Orientation.BOTTO
 @SuppressLint("ViewConstructor")
 class VBig(c: Context) : FrameLayout(c) {
     private val img = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val k = c.dText("", 11f, 800, c(0xFFFFD9D4), 1, tracking = .5f); private val t = c.dText("", 17f, 800, lines = 2, lineHeight = 1.25f); private val a = c.dText("", 12.5f, 600, c(0xFFFFE9E5), 1)
-    private var open: () -> Unit = {}; val dl = VDl(c, over = true, size = 18f).apply { visibility = GONE }
+    private val t = c.dText("", 17f, 800, lines = 2, lineHeight = 1.25f); private val a = c.dText("", 12.5f, 600, c(0xFFEDEDED), 1)
+    private var open: () -> Unit = {}
     init {
-        setBackgroundColor(T.THUMB); round(24f); put(img, MATCH, MATCH); minimumHeight = dp(232); put(dl, 40, 40, Gravity.TOP or Gravity.END, t = 11, r = 11)
-        put(c.col { background = veil(0f); padDp(15, 40, 15, 14); put(k, MATCH); put(t, MATCH, t = 3); put(a, MATCH, t = 2) }, MATCH, WRAP, Gravity.BOTTOM)
+        setBackgroundColor(T.THUMB); round(24f); put(img, MATCH, MATCH)
+        put(c.col { background = veil(0f); padDp(15, 40, 15, 14); put(t, MATCH); put(a, MATCH, t = 2) }, MATCH, WRAP, Gravity.BOTTOM)
         tap { open() }
     }
     override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY))
-    fun bind(kick: String, title: String, sub: String, art: String?, act: () -> Unit) { ImageHelper.loadImage(art, img); k.text = kick.uppercase(); t.text = title; a.text = sub; open = act; contentDescription = "Tocar $title" }
+    fun bind(title: String, sub: String, art: String?, act: () -> Unit) { ImageHelper.loadImage(art, img); t.text = title; a.text = sub; open = act; contentDescription = "Tocar $title" }
 }
 
 /** 16:9 clip with the round play */
 @SuppressLint("ViewConstructor")
 class VClipCard(c: Context) : LinearLayout(c) {
     private val th = TThumb(c, 9f / 16f, 18f); private val dur = c.dText("", 11f, 700, lines = 1).apply { background = shape(c(0xB80A1928), dp(6).toFloat()); padDp(6, 2, 6, 2) }
-    private val t = c.tText("", 13.5f, 700, lines = 1); private val a = c.tText("", 12f, 500, T.MUT, 1); private var open: () -> Unit = {}; private val dl = VDl(c, over = true, size = 18f)
+    private val t = c.tText("", 13.5f, 700, lines = 1); private val a = c.tText("", 12f, 500, T.MUT, 1); private var open: () -> Unit = {}
     init {
         orientation = VERTICAL; put(th, MATCH)
-        th.put(c.tIcon("play", 20f, c(0xFFB30F08)).apply { background = oval(T.W) }, 44, 44, Gravity.CENTER); th.put(dur, g = Gravity.BOTTOM or Gravity.END, r = 8, b = 8)
-        th.put(dl, 38, 38, Gravity.TOP or Gravity.END, t = 8, r = 8); put(t, MATCH, t = 9); put(a, MATCH, t = 2); tap { open() }
+        th.put(c.tIcon("play", 18f, T.K).apply { background = oval(T.W) }, 40, 40, Gravity.CENTER); th.put(dur, g = Gravity.BOTTOM or Gravity.END, r = 8, b = 8)
+        put(t, MATCH, t = 9); put(a, MATCH, t = 2); tap { open() }
     }
-    fun bind(s: Song, act: () -> Unit) { dl.bind(s); th.image.setImageDrawable(null); ImageHelper.loadImage(s.art, th.image); t.text = s.title; a.text = s.artist; dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE; open = act; contentDescription = "Tocar o clipe ${s.title}" }
+    fun bind(s: Song, act: () -> Unit) { th.image.setImageDrawable(null); ImageHelper.loadImage(s.art, th.image); t.text = s.title; a.text = s.artist; dur.text = clock(s.sec); dur.visibility = if (s.sec > 0) VISIBLE else GONE; open = act; contentDescription = "Tocar o clipe ${s.title}" }
 }
 
 /** colored tile of Explorar */
@@ -119,39 +116,67 @@ fun Context.vCovers(l: List<MCard>, sub: Boolean = true, act: (MCard) -> Unit): 
     l.chunked(2).forEach { p -> put(row { gravity = Gravity.TOP; p.forEachIndexed { i, m -> put(VCard(context, m.kind == "artist", 0).apply { bind(m.title, if (sub) m.sub else "", m.art) { act(m) } }, weight = 1f, l = if (i == 1) 14 else 0) }; if (p.size == 1) put(View(context), h = 1, weight = 1f, l = 14) }, MATCH, b = 18) }
 }
 
-/** row with a colored square icon (Downloads, Música local, Configurações…) */
-fun Context.vRow(icon: String, tint: IntArray, title: String, sub: String, act: () -> Unit): LinearLayout = row {
-    background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(13, 13, 15, 13)
-    put(dIcon(icon, 23f, stroke = 2.1f).apply { background = grad(*tint, r = dp(15).toFloat()) }, 46, 46, r = 13)
-    put(col { put(tText(title, 15f, 700, lines = 1), MATCH); put(tText(sub, 12.5f, 600, T.MUT, 2), MATCH, t = 2) }, weight = 1f)
-    put(tIcon("chev", 18f, T.MUT2, 2.2f).apply { background = oval(T.PANEL2) }, 32, 32, l = 8)
+/** plain row: icon, name and the way in (Downloads, Música local…) */
+fun Context.vRow(icon: String, title: String, sub: String = "", act: () -> Unit): LinearLayout = col {
+    put(row {
+        minimumHeight = dp(56)
+        put(tIcon(icon, 23f), 23, 23, r = 16)
+        put(col { put(tText(title, 16f, 700, lines = 1), MATCH); if (sub.isNotEmpty()) put(tText(sub, 12.5f, 600, T.MUT, 2), MATCH, t = 2) }, weight = 1f)
+        put(tIcon("chev", 18f, T.MUT2, 2f), 18, 18, l = 8)
+    }, MATCH)
+    put(View(context).apply { setBackgroundColor(T.LN) }, MATCH, 1)
     contentDescription = title; tap { act() }
 }
 val BLUE_GRAD = intArrayOf(c(0xFF38BDF8), c(0xFF075985)); val VIOLET_GRAD = intArrayOf(c(0xFFA78BFA), c(0xFF5B21B6))
 
 fun Context.vBack(act: () -> Unit): LinearLayout = row { padDp(16, 12, 18, 2); put(row { put(tIcon("vback", 22f, stroke = 2.2f), 22, 22, r = 4); put(tText("Voltar", 15f, 800, lines = 1)); padDp(0, 10, 12, 10); contentDescription = "Voltar"; tap { act() } }) }
 
-/** "This is": the name big over the picture */
-class VThisIs(private val c: Context) {
-    private val k = c.tText("", 11f, 800, T.MUT2, 1, tracking = 1.5f).apply { gravity = Gravity.CENTER }; private val t = c.tText("", 26f, 900, lines = 4, tracking = -0.5f, lineHeight = 1.15f).apply { gravity = Gravity.CENTER }
+/** face of an album, playlist or programme: the cover in the middle, the name and the facts */
+class VFace(private val c: Context) {
+    private val t = c.tText("", 26f, 900, lines = 4, tracking = -0.5f, lineHeight = 1.15f).apply { gravity = Gravity.CENTER }
     private val m = c.tText("", 13f, 600, T.MUT, 3, 1.45f).apply { gravity = Gravity.CENTER }
-    private val img = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }; private val letter = c.dText("", 76f, 900, lines = 1).apply { gravity = Gravity.CENTER }; private var now: String? = null
-    val view: LinearLayout = c.col {
-        background = shape(T.PANEL, dp(26).toFloat(), dp(1), T.LINE); clipToOutline = true
-        put(c.col { padDp(18, 20, 18, 16); put(k, MATCH); put(t, MATCH, t = 5); put(m, MATCH, t = 5) }, MATCH)
-        put(FrameLayout(c).apply { background = grad(c(0xFFFF5C6C), c(0xFFA4133C)); put(letter, MATCH, MATCH); put(img, MATCH, MATCH); put(View(c).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0x61000000, 0)) }, MATCH, 104, Gravity.BOTTOM) }, MATCH, 228)
-    }
-    fun bind(kick: String, title: String, meta: String, art: String?) { k.text = kick.uppercase(); t.text = title; m.text = meta; m.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE; letter.text = title.take(1).uppercase()
-        if (art != now) { now = art; if (!art.isNullOrEmpty()) ImageHelper.loadImage(art.replace("=w544-h544", "=w1080-h1080"), img) } }
+    private val img = MCover(c, 24f); private var now: String? = null
+    val view: LinearLayout = c.col { gravity = Gravity.CENTER_HORIZONTAL; padDp(18, 6, 18, 0); put(img, 236, 236); put(t, MATCH, t = 16); put(m, MATCH, t = 5) }
+    fun bind(title: String, meta: String, art: String?) { t.text = title; m.text = meta; m.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+        if (art != now) { now = art; if (!art.isNullOrEmpty()) img.set(art) } }
 }
 
-fun Context.vRed(icon: String?, t: String, act: () -> Unit): LinearLayout = row { gravity = Gravity.CENTER; background = grad(*RED_GRAD, r = dp(99).toFloat()); if (icon != null) put(dIcon(icon, 20f), 20, 20, r = 8); put(dText(t, 15f, 800, lines = 1)); contentDescription = t; tap { act() } }
-fun Context.vLine(icon: String?, t: String, on: Boolean = false, act: () -> Unit): LinearLayout = row { gravity = Gravity.CENTER; background = if (on) shape(T.red(0x29), dp(99).toFloat(), dp(1.5f), T.red(0x73)) else shape(T.PANEL, dp(99).toFloat(), dp(1.5f), T.LINE)
-    if (icon != null) put(tIcon(icon, 21f, T.RED, 2f), 21, 21, r = 8); put(tText(t, 15f, 800, if (on) T.ACC else T.TXT, 1)); contentDescription = t; tap { act() } }
+/** the strong white button */
+fun Context.vRed(icon: String?, t: String, act: () -> Unit): LinearLayout = row { gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat()); if (icon != null) put(tIcon(icon, 20f, T.ONT), 20, 20, r = 8); put(tText(t, 15f, 800, T.ONT, 1)); contentDescription = t; tap { act() } }
+fun Context.vLine(icon: String?, t: String, on: Boolean = false, act: () -> Unit): LinearLayout = row { gravity = Gravity.CENTER; background = shape(if (on) T.red(0x29) else T.VEIL, dp(99).toFloat())
+    if (icon != null) put(tIcon(icon, 21f, if (on) T.ACC else T.TXT, 2f), 21, 21, r = 8); put(tText(t, 15f, 800, if (on) T.ACC else T.TXT, 1)); contentDescription = t; tap { act() } }
+/** round 52 dp button beside "Tocar tudo" */
+fun Context.vRound(icon: String, label: String, on: Boolean = false, act: () -> Unit): ImageView = tIcon(icon, 22f, if (on) T.ACC else T.TXT, 2f).apply { background = oval(T.VEIL); contentDescription = label; tap { act() } }
+/** round 44 dp button of the headers */
+fun Context.vRb(icon: String, label: String, act: () -> Unit): ImageView = tIcon(icon, 22f, stroke = 1.9f).apply { background = oval(T.V1); contentDescription = label; tap { act() } }
+/** back + name of the calm pages, with what goes at the right */
+fun Context.vHead(title: String, right: View? = null, back: () -> Unit): LinearLayout = row {
+    padDp(18, 12, 18, 4); put(vRb("back", "Voltar", back), 44, 44, r = 12); put(tText(title, 27f, 900, lines = 1, tracking = -.5f), weight = 1f); if (right != null) put(right, l = 8)
+}
+/** title of a part of the calm pages */
+fun Context.vH(title: String, small: String? = null, top: Int = 30, act: (() -> Unit)? = null): LinearLayout = row {
+    padDp(18, top, 18, 13); put(tText(title, 22f, 900, lines = 1, tracking = -.3f), weight = 1f)
+    if (small != null) put(tText(small, 13f, 800, T.MUT, 1).apply { gravity = Gravity.CENTER; if (act != null) { padDp(12, 0, 0, 0); contentDescription = "$small: $title"; tap { act() } } }, WRAP, if (act != null) 44 else WRAP, t = if (act != null) -8 else 4, b = if (act != null) -8 else 0)
+}
+/** small rounded chips of the calm pages */
+fun Context.vChips(l: List<String>, now: Int, act: (Int) -> Unit): View = android.widget.HorizontalScrollView(this).apply {
+    isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+    addView(row { padDp(18, 0, 18, 0); l.forEachIndexed { i, t -> val on = i == now
+        put(FrameLayout(context).apply { put(tText(t, 13f, 800, if (on) T.ONT else T.TXT, 1).apply { gravity = Gravity.CENTER; background = shape(if (on) T.ON else T.V1, dp(12).toFloat()); padDp(15, 0, 15, 0) }, WRAP, 36, Gravity.CENTER_VERTICAL); isSelected = on; contentDescription = t; tap { act(i) } }, WRAP, 46, l = if (i == 0) 0 else 7) } })
+}
+/** box of rows with an icon each */
+fun Context.vList(block: LinearLayout.() -> Unit): View = FrameLayout(this).apply { put(col { background = shape(T.V1, dp(24).toFloat()); padDp(16, 4, 16, 4); block() }, MATCH, WRAP, l = 18, r = 18) }
+fun LinearLayout.vIt(icon: String, title: String, sub: String = "", right: View? = null, act: () -> Unit) {
+    if (childCount > 0) put(View(context).apply { setBackgroundColor(T.LN) }, MATCH, 1)
+    put(context.row { minimumHeight = dp(62); padDp(0, 9, 0, 9); put(context.tIcon(icon, 22f, T.MUT, 1.9f), 22, 22, r = 14)
+        put(context.col { put(context.tText(title, 15f, 800, lineHeight = 1.3f), MATCH); if (sub.isNotEmpty()) put(context.tText(sub, 12.5f, 600, T.MUT, lineHeight = 1.35f), MATCH, t = 2) }, weight = 1f, r = 10)
+        put(right ?: context.tIcon("chev", 18f, T.MUT, 1.9f), if (right == null) 18 else WRAP, if (right == null) 18 else WRAP); contentDescription = title; tap { act() } }, MATCH)
+}
+fun LinearLayout.vSw(icon: String, title: String, sub: String = "", on: Boolean, act: (Boolean) -> Unit) { val t = TToggle(context).apply { set(on, false) }; vIt(icon, title, sub, t) { t.on = !t.on; act(t.on) } }
 
 // ---------------------------------------------------------------- settings
-fun Context.vOptCard(block: LinearLayout.() -> Unit): LinearLayout = col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(16, 4, 16, 8); clipToPadding = false; clipChildren = false; block() }
-private fun LinearLayout.rule() { if (childCount > 0) put(View(context).apply { setBackgroundColor(T.LINE) }, MATCH, 1) }
+fun Context.vOptCard(block: LinearLayout.() -> Unit): LinearLayout = col { background = shape(T.FLAT, dp(20).toFloat()); padDp(16, 4, 16, 8); clipToPadding = false; clipChildren = false; block() }
+private fun LinearLayout.rule() { if (childCount > 0) put(View(context).apply { setBackgroundColor(T.LN) }, MATCH, 1) }
 fun LinearLayout.vSwitch(title: String, sub: String, on: Boolean, act: (Boolean) -> Unit) {
     rule(); val t = TToggle(context).apply { set(on, false) }
     put(context.row { padDp(0, 13, 0, 13); put(context.col { put(context.tText(title, 14.5f, 800, lineHeight = 1.3f), MATCH); put(context.tText(sub, 12.5f, 600, T.MUT, lineHeight = 1.45f), MATCH, t = 2) }, weight = 1f, r = 12); put(t)
@@ -166,7 +191,7 @@ fun LinearLayout.vChoices(title: String, sub: String, opts: List<String>, now: I
     fun draw(n: Int) { f.removeAllViews(); opts.forEachIndexed { i, t -> f.addView(context.vChip(t, i == n) { draw(i); act(i) }) } }
     draw(now); put(f, MATCH)
 }
-fun Context.vChip(t: String, on: Boolean, act: () -> Unit): TextView = tText(t, 13.5f, 800, if (on) T.ONT else T.SOFT, 1).apply { gravity = Gravity.CENTER; minHeight = dp(42); background = shape(if (on) T.ON else T.PANEL, dp(99).toFloat(), dp(1), if (on) T.ON else T.LINE); padDp(17, 9, 17, 9); isSelected = on; contentDescription = t; tap { act() } }
+fun Context.vChip(t: String, on: Boolean, act: () -> Unit): TextView = tText(t, 13.5f, 800, if (on) T.ONT else T.SOFT, 1).apply { gravity = Gravity.CENTER; minHeight = dp(38); background = shape(if (on) T.ON else T.CHIP, dp(99).toFloat()); padDp(17, 8, 17, 8); isSelected = on; contentDescription = t; tap { act() } }
 fun LinearLayout.vRange(title: String, sub: String, min: Int, max: Int, now: Int, show: (Int) -> String, act: (Int) -> Unit) {
     rule(); val v = context.tText(show(now), 13.5f, 800, T.ACC, 1)
     put(context.row { padDp(0, 13, 0, 0); put(context.col { put(context.tText(title, 14.5f, 800), MATCH); put(context.tText(sub, 12.5f, 600, T.MUT, lineHeight = 1.45f), MATCH, t = 2) }, weight = 1f, r = 12); put(v) }, MATCH)
@@ -179,10 +204,10 @@ fun vBar(c: Context, min: Int, max: Int, now: Int, act: (Int, Boolean) -> Unit) 
 }
 fun Context.vNote(t: String, center: Boolean = true): TextView = tText(t, 12f, 600, T.MUT2, lineHeight = 1.5f).apply { if (center) gravity = Gravity.CENTER; padDp(22, 20, 22, 6) }
 fun Context.vEmpty(icon: String, title: String, text: String): LinearLayout = col {
-    gravity = Gravity.CENTER_HORIZONTAL; background = GradientDrawable().apply { setColor(T.PANEL); cornerRadius = dp(24).toFloat(); setStroke(dp(1.5f), T.LINE, dp(6).toFloat(), dp(5).toFloat()) }; padDp(22, 26, 22, 26)
+    gravity = Gravity.CENTER_HORIZONTAL; padDp(22, 22, 22, 22)
     put(tIcon(icon, 26f, T.ACC).apply { background = oval(T.red(0x29)) }, 58, 58, b = 13); put(tText(title, 16f, 800).apply { gravity = Gravity.CENTER }); put(tText(text, 13.5f, 500, T.MUT, lineHeight = 1.55f).apply { gravity = Gravity.CENTER }, t = 6)
 }
-fun Context.vText(title: String, text: String): LinearLayout = col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(17, 17, 17, 17); put(tText(title, 15.5f, 800), MATCH); val t = tText(text, 13.5f, 500, T.MUT, 6, 1.55f); put(t, MATCH, t = 6); tap { t.maxLines = if (t.maxLines == 6) 200 else 6 } }
+fun Context.vText(title: String, text: String): LinearLayout = col { padDp(2, 0, 2, 0); put(tText(title, 15.5f, 800), MATCH); val t = tText(text, 13.5f, 500, T.MUT, 6, 1.55f); put(t, MATCH, t = 6); tap { t.maxLines = if (t.maxLines == 6) 200 else 6 } }
 
 // ---------------------------------------------------------------- podcast rows
 fun Long.vAgo(): String { if (this <= 0) return ""; val d = (System.currentTimeMillis() - this) / 86_400_000L
@@ -194,39 +219,29 @@ class VEpRow(c: Context) : LinearLayout(c) {
     private val rank = c.tText("", 15f, 800, T.MUT2, 1).apply { gravity = Gravity.CENTER }
     private val cover = MCover(c, 14f); private val title = c.tText("", 14.5f, 700, lines = 2, lineHeight = 1.3f); private val sub = c.tText("", 12.5f, 600, T.MUT, 1)
     private val bar = TMiniProgress(c); private val rest = c.tText("", 11.5f, 800, T.ACC, 1)
-    private val play = c.tIcon("play", 18f, T.ACC); private val dl = VDl(c); private val q = c.tIcon("list", 20f, T.SOFT)
+    private val play = c.tIcon("play", 18f, T.TXT)
     private var ep: Episode? = null; private var from = ""
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; padDp(8, 10, 6, 10)
         put(rank, 22, r = 10); put(cover, 56, 56, r = 12)
         put(c.col { put(title, MATCH); put(sub, MATCH, t = 2); put(bar, MATCH, 4, t = 8); put(rest, MATCH, t = 5) }, weight = 1f, r = 8)
-        put(c.col { put(play, 40, 40); put(dl, 40, 40, t = 2); put(q, 40, 40, t = 2) })
+        put(play, 44, 44)
         layoutParams = RecyclerView.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), dp(1), dp(10), dp(1)) }
         tap { ep?.let { e -> VSheets.episode(c, e, from) } }
         play.tap { ep?.let { e -> if (Pod.ep?.id == e.id) Pod.toggle() else { Pod.play(e, from) } } }
-        q.tap { ep?.let { PLib.toggleQueue(c, it); mark() } }
     }
     fun bind(e: Episode, from: String, rank: Int = 0) {
         ep = e; this.from = from; this.rank.visibility = if (rank > 0) VISIBLE else GONE; this.rank.text = "$rank"
-        dl.bind(e); cover.set(e.art ?: e.showArt); title.text = e.title; sub.text = listOf(e.showTitle, e.date.vAgo(), if (e.sec > 0) MApi.long(e.sec) else "").filter { it.isNotEmpty() }.joinToString(" • "); contentDescription = "Episódio ${e.title}"; mark()
+        cover.set(e.art ?: e.showArt); title.text = e.title; sub.text = listOf(e.showTitle, e.date.vAgo(), if (e.sec > 0) MApi.long(e.sec) else "").filter { it.isNotEmpty() }.joinToString(" • "); contentDescription = "Episódio ${e.title}"; mark()
     }
     fun mark() {
         val e = ep ?: return; val on = Pod.ep?.id == e.id && Now.pod
         val h = PLib.at(e.id)?.takeIf { !it.done && it.ms > 15_000 }; val sec = (if (e.sec > 0) e.sec else h?.ep?.sec ?: 0)
         bar.visibility = if (h != null && sec > 0) VISIBLE else GONE; rest.visibility = bar.visibility
         if (h != null && sec > 0) { bar.fraction = h.ms / (sec * 1000f); rest.text = "Faltam " + MApi.long((sec - (h.ms / 1000).toInt()).coerceAtLeast(60)) }
-        title.setTextColor(if (on) T.RED else T.TXT); background = if (on) shape(T.PANEL, dp(18).toFloat(), dp(1), T.LINE) else null
-        play.setTIcon(if (on && Pod.wanted) "pause" else "play", 18f, T.ACC); play.background = oval(T.red(0x29), dp(1.5f), T.red(0x73)); play.contentDescription = if (on && Pod.wanted) "Pausar" else "Ouvir ${e.title}"
-        val k = PLib.inQueue(e.id); q.setTIcon("list", 20f, if (k) T.RED else T.SOFT); q.background = if (k) oval(T.red(0x29)) else null; q.contentDescription = if (k) "Tirar da fila" else "Adicionar à fila"
+        title.setTextColor(if (on) T.RED else T.TXT); background = if (on) shape(T.PANEL, dp(18).toFloat()) else null
+        play.setTIcon(if (on && Pod.wanted) "pause" else "play", 18f, T.TXT); play.background = oval(T.VEIL); play.contentDescription = if (on && Pod.wanted) "Pausar" else "Ouvir ${e.title}"
     }
-}
-/** big line of "Continuar ouvindo" */
-fun Context.vContinue(h: PHeard, act: () -> Unit): View = row {
-    background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(13, 13, 13, 13); val sec = h.ep.sec.coerceAtLeast(1)
-    put(MCover(context, 16f).apply { set(h.ep.art ?: h.ep.showArt) }, 72, 72, r = 13)
-    put(col { put(tText(h.ep.title, 14.5f, 700, lines = 2, lineHeight = 1.3f), MATCH); put(tText(h.ep.showTitle, 12.5f, 600, T.MUT, 1), MATCH, t = 2); put(TMiniProgress(context).apply { fraction = h.ms / (sec * 1000f) }, MATCH, 4, t = 8)
-        put(tText("Faltam ${MApi.long((sec - (h.ms / 1000).toInt()).coerceAtLeast(60))}" + if (h.ep.sec > 0) " de ${MApi.long(h.ep.sec)}" else "", 11.5f, 800, T.ACC, 1), MATCH, t = 5) }, weight = 1f)
-    contentDescription = "Continuar ${h.ep.title}"; tap { act() }
 }
 fun ViewGroup.eachEp(f: (VEpRow) -> Unit) { for (i in 0 until childCount) when (val v = getChildAt(i)) { is VEpRow -> f(v); is ViewGroup -> v.eachEp(f) } }
 

@@ -40,7 +40,7 @@ class HomeFragment : TScreen() {
     override fun build() {
         bell = FrameLayout(ctx).apply {
             clipChildren = false
-            put(ctx.roundIcon("bell", "Notificações") { TNotifs.open(requireActivity(), subs.videoFeed.value.orEmpty()); updateBell(); (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.askNotices() }, 48, 48)
+            put(ctx.roundIcon("bell", "Avisos") { (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.page("notices") }, 48, 48)
             bellCount = ctx.dText("", 13f, 800, lines = 1).apply {
                 gravity = Gravity.CENTER; minWidth = dp(19); padDp(5, 0, 5, 0)
                 background = shape(T.RED, dp(99).toFloat(), dp(2), T.BG); isVisible = false
@@ -49,18 +49,19 @@ class HomeFragment : TScreen() {
         }
         header = ctx.col {
             clipChildren = false; clipToPadding = false
-            put(ctx.screenHeader("Vibe", 22, 6, ctx.themeButton(), tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
+            put(ctx.screenHeader("Vibe", 22, 6, tvButton(), bell).apply { clipChildren = false; clipToPadding = false }, MATCH)
         }
         // holding the title also switches to Música (the reserve of the gesture on the pill)
         (activity as? com.github.libretube.ui.activities.MainActivity)?.let { m -> ((header as android.widget.LinearLayout).getChildAt(0) as android.widget.LinearLayout).getChildAt(0).holdForMenu(600) { m.music?.switchMode() } }
         val c = ctx
-        contRow = TRow(ctx, 300, make = { TWideCard(c, true) }) { v, i -> contShown.getOrNull(i)?.let { v.bind(it) } }
+        contRow = TRow(ctx, 264, make = { TWideCard(c) }) { v, i -> contShown.getOrNull(i)?.let { v.bind(it) } }
         contSec = ctx.col {
-            put(ctx.sectionTitle("Continuar assistindo", "Ver tudo") { TLists.history(requireActivity()) }, MATCH); put(contRow, MATCH)
+            put(ctx.sectionTitle("Continuar assistindo", "Ver tudo") { (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.page("hist") }, MATCH); put(contRow, MATCH)
         }
         skeleton = TSkeleton(ctx, big = true)
 
-        subs.videoFeed.observe(viewLifecycleOwner) { TShorts.feed = if (TubioHidden.hideShorts) emptyList() else feed.filter { it.isShort }.take(60); updateBell() }
+        subs.videoFeed.observe(viewLifecycleOwner) { TShorts.feed = if (TubioHidden.hideShorts) emptyList() else feed.filter { it.isShort }.take(60) }
+        com.github.libretube.music.TNotices.changed.observe(viewLifecycleOwner) { updateBell() }
         subs.subscriptions.observe(viewLifecycleOwner) { l -> l.orEmpty().forEach { TAvatars.learn(it.url, it.avatar, it.name) }; draw() }
         if (subs.subscriptions.value == null) subs.fetchSubscriptions(ctx)
         if (subs.videoFeed.value == null) subs.fetchFeed(ctx, FeedRefresh.Automatically)
@@ -77,7 +78,7 @@ class HomeFragment : TScreen() {
     }
 
     private fun updateBell() {
-        val n = TNotifs.unread(subs.videoFeed.value.orEmpty())
+        val n = com.github.libretube.music.TNotices.unread()
         bellCount.text = if (n > 9) "9+" else n.toString()
         bellCount.isVisible = n > 0
     }

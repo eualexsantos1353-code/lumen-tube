@@ -53,7 +53,7 @@ class TrendsFragment : TScreen() {
     override fun build() {
         input = EditText(ctx).apply {
             background = null
-            hint = "Vídeo, música ou podcast…"
+            hint = "Buscar vídeo, música ou podcast"
             setHintTextColor(T.MUT2); setTextColor(T.TXT)
             typeface = T.font(ctx, 500); sizePx(15.5f)
             setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT
@@ -71,13 +71,13 @@ class TrendsFragment : TScreen() {
         chips = TChips(ctx) { i -> if (query.isNotEmpty()) { kind = i; hideKeyboard(); draw() } else pick(cats[i].label) }
         sugg = ctx.col { visibility = View.GONE }
         header = ctx.col {
-            put(ctx.screenHeader("Explorar", 24, 4, tvButton()), MATCH)
+            put(ctx.screenHeader("Explorar", 24, 4), MATCH)
             put(ctx.row {
-                background = shape(T.VEIL, dp(99).toFloat(), dp(1), T.LINE); padDp(20, 0, 4, 0)
+                background = shape(T.PANEL, dp(99).toFloat()); padDp(20, 0, 4, 0)
                 put(ctx.tIcon("search", 22f, T.MUT), 22, 22, r = 11)
-                put(input, h = 56, weight = 1f)
+                put(input, h = 52, weight = 1f)
                 put(clear, 48, 48, l = 4)
-            }, MATCH, 58, l = 20, t = 16, r = 20, b = 6)
+            }, MATCH, 52, l = 18, t = 14, r = 18, b = 2)
             put(sugg, MATCH)
             put(chips, MATCH)
         }
@@ -208,9 +208,9 @@ class TrendsFragment : TScreen() {
                 load(true)
             })
             cat == "Em alta" -> {
-                out += TItem.Block(sec("Em alta no Brasil", 24))
+                out += TItem.Block(sec("Em alta no Brasil", 20))
                 data.take(3).mapTo(out) { TItem.Big(it) }
-                out += TItem.Block(sec("Pra você explorar", 6))
+                out += TItem.Block(sec("Pra você explorar", 12))
                 posters(data.drop(3), out)
             }
             else -> posters(data, out)

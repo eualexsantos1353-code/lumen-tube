@@ -29,33 +29,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** colors of the player: glass over the picture, in the two themes */
+/** colors of the player: white over the picture, the same in the two themes */
 internal object G {
-    private fun c(d: Long, l: Long) = (if (T.light) l else d).toInt()
-    val text get() = c(0xFFFFFFFF, 0xFF16222E); val mut get() = c(0xD1FFFFFF, 0xFF3D5A73); val faint get() = c(0x9EFFFFFF, 0xFF64798C)
-    val card get() = c(0x94121214, 0xA8FFFFFF); val edge get() = c(0x33FFFFFF, 0xB3FFFFFF); val circle get() = c(0x940A0A0C, 0xDBFFFFFF); val pill get() = c(0xB80C0C0E, 0xE6FFFFFF)
-    val inner get() = c(0x12FFFFFF, 0x0F16222E); val menu get() = c(0xF7161619, 0xFAFFFFFF); val play get() = c(0xFFFFFFFF, 0xFF16222E); val playT get() = c(0xFF171717, 0xFFFFFFFF)
-    val shade get() = if (T.light) intArrayOf(0x61FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x57FFFFFF) else intArrayOf(0x66000000, 0, 0, 0x73000000)
+    private fun c(v: Long) = v.toInt()
+    val text = c(0xFFFFFFFF); val mut = c(0xFFCFCFD4); val faint = c(0xFFAAAAAA); val edge = c(0x24FFFFFF); val circle = c(0xC7101013); val inner = c(0x21FFFFFF); val shade = intArrayOf(0x66000000, 0, 0, 0)
 }
 
-/** frosted glass: a tiny copy of what is behind, blurred, moved to match the place of the card */
-@SuppressLint("ViewConstructor")
-private class Frost(private val a: BaseActivity, private val behind: (Canvas) -> Unit, private val back: View) : View(a) {
-    private var shot: Bitmap? = null; private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG); private val me = IntArray(2); private val it = IntArray(2)
-    init { if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(android.graphics.RenderEffect.createBlurEffect(dp(20).toFloat(), dp(20).toFloat(), android.graphics.Shader.TileMode.CLAMP)) }
-    fun snap() {
-        if (back.width == 0 || !isShown) return
-        val w = 60; val h = (60 * back.height / back.width).coerceIn(20, 160)
-        val b = shot?.takeIf { x -> x.width == w && x.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { x -> shot = x }
-        val cv = Canvas(b); cv.drawColor(T.BG); cv.scale(w / back.width.toFloat(), h / back.height.toFloat()); runCatching { behind(cv) }; invalidate()
-    }
-    override fun onDraw(cv: Canvas) {
-        val b = shot ?: return; getLocationInWindow(me); back.getLocationInWindow(it)
-        cv.save(); cv.translate((it[0] - me[0]).toFloat(), (it[1] - me[1]).toFloat()); cv.scale(back.width / b.width.toFloat(), back.height / b.height.toFloat()); cv.drawBitmap(b, 0f, 0f, p); cv.restore()
-    }
-}
-
-/** VIBE: the music player of the prototype: picture or loop over the whole screen and one card of glass floating below */
+/** VIBE: the music player of the prototype: picture or loop over the whole screen, and what is written melts in from below */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) : FrameLayout(a) {
     private val far = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = .5f }
@@ -74,23 +54,26 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private val pic = Pic().apply { addView(cover, LayoutParams(MATCH, MATCH)); addView(clip, LayoutParams(MATCH, MATCH)) }
     private val art = FrameLayout(a).apply { addView(far, LayoutParams(MATCH, MATCH)); addView(pic, LayoutParams(MATCH, MATCH)) }
     private val shade = View(a).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, G.shade) }
-    private fun circle(icon: String, size: Float, label: String, act: () -> Unit) = a.tIcon(icon, size, G.text, 2.2f).apply { background = oval(G.circle, dp(1), G.edge); contentDescription = label; tap { act() } }
+    private fun circle(icon: String, size: Float, label: String, act: () -> Unit) = a.tIcon(icon, size, G.text, 2.2f).apply { background = oval(G.circle); contentDescription = label; tap { act() } }
 
-    // ---- top: only close, Música|Clipe and, in Clipe, the discreet turn
+    // ---- top: close, Música|Clipe and the options; in Clipe, the discreet turn below them
     private val swMusic = side("music", "Música") { Mus.setClip(false) }; private val swClip = side("clip", "Clipe") { Mus.setClip(true) }
-    private val switch = a.row { background = shape(G.pill, dp(99).toFloat(), dp(1), G.edge); padDp(4, 4, 4, 4); put(swMusic, h = 40); put(swClip, h = 40) }
+    private val switch = a.row { background = shape(G.circle, dp(99).toFloat()); padDp(4, 4, 4, 4); put(swMusic, h = 36); put(swClip, h = 36) }
     private val turn = circle("expand", 19f, "Girar o clipe") { rotate() }
-    private val top = a.row { padDp(16, 14, 16, 0); put(circle("down", 20f, "Fechar o player") { close() }, 42, 42); put(FrameLayout(a).apply { put(switch, WRAP, WRAP, Gravity.CENTER) }, weight = 1f); put(FrameLayout(a).apply { put(turn, MATCH, MATCH) }, 42, 42) }
+    private val top = a.row { padDp(16, 14, 16, 0); put(circle("down", 20f, "Fechar o player") { close() }, 42, 42); put(FrameLayout(a).apply { put(switch, WRAP, WRAP, Gravity.CENTER) }, weight = 1f); put(circle("dotsH", 21f, "Mais opções do player") { menu() }, 42, 42) }
     private val hint = a.row { background = shape(0x8C0A0A0C.toInt(), dp(99).toFloat(), dp(1), 0x38FFFFFF); padDp(13, 8, 13, 8); put(a.dIcon("swipe", 18f, stroke = 2.2f), 18, 18, r = 8); put(a.dText("Deslize na arte pra trocar de música", 12.5f, 800, lines = 1)); visibility = GONE }
 
     // ---- the card
-    private val title = a.tText("", 28f, 900, G.text, 2, tracking = -.5f, lineHeight = 1.12f); private val artist = a.tText("", 15.5f, 700, G.mut, 1).apply { tap { goArtist() } }
-    private val album = a.tText("", 12.5f, 700, G.faint, 1); private val albumRow = a.row { put(a.tIcon("disc", 15f, G.faint, 2f), 15, 15, r = 6); put(album, weight = 1f) }
-    private val seek = MSeek(a, 8, G.text); private val gone = a.tText("0:00", 12.5f, 700, G.mut); private val remain = a.tText("", 12.5f, 700, G.mut)
-    private val main = a.tIcon("play", 25f, G.playT).apply { background = oval(G.play); contentDescription = "Tocar ou pausar"; tap { Mus.toggle() } }
-    private val heart = round("vheart", "Curtir neste celular") { Mus.song?.let { MLib.toggleLike(a, it) } }
-    private val down = round("dlSimple", "Baixar") { Mus.song?.let { if (it.local) a.tToast("Essa já está no seu celular") else MLib.toggleDownload(a, it) } }
-    private val shuffle = round("vshuffle", "Aleatório") { Mus.toggleShuffle() }; private val repeat = round("loop", "Repetir") { Mus.cycleRepeat() }; private val dots = round("dotsH", "Mais opções do player") { menu() }
+    private val title = a.tText("", 22f, 900, G.text, 2, tracking = -.3f, lineHeight = 1.15f); private val artist = a.tText("", 14.5f, 600, G.mut, 1).apply { tap { goArtist() } }
+    private val seek = MSeek(a, 8); private val gone = a.tText("0:00", 12f, 700, G.faint); private val remain = a.tText("", 12f, 700, G.faint)
+    private val main = a.dIcon("play", 34f).apply { background = oval(T.RED); contentDescription = "Tocar ou pausar"; tap { Mus.toggle() } }
+    private val heart = step("vheart", "Curtir neste celular") { Mus.song?.let { MLib.toggleLike(a, it) } }
+    private val shuffle = step("vshuffle", "Aleatório") { Mus.toggleShuffle() }; private val repeat = step("loop", "Repetir") { Mus.cycleRepeat() }
+    private fun pill(icon: String, t: String, act: () -> Unit) = a.row { gravity = Gravity.CENTER; background = shape(G.inner, dp(99).toFloat()); tag = icon; put(a.dIcon(icon, 18f, stroke = 2f), 18, 18, r = 7); put(a.dText(t, 13.5f, 800, lines = 1)); contentDescription = t; tap { act(); stay() } }
+    private fun LinearLayout.say(icon: String, t: String, col: Int) { (getChildAt(0) as ImageView).setTIcon(icon, 18f, col, 2f); (getChildAt(1) as TextView).let { it.text = t; it.setTextColor(col) }; contentDescription = t }
+    private val pWords = pill("words", "Letra") { if (Mus.lyrics == null) a.tToast("Não achei letra pra essa música") else { closeQueue(); wordsOn = !wordsOn; draw() } }
+    private val pDown = pill("dlSimple", "Baixar") { Mus.song?.let { if (it.local) a.tToast("Essa já está no seu celular") else MLib.toggleDownload(a, it) } }
+    private val pNext = pill("upnext", "A seguir") { if (queue == null) openQueue() else closeQueue() }
     private val one = a.dText("1", 10f, 900, lines = 1).apply { gravity = Gravity.CENTER; background = shape(T.RED, dp(8).toFloat()) }
     private val lines = List(5) { a.tText("", 17f, 800, G.faint, lines = 2, lineHeight = 1.3f).apply { padDp(0, 5, 0, 5) } }
     private val trans = a.tText("Traduzir", 12.5f, 800, G.text, 1).apply { gravity = Gravity.CENTER; padDp(13, 0, 13, 0); visibility = GONE; tap { V.translate = !V.translate; if (V.translate) translate(true) else { said.visibility = GONE; draw() }; stay() } }
@@ -124,40 +107,36 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (l != null) TState.scope.launch { val t = runCatching { VTrans.language(l) }.getOrNull(); if (Mus.lyrics !== l) return@launch; tag = t; trans.visibility = if (t == null) GONE else VISIBLE; if (t != null && V.translate && wordsOn) translate(false) }
     }
     private var queue: MQueueView? = null; private val queueBox = FrameLayout(a).apply { visibility = GONE }
-    private val card: FrameLayout; private val body: LinearLayout; private val frost: Frost
+    private val card: FrameLayout; private val body: LinearLayout
     private var artOf: String? = null; private var ticks: Job? = null; private var full = false; private var wordsOn = false; private var pop: View? = null; private var pipOn = false
     var opened = false; private set
 
-    private fun side(icon: String, label: String, act: () -> Unit) = a.row { gravity = Gravity.CENTER; padDp(14, 0, 15, 0); tag = icon; put(a.tIcon(icon, 16f, stroke = 2.1f), 16, 16, r = 6); put(a.tText(label, 13.5f, 800, lines = 1)); contentDescription = label; tap { act(); stay() } }
-    private fun round(icon: String, label: String, act: () -> Unit) = a.tIcon(icon, 20f, G.text, 2f).apply { background = oval(G.inner); contentDescription = label; tap { act(); stay() } }
-    private fun step(icon: String, label: String, act: () -> Unit) = a.tIcon(icon, 25f, G.text).apply { contentDescription = label; tap { act(); stay() } }
+    private fun side(icon: String, label: String, act: () -> Unit) = a.row { gravity = Gravity.CENTER; padDp(17, 0, 17, 0); put(a.tText(label, 13.5f, 800, lines = 1)); contentDescription = label; tap { act(); stay() } }
+    private fun step(icon: String, label: String, act: () -> Unit) = a.tIcon(icon, 28f, G.text).apply { contentDescription = label; tap { act(); stay() } }
 
     init {
-        setBackgroundColor(T.BG); isClickable = true; visibility = GONE; elevation = dp(40).toFloat()
+        setBackgroundColor(T.K); isClickable = true; visibility = GONE; elevation = dp(40).toFloat()
         if (android.os.Build.VERSION.SDK_INT >= 31) far.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(dp(24).toFloat(), dp(24).toFloat(), android.graphics.Shader.TileMode.CLAMP))
         addView(art, LayoutParams(MATCH, MATCH)); addView(shade, LayoutParams(MATCH, MATCH))
         body = a.col {
-            padDp(20, 20, 20, 14); clipToPadding = false; clipChildren = false
-            put(title, MATCH); put(artist, MATCH, t = 6); put(albumRow, MATCH, t = 3)
-            put(seek, MATCH, 36, l = -6, t = 6, r = -6); put(a.row { put(gone, weight = 1f); put(remain) }, MATCH, t = -4)
-            put(a.row { gravity = Gravity.CENTER; put(step("vprev", "Anterior") { Mus.prev() }, 48, 48); put(main, 56, 56, l = 18, r = 18); put(step("vnext", "Próxima") { Mus.next() }, 48, 48) }, MATCH, t = 8)
-            put(a.row { listOf(heart, down, shuffle, FrameLayout(a).apply { put(repeat, MATCH, MATCH); put(one, 16, 16, Gravity.TOP or Gravity.END) }, dots).forEachIndexed { i, v -> if (i > 0) put(View(a), h = 1, weight = 1f); put(v, 42, 42) } }, MATCH, t = 10)
+            padDp(22, 80, 22, 22); clipToPadding = false; clipChildren = false
+            put(a.row { put(a.col { put(title, MATCH); put(artist, MATCH, t = 4) }, weight = 1f, r = 12); put(heart, 48, 48, r = -8) }, MATCH)
+            put(seek, MATCH, 40, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(remain) }, MATCH, t = -5)
+            put(a.row { listOf(shuffle to 48, step("vprev", "Anterior") { Mus.prev() } to 48, main to 72, step("vnext", "Próxima") { Mus.next() } to 48, FrameLayout(a).apply { put(repeat, MATCH, MATCH); put(one, 16, 16, Gravity.TOP or Gravity.END, t = 6, r = 4) } to 48).forEachIndexed { i, (v, s) -> if (i > 0) put(View(a), h = 1, weight = 1f); put(v, s, s) } }, MATCH, t = 10)
+            put(a.row { put(pWords, h = 50, weight = 1f); put(pDown, h = 50, weight = 1f, l = 8); put(pNext, h = 50, weight = 1f, l = 8) }, MATCH, t = 16)
             put(words, MATCH, t = 14); put(queueBox, MATCH, 300, t = 14)
         }
-        frost = Frost(a, ::paint, this)
-        card = FrameLayout(a).apply { addView(frost, LayoutParams(MATCH, 0)); addView(View(a).apply { background = shape(G.card, dp(28).toFloat(), dp(1), G.edge) }, LayoutParams(MATCH, 0)); addView(body, LayoutParams(MATCH, WRAP)); round(28f); isClickable = true }
-        // the glass takes the size of what is written on it
-        body.addOnLayoutChangeListener { _, _, _, _, b, _, _, _, _ -> for (i in 0..1) card.getChildAt(i).let { if (it.layoutParams.height != b) { it.layoutParams.height = b; it.post { it.requestLayout(); fit(); frost.snap() } } } }
+        card = FrameLayout(a).apply { background = object : android.graphics.drawable.Drawable() {
+            private val p = Paint()
+            override fun draw(cv: Canvas) { val h = bounds.height().toFloat(); p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(0, 0xCC000000.toInt(), T.K, T.K), floatArrayOf(0f, (dp(118) / h).coerceAtMost(.4f), .75f, 1f), android.graphics.Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, bounds.width().toFloat(), h, p) }
+            override fun setAlpha(x: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }; addView(body, LayoutParams(MATCH, WRAP)); isClickable = true }
         card.addOnLayoutChangeListener { _, _, t, _, _, _, ot, _, _ -> if (t != ot) post { fit() } }
-        addView(top, LayoutParams(MATCH, WRAP)); addView(hint, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)); addView(card, LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        addView(top, LayoutParams(MATCH, WRAP)); addView(turn, LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.END)); addView(hint, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL)); addView(card, LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         seek.onSeek = { f -> Mus.seek((f * Mus.duration).toLong()); stay() }
         seek.onDrag = { f -> if (f != null) gone.text = TFmt.time((f * Mus.duration / 1000).toLong()) }
-    }
-
-    /** what the glass sees: the cover or the frame of the clip */
-    private fun paint(cv: Canvas) {
-        far.draw(cv); if (cover.alpha > 0f) cover.draw(cv)
-        if (clip.alpha > 0f && clip.isAvailable && !Mus.clipMode) clip.getBitmap(64, 36)?.let { b -> cv.drawBitmap(b, null, at, null); b.recycle() }
     }
 
     fun open() {
@@ -166,13 +145,13 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         translationY = resources.displayMetrics.heightPixels.toFloat(); animate().translationY(0f).setDuration(if (T.reduceMotion(context)) 0L else 300L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         TToast.push(this, card)
         Mus.image.attach(clip); Mus.changed.observe(a, watch); MLib.changed.observe(a, watch)
-        ticks = TState.scope.launch { while (true) { time(); if (clip.alpha > 0f && Mus.playing) frost.snap(); delay(160) } }
+        ticks = TState.scope.launch { while (true) { time(); delay(160) } }
         if (!PreferenceHelper.getBoolean("vibe_swipe_hint", false)) { hint.visibility = VISIBLE; hint.alpha = 1f; hint.postDelayed({ noHint() }, 6000) }
     }
     private fun noHint() { if (hint.visibility != VISIBLE) return; PreferenceHelper.putBoolean("vibe_swipe_hint", true); hint.animate().alpha(0f).setDuration(400).withEndAction { hint.visibility = GONE }.start() }
     private fun place() {
-        val s = statusInset(); top.setPadding(dp(16), s + dp(14), dp(16), 0); (hint.layoutParams as LayoutParams).topMargin = s + dp(72)
-        (card.layoutParams as LayoutParams).apply { width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(if (land) 460 else 520)); bottomMargin = navInset() + dp(16) }; card.requestLayout()
+        val s = statusInset(); top.setPadding(dp(16), s + dp(14), dp(16), 0); (hint.layoutParams as LayoutParams).topMargin = s + dp(72); (turn.layoutParams as LayoutParams).apply { topMargin = s + dp(66); rightMargin = dp(16) }
+        (card.layoutParams as LayoutParams).apply { width = if (land) dp(480) else LayoutParams.MATCH_PARENT }; body.setPadding(dp(22), dp(80), dp(22), navInset() + dp(22)); card.requestLayout()
     }
     private val watch = androidx.lifecycle.Observer<Int> { draw() }
 
@@ -198,20 +177,20 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         full = land && Mus.clipMode; removeCallbacks(hide); post { if (opened) { place(); bars(!full, 0); draw() } }; postDelayed({ if (opened) { place(); fit() } }, 450)
     }
     /** floating window: only the clip */
-    fun pip(on: Boolean) { pipOn = on; closeMenu(); listOf(top, card, shade).forEach { it.visibility = if (on) GONE else VISIBLE }; hint.visibility = GONE; if (!on) { full = false; bars(true, 0) }; post { fit() } }
+    fun pip(on: Boolean) { pipOn = on; closeMenu(); listOf(top, card, shade, turn).forEach { it.visibility = if (on) GONE else VISIBLE }; hint.visibility = GONE; if (!on) { full = false; bars(true, 0) }; post { fit() } }
     val floats get() = opened && Mus.clipMode && Mus.wanted && Mus.image.shown && V.floating
 
     // ---------------- picture ----------------
     private val at = RectF(); private var moving: android.animation.ValueAnimator? = null
     /** how a picture can be shown without being stretched beyond what it really has: whole screen, down to the card, or whole */
     private val FULL = 0; private val TOP = 1; private val WHOLE = 2
-    private fun bottom() = if (land || card.height == 0) height.toFloat() else card.top.toFloat()
+    private fun bottom() = if (land || card.height == 0) height.toFloat() else (card.top + dp(if (Mus.clipMode) 14 else 66)).toFloat()
     private fun mid(iw: Float, ih: Float, f: Float, cy: Float) = RectF(width / 2f - iw * f / 2, cy - ih * f / 2, width / 2f + iw * f / 2, cy + ih * f / 2)
     private fun whole(iw: Float, ih: Float, top: Float, end: Float) = mid(iw, ih, minOf(width / iw, (end - top).coerceAtLeast(dp(60).toFloat()) / ih), (top + end) / 2)
     private fun room(iw: Float, ih: Float): Pair<Int, RectF> {
         val w = width.toFloat(); val h = height.toFloat()
-        val all = maxOf(w / iw, h / ih); if (all <= 1.35f) return FULL to mid(iw, ih, all, h / 2)
-        val b = if (land) h else (bottom() + dp(44)).coerceAtMost(h); val upper = maxOf(w / iw, b / ih); if (upper <= 1.6f) return (if (land) FULL else TOP) to mid(iw, ih, upper, b / 2)
+        val all = maxOf(w / iw, h / ih); if (all <= 2.4f) return FULL to mid(iw, ih, all, h / 2)
+        val b = if (land) h else (bottom() + dp(44)).coerceAtMost(h); val upper = maxOf(w / iw, b / ih); if (upper <= 2.4f) return (if (land) FULL else TOP) to mid(iw, ih, upper, b / 2)
         return WHOLE to whole(iw, ih, (statusInset() + dp(72)).toFloat(), bottom() - dp(14))
     }
     /** the loop only shows when it is sharp enough for its place; otherwise the cover stays */
@@ -252,7 +231,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             if (artOf != s.id) return@launch
             cover.setImageBitmap(b); far.setImageBitmap(if (b == null || android.os.Build.VERSION.SDK_INT >= 31) b else runCatching { Bitmap.createScaledBitmap(b, 24, 24 * b.height / b.width.coerceAtLeast(1), true) }.getOrDefault(b))
             if (b == null) cover.background = grad(0xFFFF5C6C.toInt(), 0xFFA4133C.toInt()) else cover.background = null
-            cover.post { fit(); frost.snap() }
+            cover.post { fit() }
         }
     }
 
@@ -261,17 +240,17 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         val s = Mus.song ?: run { close(); return }
         picture(s); val c = Mus.clipMode; val has = Mus.clip != null && !Mus.offline
         switch.visibility = if (has) VISIBLE else GONE; turn.visibility = if (c && has) VISIBLE else GONE; turn.setTIcon(if (land) "shrink" else "expand", 19f, G.text, 2.2f)
-        listOf(swMusic to !c, swClip to c).forEach { (v, on) -> v.background = if (on) grad(0xFFFF5A4E.toInt(), 0xFFD81E10.toInt(), r = dp(99).toFloat()) else null; v.isSelected = on; val col = if (on) T.W else G.mut; (v.getChildAt(1) as TextView).setTextColor(col); (v.getChildAt(0) as ImageView).setTIcon(v.tag as String, 16f, col, 2.1f) }
-        fit(); val seen = Mus.image.shown && has && loopOk; clip.animate().alpha(if (seen) 1f else 0f).setDuration(350).withEndAction { cover.alpha = if (seen) 0f else 1f; frost.snap() }.start()
+        listOf(swMusic to !c, swClip to c).forEach { (v, on) -> v.background = if (on) shape(T.W, dp(99).toFloat()) else null; v.isSelected = on; (v.getChildAt(0) as TextView).setTextColor(if (on) T.K else T.W) }
+        fit(); val seen = Mus.image.shown && has && loopOk; clip.animate().alpha(if (seen) 1f else 0f).setDuration(350).withEndAction { cover.alpha = if (seen) 0f else 1f }.start()
         if (!seen) cover.alpha = 1f
         title.text = s.title; artist.text = s.artist; artist.contentDescription = "Ir pro artista: ${s.artist}"
-        val al = listOfNotNull(s.album, if (Mus.offline && MLib.downloaded(s.id)) "sem internet" else null).joinToString(" • "); album.text = al; albumRow.visibility = if (al.isEmpty()) GONE else VISIBLE
-        val liked = MLib.liked(s.id); heart.setTIcon(if (liked) "vheartFull" else "vheart", 20f, if (liked) T.RED else G.text, 1.9f)
+        val liked = MLib.liked(s.id); heart.setTIcon(if (liked) "vheartFull" else "vheart", 28f, if (liked) T.RED else G.text, 1.9f)
         val dl = MLib.downloaded(s.id); val wait = MLib.waiting(s.id)
-        down.setTIcon(if (dl) "check" else if (wait) "clock" else "dlSimple", 20f, if (dl) T.W else if (wait) T.RED else G.text, if (dl) 2.4f else 2f); down.background = if (dl) grad(*RED_GRAD, r = dp(21).toFloat()) else oval(G.inner); down.contentDescription = if (dl) "Baixada" else if (wait) "Baixando" else "Baixar"
-        shuffle.setTIcon("vshuffle", 20f, if (Mus.shuffle) T.RED else G.text, 2f); repeat.setTIcon("loop", 20f, if (Mus.repeat > 0) T.RED else G.text, 2f); one.visibility = if (Mus.repeat == 2) VISIBLE else GONE
+        pDown.say(if (dl) "check" else if (wait) "clock" else "dlSimple", if (dl) "Baixada" else if (wait) "Baixando" else "Baixar", if (dl) 0xFFFF6B61.toInt() else T.W)
+        pWords.say("words", "Letra", if (wordsOn) 0xFFFF6B61.toInt() else T.W); pWords.alpha = if (Mus.lyrics == null) .45f else 1f; pNext.say("upnext", "A seguir", if (queue != null) 0xFFFF6B61.toInt() else T.W)
+        shuffle.setTIcon("vshuffle", 24f, if (Mus.shuffle) T.RED else G.text, 2f); repeat.setTIcon("loop", 24f, if (Mus.repeat > 0) T.RED else G.text, 2f); one.visibility = if (Mus.repeat == 2) VISIBLE else GONE
         shuffle.contentDescription = "Aleatório: " + if (Mus.shuffle) "ligado" else "desligado"; repeat.contentDescription = "Repetir: " + listOf("desligado", "tudo", "esta música")[Mus.repeat]
-        main.setTIcon(if (Mus.wanted) "pause" else "play", 25f, G.playT); main.alpha = if (Mus.loading) .6f else 1f
+        main.setTIcon(if (Mus.wanted) "pause" else "play", 34f, T.W); main.alpha = if (Mus.loading) .6f else 1f
         language(); if (wordsOn && V.translate && pt == null && tag != null && transJob?.isActive != true) translate(false)
         trans.background = shape(if (V.translate) T.RED else G.inner, dp(99).toFloat(), dp(1), G.edge); trans.setTextColor(if (V.translate) T.W else G.text); trans.contentDescription = if (V.translate) "Tradução ligada" else "Traduzir a letra"
         if (Mus.lyrics == null) wordsOn = false; words.visibility = if (wordsOn) VISIBLE else GONE
@@ -295,7 +274,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private fun stay() { removeCallbacks(hide); if (land) postDelayed(hide, 3500) }
     private fun bars(on: Boolean, ms: Long = 350) {
         fun go(v: View, y: Float) { v.animate().cancel(); if (on) v.visibility = if (pipOn) GONE else VISIBLE; v.animate().alpha(if (on) 1f else 0f).translationY(if (on) 0f else y).setDuration(ms).withEndAction { if (!on) v.visibility = INVISIBLE }.start() }
-        go(top, -dp(14).toFloat()); go(card, dp(26).toFloat()); shade.animate().alpha(if (on) 1f else 0f).setDuration(ms).start(); if (on) stay(); if (Mus.clipMode) fit()
+        turn.animate().alpha(if (on) 1f else 0f).setDuration(ms).start(); go(top, -dp(14).toFloat()); go(card, dp(26).toFloat()); shade.animate().alpha(if (on) 1f else 0f).setDuration(ms).start(); if (on) stay(); if (Mus.clipMode) fit()
     }
 
     private var x0 = 0f; private var y0 = 0f; private var way = 0; private val slop = ViewConfiguration.get(a).scaledTouchSlop
@@ -333,9 +312,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         val box = a.col { padDp(8, 8, 8, 8) }
         box.put(a.col { padDp(14, 10, 14, 8); if (Mus.origin.isNotEmpty()) { put(a.tText("Tocando de", 12.5f, 700, T.MUT)); put(a.tText(Mus.origin, 14f, 700, lines = 1)) } else put(a.tText("Opções", 14f, 800)) }, MATCH)
         fun item(icon: String, t: String, st: String = "", on: Boolean = false, act: () -> Unit) = box.put(a.row { padDp(14, 12, 14, 12); minimumHeight = dp(50); put(a.tIcon(icon, 22f, T.RED, 2f), 22, 22, r = 12); put(a.tText(t, 15f, 800, if (on) T.ACC else T.TXT, 1), weight = 1f); if (st.isNotEmpty()) put(a.tText(st, 12.5f, 800, T.ACC, 1), l = 8); contentDescription = t; tap { closeMenu(); act() } }, MATCH)
-        item("upnext", "A seguir") { openQueue() }
-        item("words", "Letra", if (Mus.lyrics == null) "Sem letra" else "", wordsOn) { if (Mus.lyrics == null) a.tToast("Não achei letra pra essa música") else { closeQueue(); wordsOn = !wordsOn; draw() } }
-        item("eq", "Equalizador", if (V.preset == "Normal") "" else V.preset) { close(); MHost.of(a)?.page("eq") }
+        item("eq", "Equalizador", if (V.preset == "Normal") "" else V.preset) { close(); MHost.of(a)?.page("extras") }
         item("moon", "Dormir", if (Mus.sleepAt == 0L) "" else Mus.sleepLabel(), Mus.sleepAt != 0L) { MSheets.sleep(a) }
         item("loop", "Loop na arte", if (V.loop) "Ligado" else "Desligado", V.loop) { V.loop = !V.loop; Mus.image.follow(); a.tToast(if (V.loop) "Loop ligado (só no Wi-Fi)" else "Loop desligado: capa parada") }
         if (!s.local) item("tv", "Continuar na TV") { com.github.libretube.helpers.TubioCast.send(a, s.id, Mus.position / 1000, Mus.queue.drop(Mus.index + 1).filter { !it.local }.map { it.id }) { Mus.pause() } }
@@ -347,11 +324,11 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (s.artistId != null) item("person", "Ir pro artista") { goArtist() }
         if (s.albumId != null) item("disc", "Ir pro álbum") { close(); MHost.of(a)?.open(MCard(s.albumId, if (s.local) "device" else "album", s.album.orEmpty(), s.artist, s.art)) }
         if (!s.local) item("share", "Compartilhar") { MSheets.share(a, "${s.title} · ${s.artist}", "https://music.youtube.com/watch?v=${s.id}") }
-        val v = android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; background = shape(G.menu, dp(22).toFloat(), dp(1), T.LINE); clipToOutline = true; elevation = dp(30).toFloat(); isClickable = true; addView(box) }
+        val v = android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; background = shape(T.SHEET, dp(22).toFloat(), dp(1), T.LINE); clipToOutline = true; elevation = dp(30).toFloat(); isClickable = true; addView(box) }
         pop = v; val room = height - statusInset() - navInset() - dp(170)
         v.measure(MeasureSpec.makeMeasureSpec(dp(300), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(maxOf(room, dp(200)), MeasureSpec.AT_MOST))
-        addView(v, LayoutParams(dp(300), v.measuredHeight, Gravity.BOTTOM or Gravity.END).apply { rightMargin = (this@MPlayerView.width - card.width) / 2 + dp(14); bottomMargin = navInset() + dp(16 + 68) })
-        v.alpha = 0f; v.translationY = dp(14).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        addView(v, LayoutParams(dp(300), v.measuredHeight, Gravity.TOP or Gravity.END).apply { rightMargin = dp(16); topMargin = statusInset() + dp(64) })
+        v.alpha = 0f; v.translationY = -dp(14).toFloat(); v.animate().alpha(1f).translationY(0f).setDuration(180).start()
     }
     private fun closeMenu() { pop?.let { removeView(it) }; pop = null }
 
@@ -434,25 +411,30 @@ class MQueueView(a: BaseActivity, close: () -> Unit) : FrameLayout(a) {
 /** VIBE: the player of an episode, with the drawing of the prototype */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) : FrameLayout(a) {
-    private val from = a.tText("", 13f, 700, lines = 1).apply { gravity = Gravity.CENTER }; private val cover = MCover(a, 28f)
-    private val title = a.tText("", 21f, 900, lines = 4, lineHeight = 1.25f).apply { gravity = Gravity.CENTER }; private val show = a.tText("", 14.5f, 600, T.MUT, 2).apply { gravity = Gravity.CENTER; tap { goShow() } }
+    private val cover = MCover(a, 26f)
+    private val title = a.tText("", 22f, 900, lines = 4, lineHeight = 1.2f).apply { gravity = Gravity.CENTER }; private val show = a.tText("", 14.5f, 600, T.MUT, 2).apply { gravity = Gravity.CENTER; tap { goShow() } }
     private val seek = MSeek(a, 8); private val gone = a.tText("0:00", 12f, 700, T.MUT2); private val rest = a.tText("", 12f, 700, T.MUT2)
-    private val main = a.tIcon("play", 34f, T.ONT).apply { background = oval(T.ON); contentDescription = "Tocar ou pausar o episódio"; tap { Pod.toggle() } }
-    private fun skip(icon: String, label: String, s: Int) = a.col { gravity = Gravity.CENTER; background = oval(T.PANEL, dp(1), T.LINE); put(a.tIcon(icon, 24f, stroke = 1.9f), 26, 26); put(a.tText("15", 11f, 900, lines = 1)); contentDescription = label; tap { Pod.seekBy(s) } }
-    private val speeds = a.row { gravity = Gravity.CENTER }
-    private val chapBtn = act("list", "Ver os capítulos") { chapOn = !chapOn; draw() }; private val moon = act("moon", "Dormir") { val o = Pod.sleepOpts; Pod.sleep(o[(o.indexOf(asked) + 1) % o.size].also { asked = it }); a.tToast(if (asked == 0) "Dormir desligado" else "Dormir em $asked min") }; private val down = act("dlSimple", "Baixar este episódio") { Pod.ep?.let { PLib.toggleDownload(a, it); draw() } }
+    private val main = a.dIcon("play", 36f).apply { background = oval(T.RED); contentDescription = "Tocar ou pausar o episódio"; tap { Pod.toggle() } }
+    private fun skip(icon: String, label: String, s: Int) = a.col { gravity = Gravity.CENTER; background = oval(T.PANEL); put(a.tIcon(icon, 24f, stroke = 1.9f), 26, 26); put(a.tText("15", 11f, 900, lines = 1)); contentDescription = label; tap { Pod.seekBy(s) } }
+    // the four things under the buttons, each with its name
+    private inner class Tool(icon: String?, private val label: String, f: () -> Unit) { val mark: View = if (icon == null) a.tText("1x", 16f, 900, lines = 1).apply { gravity = Gravity.CENTER } else a.tIcon(icon, 24f, T.TXT, 1.9f); val name = a.tText(label, 11.5f, 600, T.MUT, 1)
+        val view = a.col { gravity = Gravity.CENTER_HORIZONTAL; padDp(0, 8, 0, 8); put(mark, MATCH, 25); put(name, t = 6); contentDescription = label; tap { f() } }
+        fun set(icon: String, on: Boolean, t: String = label) { (mark as ImageView).setTIcon(icon, 24f, if (on) T.ACC else T.TXT, 1.9f); name.text = t; name.setTextColor(if (on) T.ACC else T.MUT); view.contentDescription = t } }
+    private val rates = listOf(1f, 1.25f, 1.5f, 2f)
+    private val speed = Tool(null, "Velocidade") { Pod.speed(rates[(rates.indexOf(Pod.speed) + 1) % rates.size]) }; private val chap = Tool("list", "Capítulos") { chapOn = !chapOn; draw() }
+    private val moon = Tool("moon", "Timer") { timer() }; private val down = Tool("dlSimple", "Baixar") { Pod.ep?.let { PLib.toggleDownload(a, it); draw() } }
+    private fun timer() = MSheets.options(a, "Parar de tocar", listOfNotNull(if (Pod.sleepAt != 0L) Triple("close", "Desligar" to Pod.sleepLabel().orEmpty()) { Pod.sleep(0); a.tToast("Timer desligado") } else null) +
+        listOf(15 to "Em 15 minutos", 30 to "Em 30 minutos", 60 to "Em 1 hora").map { (m, t) -> Triple("moon", t to "") { Pod.sleep(m); a.tToast("Para em $m minutos") } } + Triple("check", "No fim deste episódio" to "") { Pod.sleep(-1); a.tToast("Para quando esse episódio acabar") })
     private val sleep = a.tText("", 12.5f, 800, T.ACC, 1).apply { gravity = Gravity.CENTER; visibility = GONE }
-    private val chaps = a.col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(10, 16, 10, 10); visibility = GONE }
-    private val queue = a.col { background = shape(T.PANEL, dp(22).toFloat(), dp(1), T.LINE); padDp(4, 16, 4, 12) }
-    private var asked = 0; private var chapOn = false; private var ticks: Job? = null; var opened = false; private set
-    private fun act(icon: String, label: String, f: () -> Unit) = a.tIcon(icon, 26f, T.SOFT, 1.9f).apply { contentDescription = label; tap { f() } }
+    private val chaps = a.col { background = shape(T.FLAT, dp(20).toFloat()); padDp(10, 16, 10, 10); visibility = GONE }
+    private var chapOn = false; private var ticks: Job? = null; var opened = false; private set
     private val page = a.col {
-        padDp(18, 12, 18, 26); clipToPadding = false; clipChildren = false
-        put(a.row { put(a.tIcon("down", 24f, stroke = 2.2f).apply { contentDescription = "Fechar o player"; tap { close() } }, 44, 44); put(a.col { put(a.tText("Tocando de", 12f, 600, T.MUT, 1).apply { gravity = Gravity.CENTER }, MATCH); put(from, MATCH) }, weight = 1f); put(View(a), 44, 1) }, MATCH)
-        put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 86 / 100, dp(322)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 22, g = Gravity.CENTER_HORIZONTAL)
+        padDp(20, 10, 20, 30); clipToPadding = false; clipChildren = false
+        put(a.tIcon("down", 24f, stroke = 2.2f).apply { contentDescription = "Fechar o player"; tap { close() } }, 48, 48, l = -10)
+        put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 78 / 100, dp(300)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 14, g = Gravity.CENTER_HORIZONTAL)
         put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(rest) }, MATCH, t = -6)
         put(a.row { gravity = Gravity.CENTER; put(skip("back15", "Voltar 15 segundos", -15), 60, 60); put(main, 76, 76, l = 24, r = 24); put(skip("fwd15", "Avançar 15 segundos", 15), 60, 60) }, MATCH, t = 14)
-        put(speeds, MATCH, t = 18); put(a.row { gravity = Gravity.CENTER; put(chapBtn, 48, 48); put(moon, 48, 48, l = 44, r = 44); put(down, 48, 48) }, MATCH, t = 20); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 16); put(queue, MATCH, t = 18)
+        put(a.row { listOf(speed, chap, moon, down).forEach { put(it.view, weight = 1f) } }, MATCH, t = 20); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 14)
     }
     private val scroll = object : android.widget.ScrollView(a) {
         private var y0 = 0f
@@ -470,25 +452,21 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     fun close() { if (!opened) return; opened = false; ticks?.cancel(); Pod.changed.removeObserver(watch); PLib.changed.removeObserver(watch); TToast.pop(this); animate().translationY(height.toFloat()).setDuration(if (T.reduceMotion(context)) 0L else 240L).withEndAction { if (!opened) visibility = GONE }.start(); onClose() }
     private fun goShow() { val e = Pod.ep ?: return; if (e.showId.isEmpty()) return; close(); MHost.of(a)?.openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art, own = e.yt)) }
     private fun time() { val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; rest.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
-        val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; if (s == null) asked = 0; mark() }
+        val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; mark() }
     private fun mark() { if (!chapOn) return; val now = Pod.marks.indexOfLast { it.sec * 1000L <= Pod.position + 300 }; for (i in 1 until chaps.childCount) { val on = i - 1 == now; chaps.getChildAt(i).background = if (on) shape(T.red(0x29), dp(14).toFloat()) else null } }
     private var sig = ""
     private fun draw() {
         val e = Pod.ep ?: run { close(); return }
-        from.text = Pod.from.ifEmpty { e.showTitle }; if (cover.tag != e.id) { cover.tag = e.id; cover.set((e.art ?: e.showArt)) }
-        title.text = e.title; show.text = listOf(e.showTitle, e.date.vAgo()).filter { it.isNotEmpty() }.joinToString(" • ")
-        main.setTIcon(if (Pod.wanted) "pause" else "play", 34f, T.ONT); main.alpha = if (Pod.loading) .6f else 1f
-        val k = "${Pod.speed}|${e.id}|${Pod.marks.size}|$chapOn|${PLib.queue.joinToString { it.id }}"
+        if (cover.tag != e.id) { cover.tag = e.id; cover.set((e.art ?: e.showArt)) }
+        title.text = e.title; show.text = e.showTitle
+        main.setTIcon(if (Pod.wanted) "pause" else "play", 36f, T.W); main.alpha = if (Pod.loading) .6f else 1f
+        val k = "${e.id}|${Pod.marks.size}|$chapOn"
         if (k != sig) { sig = k
-            speeds.removeAllViews(); listOf(1f, 1.25f, 1.5f, 2f).forEachIndexed { i, v -> speeds.put(a.vChip((if (v % 1 == 0f) "${v.toInt()}" else "$v".replace(".", ",")) + "x", Pod.speed == v) { Pod.speed(v) }, l = if (i == 0) 0 else 8) }
             chaps.visibility = if (chapOn) VISIBLE else GONE; chaps.removeAllViews(); chaps.put(a.tText("Capítulos", 14f, 800), l = 8, b = 6)
             if (Pod.marks.isEmpty()) chaps.put(a.tText("Este episódio não trouxe capítulos.", 13.5f, 500, T.MUT), MATCH, l = 8, b = 8)
             Pod.marks.forEach { m -> chaps.put(a.row { padDp(8, 11, 8, 11); put(a.tText(TFmt.time(m.sec.toLong()), 12.5f, 800, T.ACC, 1), 58); put(a.tText(m.title, 14f, 700, lines = 2), weight = 1f); contentDescription = "Ir para ${m.title}"; tap { Pod.seek(m.sec * 1000L); if (!Pod.wanted) Pod.resume() } }, MATCH) }
-            queue.removeAllViews(); queue.put(a.row { padDp(12, 0, 12, 6); put(a.tIcon("list", 20f, T.RED, 2f), 20, 20, r = 8); put(a.tText("A seguir na fila", 15f, 800)) }, MATCH)
-            val q = PLib.queue.filter { it.id != e.id }; if (q.isEmpty()) queue.put(a.vEmpty("list", "Fila vazia", "Adicione episódios à fila pra continuarem depois deste."), MATCH, l = 10, r = 10, b = 4) else { q.take(6).forEach { x -> queue.put(VEpRow(a).apply { bind(x, "Fila") }, MATCH) }; queue.put(a.tText("Depois deste episódio, toca o próximo da fila.", 12.5f, 600, T.MUT2), MATCH, l = 12, t = 4) }
         }
-        queue.eachEp { it.mark() }; val d = e.id in PLib.downloads
-        chapBtn.setTIcon("list", 26f, if (chapOn) T.RED else T.SOFT, 1.9f); chapBtn.background = if (chapOn) oval(T.red(0x29)) else null; moon.setTIcon("moon", 26f, if (Pod.sleepAt != 0L) T.RED else T.SOFT, 1.9f); moon.background = if (Pod.sleepAt != 0L) oval(T.red(0x29)) else null
-        down.setTIcon(if (d) "check" else "dlSimple", 26f, if (d) T.RED else T.SOFT, 1.9f); down.background = if (d) oval(T.red(0x29)) else null; time()
+        (speed.mark as TextView).text = (if (Pod.speed % 1 == 0f) "${Pod.speed.toInt()}" else "${Pod.speed}".replace(".", ",")) + "x"; speed.view.contentDescription = "Velocidade ${(speed.mark as TextView).text}"
+        val d = e.id in PLib.downloads; chap.set("list", chapOn); moon.set("moon", Pod.sleepAt != 0L); down.set(if (d) "check" else "dlSimple", d, if (!d) "Baixar" else if (PLib.downloaded(a, e.id)) "Baixado" else "Baixando"); time()
     }
 }

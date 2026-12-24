@@ -35,8 +35,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * LUMEN TUBIO — video page (prototype 3, section 7). Two moments with the same details:
- *  - [cover]: tall bleeding cover, big title over it, waiting for "Assistir";
- *  - watching: the 16:9 player on top and the title right below it.
+ *  - [cover]: the picture in the place of the player, waiting for "Assistir";
+ *  - watching: the 16:9 player there. What is written below is the same.
  */
 @SuppressLint("SetTextI18n")
 class TVideoScreen(private val c: Context, private val scope: CoroutineScope, private val host: Host) {
@@ -54,145 +54,93 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         fun openReplies()
         fun downloadOptions()
         fun openNext(item: StreamItem)
+        fun quality()
+        fun speed()
+        fun captions()
     }
 
     private var item: StreamItem? = null
     private var streams: Streams? = null
     private var related: List<StreamItem> = emptyList()
-    private var sameChannel: List<StreamItem>? = null
-    private var filter = 0
-    private var descOpen = false
     private var job: Job? = null
     private var commentsJob: Job? = null
     private var nextComments: String? = null
 
     // ---------------- cover ----------------
     private val coverImg = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val coverTitle = c.dText("", 38f, 900, lines = 4, lineHeight = 1.06f, tracking = -0.6f).apply { setShadowLayer(dp(12).toFloat(), 0f, dp(3).toFloat(), 0xA6000000.toInt()) }
-    private val coverMeta = Meta(true)
-    private val coverPlay = c.dIcon("play", 32f).apply { background = oval(0x80000000.toInt(), dp(1), 0x59FFFFFF); contentDescription = "Reproduzir ou pausar"; tap { host.play() } }
-    private val coverTop: LinearLayout = c.row {
-        padDp(16, 16, 16, 0)
-        put(glass("back", "Voltar") { host.back() }, 48, 48)
-        put(View(c), 1, 1, weight = 1f)
-        put(glass("tv", "Continuar na TV") { host.sendToTv() }, 48, 48, r = 9)
-        put(glass("sliders", "Ajustes do vídeo") { host.openSettings() }, 48, 48)
-    }
-    private val coverCtr = c.row {
-        gravity = Gravity.CENTER
-        put(c.dIcon("back10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Voltar 10 segundos"; tap { host.seekBy(-10) } }, 56, 56)
-        put(coverPlay, 74, 74, l = 44, r = 44)
-        put(c.dIcon("fwd10", 27f, text = "10").apply { background = oval(0x61000000); contentDescription = "Avançar 10 segundos"; tap { host.seekBy(10) } }, 56, 56)
-    }
-    val coverHeight: Int get() {
-        val h = c.resources.displayMetrics.heightPixels
-        return minOf((h * 0.56f).toInt(), c.dp(500)).coerceAtLeast(c.dp(430))
-    }
+    private val coverPlay = c.dIcon("play", 38f).apply { background = oval(T.RED); contentDescription = "Reproduzir ou pausar"; tap { host.play() } }
+    private val coverTime = c.dText("", 12.5f, 800, lines = 1)
+    private val coverLine = TMiniProgress(c)
+    private var insetTop = 0
+    private val cardHeight get() = (c.resources.displayMetrics.widthPixels - c.dp(20)) * 9 / 16
+    val coverHeight: Int get() = insetTop + c.dp(8) + cardHeight
     private val cover = FrameLayout(c).apply {
-        setBackgroundColor(0xFF111111.toInt())
+        setBackgroundColor(0xFF111111.toInt()); round(26f)
         put(coverImg, MATCH, MATCH)
-        put(View(c).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, null).apply {
-                val low = if (T.light) 0xF0050506.toInt() else T.BG // the title is white: it needs the dark under it in both themes
-                val cs = intArrayOf(low, low, 0xB8050506.toInt(), 0x14050506, 0x57050506)
-                if (android.os.Build.VERSION.SDK_INT >= 29) setColors(cs, floatArrayOf(0f, .02f, .30f, .58f, 1f)) else colors = intArrayOf(low, 0x99050506.toInt(), 0x14050506, 0x57050506)
-            }
-        }, MATCH, MATCH)
-        put(c.col { put(coverTitle, MATCH); put(coverMeta.view, MATCH, t = 14) }, MATCH, WRAP, Gravity.BOTTOM, 20, 0, 20, 18)
-        addView(coverCtr, FrameLayout.LayoutParams(MATCH, WRAP))
-        put(coverTop, MATCH)
+        put(View(c).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x80000000.toInt(), 0, 0, 0xA6000000.toInt())) }, MATCH, MATCH)
+        put(c.row {
+            put(glass("back", "Voltar") { host.back() }, 44, 44)
+            put(View(c), 1, 1, weight = 1f)
+            put(glass("tv", "Continuar na TV") { host.sendToTv() }, 44, 44, r = 8)
+            put(glass("sliders", "Ajustes do vídeo") { host.openSettings() }, 44, 44)
+        }, MATCH, WRAP, Gravity.TOP, 12, 11, 12, 0)
+        put(c.row {
+            gravity = Gravity.CENTER
+            put(c.dIcon("back10", 28f, text = "10").apply { background = oval(0x8C121212.toInt()); contentDescription = "Voltar 10 segundos"; tap { host.seekBy(-10) } }, 54, 54)
+            put(coverPlay, 88, 88, l = 26, r = 26)
+            put(c.dIcon("fwd10", 28f, text = "10").apply { background = oval(0x8C121212.toInt()); contentDescription = "Avançar 10 segundos"; tap { host.seekBy(10) } }, 54, 54)
+        }, MATCH, WRAP, Gravity.CENTER)
+        put(c.col { put(coverTime); put(coverLine, MATCH, 4, t = 8) }, MATCH, WRAP, Gravity.BOTTOM, 16, 0, 16, 13)
     }
 
     private fun glass(icon: String, label: String, act: () -> Unit) =
-        c.dIcon(icon).apply { background = oval(0x7A000000); contentDescription = label; tap { act() } }
-
-    /** avatar • channel • views • duration */
-    private inner class Meta(val withLength: Boolean) {
-        val avatar = TAvatar(c, 14f)
-        val name = c.tText("", 14.5f, 600, if (withLength) T.W else T.SOFT, 1)
-        val rest = c.tText("", 14.5f, 600, if (withLength) T.W else T.SOFT, 1)
-        val view = c.row {
-            put(avatar, 34, 34, r = 10)
-            put(name)
-            put(rest, weight = 1f, l = 10)
-            isClickable = true; setOnClickListener { host.openChannel() }
-        }
-        fun bind(i: StreamItem) {
-            avatar.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url)
-            name.text = TFmt.channel(i); name.maxWidth = c.dp(170)
-            val v = i.views ?: 0
-            rest.text = listOf(if (v > 0) TFmt.count(v) else i.uploaderName?.substringAfter(" · ", "")?.substringBefore(" de vis")?.substringBefore(" vis").orEmpty(),
-                if (!withLength) (if (i.isLive) "AO VIVO" else "") else if ((i.duration ?: 0) > 0) TFmt.time(i.duration!!) else if (i.isLive) "AO VIVO" else "").filter { it.isNotEmpty() }.joinToString("") { "•   $it   " }.trim()
-        }
-    }
+        c.dIcon(icon, 21f).apply { background = oval(0x8C121212.toInt()); contentDescription = label; tap { act() } }
 
     // ---------------- details ----------------
-    private val watchTitle = c.tText("", 24f, 900, lines = 3, lineHeight = 1.15f, tracking = -0.4f)
-    private val watchMeta = Meta(false) // the total time is right below it; next to the buttons it got cut
-    private val watchHead = c.col {
-        put(watchTitle, MATCH, l = 20, t = 18, r = 20)
-        put(c.row {
-            put(watchMeta.view, weight = 1f)
-            put(c.roundIcon("tv", "Continuar na TV") { host.sendToTv() }, 48, 48, l = 8)
-            put(c.roundIcon("sliders", "Ajustes do vídeo") { host.openSettings() }, 48, 48, l = 8)
-        }, MATCH, l = 20, t = 8, r = 20)
-        visibility = View.GONE
-    }
-    private val seek = TSeek(c) { host.seekTo(it) }.apply { contentDescription = "Progresso do vídeo" }
-    private val time = c.tText("0:00", 13f, 600, T.MUT, 1)
-    private val watchIcon = c.tIcon("play", 19f, BLACK)
-    private val watchLabel = c.tText("Assistir", 16.5f, 800, BLACK, 1)
-    private val dl = c.tIcon("download"); private val save = c.tIcon("plus"); private val like = c.tIcon("like")
+    private val title = c.tText("", 20f, 900, lines = 4, lineHeight = 1.15f, tracking = -0.2f)
+    private val meta = c.tText("", 12.5f, 600, T.MUT, 2)
+    private val sealText = c.tText("Traduzido", 11f, 800, lines = 1)
+    private val seal = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); minimumHeight = dp(26); put(c.tIcon("globe", 12f, T.ACC, 2.2f), 12, 12, r = 5); put(sealText); visibility = View.GONE; tap { swap() } }
+    private val avatar = TAvatar(c, 18f)
+    private val name = c.tText("", 16f, 900, lines = 1)
+    private val fans = c.tText("", 13f, 600, T.MUT, 1)
+    private val sub = c.tText("Inscrever-se", 14f, 900, lines = 1).apply { gravity = Gravity.CENTER; padDp(18, 0, 18, 0) }
+    private val likeIcon = c.tIcon("vheart", 22f); private val likeCount = c.tText("", 13.5f, 800, lines = 1)
+    private val watchIcon = c.tIcon("play", 22f, BLACK)
+    private val watchLabel = c.tText("Assistir", 17f, 900, BLACK, 1)
     private val actions = c.row {
-        padDp(20, 16, 20, 4)
-        put(c.row {
-            gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat())
-            put(watchIcon, 19, 19, r = 9); put(watchLabel)
-            tap { host.play() }
-        }, h = 56, weight = 1f)
-        put(dl, 52, 52, l = 8); put(save, 52, 52, l = 8); put(like, 52, 52, l = 8)
+        background = shape(T.V1, dp(99).toFloat()); padDp(6, 6, 6, 6)
+        put(c.row { gravity = Gravity.CENTER; padDp(12, 0, 12, 0); put(likeIcon, 22, 22); put(likeCount, l = 7); contentDescription = "Curtir"; tap { item?.let { TState.toggleLiked(c, it) } } }, WRAP, 56)
+        put(c.tIcon("dotsH", 24f).apply { contentDescription = "Mais opções"; tap { more() } }, 48, 56)
+        put(c.row { gravity = Gravity.CENTER; background = shape(T.ON, dp(99).toFloat()); put(watchIcon, 22, 22, r = 9); put(watchLabel); tap { host.play() } }, h = 56, weight = 1f, l = 4)
     }
-    private val sub = c.tText("Inscrever-se", 13.5f, 800, lines = 1).apply { gravity = Gravity.CENTER; padDp(20, 0, 20, 0) }
-    private val dislikeIcon = c.tIcon("like", 20f); private val dislikeText = c.tText("Não gostei", 13.5f, 700, lines = 1)
-    private val dislike = c.row { padDp(17, 0, 17, 0); put(dislikeIcon, 20, 20, r = 8); put(dislikeText) }
-    private val likeCount = c.tText("", 13.5f, 700, T.MUT, 1)
-    private val likePill = c.row { padDp(6, 0, 6, 0); put(c.tIcon("heart", 17f, T.MUT, 2f), 17, 17, r = 7); put(likeCount) }
-    private val subRow = TFlow(c, 10).apply {
-        padDp(20, 14, 20, 0)
-        addView(sub, ViewGroup.LayoutParams(WRAP, dp(48)))
-        addView(dislike, ViewGroup.LayoutParams(WRAP, dp(48)))
-        addView(c.row {
-            padDp(17, 0, 17, 0); background = shape(T.PANEL2, dp(99).toFloat())
-            put(c.tIcon("share", 20f), 20, 20, r = 8); put(c.tText("Compartilhar", 13.5f, 700, lines = 1)); tap { host.share() }
-        }, ViewGroup.LayoutParams(WRAP, dp(48)))
-        addView(likePill, ViewGroup.LayoutParams(WRAP, dp(48)))
+    private val desc = c.tText("", 13f, 600, T.MUT, 4, 1.38f)
+    private val talk = c.tText("", 13f, 600, T.MUT, 4, 1.38f); private val talker = TAvatar(c, 11f)
+    private fun half(t: String, face: View?, text: View, act: () -> Unit) = c.col {
+        background = shape(T.V1, dp(22).toFloat()); padDp(14, 14, 14, 14)
+        put(c.row { if (face != null) put(face, 24, 24, r = 8); put(c.tText(t, 14.5f, 900, lines = 1), weight = 1f); put(c.tIcon("chev", 17f, T.MUT, 1.9f), 17, 17) }, MATCH, 24)
+        put(text, MATCH, t = 7); contentDescription = "Abrir ${t.lowercase()}"; tap { act() }
     }
-    private val desc = c.tText("", 15f, 500, T.SOFT, 3, 1.55f)
-    private val descMore = c.tText("", 13.5f, 700, T.MUT, 2)
-    private val descBox = c.col { put(desc, MATCH); put(descMore, MATCH, t = 8); isClickable = true; setOnClickListener { toggleDesc() } }
-    private val transNote = c.tText("", 12.5f, 700, T.MUT2, 5, 1.4f).apply { visibility = View.GONE; tap { swap() } }
     private val auto = TToggle(c)
-    private val nextChips = TChips(c) { i -> filter = i; renderNext() }.apply { topPadding(8) }
-    private val nextList = c.col { padDp(0, 10, 0, 0) }
-    private val commentsTitle = c.tText("", 13.5f, 700, T.MUT, 1)
-    private val commentList = c.col()
-    private val commentsMore = c.tText("Mostrar mais comentários", 14f, 700).apply {
-        gravity = Gravity.CENTER; background = shape(T.PANEL2, dp(99).toFloat()); visibility = View.GONE; tap { moreComments() }
-    }
+    private val nextBox = c.col()
 
     val details: LinearLayout = c.col {
-        put(watchHead, MATCH)
-        put(seek, MATCH, 48)
-        put(time, MATCH, l = 20, t = -4, r = 20)
-        put(actions, MATCH)
-        put(subRow, MATCH)
-        put(transNote, MATCH, l = 20, t = 16, r = 20)
-        put(descBox, MATCH, l = 20, t = 14, r = 20)
+        padDp(0, 0, 0, 0)
+        put(title, MATCH, l = 18, t = 18, r = 18)
+        put(TFlow(c, 9).apply { addView(meta); addView(seal, ViewGroup.LayoutParams(WRAP, dp(26))) }, MATCH, l = 18, t = 7, r = 18)
         put(c.row {
-            padDp(20, 30, 20, 2)
-            put(c.tText("A seguir", 26f, 900, lines = 1, tracking = -0.4f), weight = 1f)
+            clipChildren = false
+            put(FrameLayout(c).apply { background = oval(0, dp(2), T.RED); put(avatar, 46, 46, Gravity.CENTER) }, 54, 54, l = -4, r = 8)
+            put(c.col { put(name, MATCH); put(fans, MATCH, t = 1); tap { host.openChannel() } }, weight = 1f)
+            put(sub, WRAP, 42, l = 10)
+        }, MATCH, l = 18, t = 10, r = 18)
+        put(actions, MATCH, l = 18, t = 14, r = 18)
+        put(c.row { put(half("Descrição", null, desc) { descSheet() }, h = 134, weight = 1f); put(half("Comentários", talker, talk) { talkSheet() }, h = 134, weight = 1f, l = 10) }, MATCH, l = 18, t = 12, r = 18)
+        put(c.row {
+            padDp(18, 24, 18, 6)
+            put(c.tText("A seguir", 22f, 900, lines = 1, tracking = -0.3f), weight = 1f)
             put(c.row {
-                put(c.tText("Automática", 13.5f, 700, T.MUT, 1), r = 10); put(auto)
+                put(c.tText("Automática", 13f, 800, T.MUT, 1), r = 10); put(auto)
                 contentDescription = "Reprodução automática"
                 tap {
                     PlayerHelper.autoPlayEnabled = !PlayerHelper.autoPlayEnabled
@@ -201,25 +149,14 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
                 }
             }, WRAP, 48)
         }, MATCH)
-        put(nextChips, MATCH)
-        put(nextList, MATCH)
-        put(c.row {
-            gravity = Gravity.BOTTOM
-            put(c.tText("Comentários", 21f, 900, lines = 1)); put(commentsTitle, l = 8, b = 2)
-        }, MATCH, l = 20, t = 24, r = 20, b = 4)
-        put(commentList, MATCH, l = 20, r = 20)
-        put(commentsMore, MATCH, 48, l = 20, t = 14, r = 20)
+        put(nextBox, MATCH)
     }
-    val coverPage: LinearLayout = c.col { addView(cover, LinearLayout.LayoutParams(MATCH, coverHeight)) }
+    private val coverTopGap = View(c)
+    val coverPage: LinearLayout = c.col { put(coverTopGap, MATCH, 1); addView(cover, LinearLayout.LayoutParams(MATCH, cardHeight).apply { setMargins(dp(10), dp(8), dp(10), 0) }) }
 
     init {
-        listOf(coverTitle, watchTitle).forEach { t -> t.setOnClickListener { swap() } }
-        nextChips.set(listOf("Tudo", "Do mesmo canal", "Relacionados"), listOf("all", "person", "layers"), 0)
-        save.tap { item?.let { TState.toggleSaved(c, it) } }
-        like.tap { item?.let { TState.toggleLiked(c, it) } }
-        dislike.tap { item?.let { TState.toggleDisliked(c, it) } }
-        dl.tap { item?.let { TState.toggleDownload(c, it) } }
-        dl.setOnLongClickListener { host.downloadOptions(); true }
+        title.setOnClickListener { swap() }
+        avatar.setOnClickListener { host.openChannel() }
         sub.tap {
             val s = item ?: return@tap
             val ch = s.uploaderUrl ?: return@tap
@@ -228,17 +165,43 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         auto.set(PlayerHelper.autoPlayEnabled, false)
     }
 
+    /** everything else about this video, one touch away */
+    private fun more() {
+        val i = item ?: return; val id = i.url?.toID() ?: return; val down = id in TState.downloaded; val saved = id in TState.saved; val dis = id in TState.disliked
+        com.github.libretube.music.MSheets.options(c, "Mais opções", listOfNotNull(
+            if (i.isLive) null else Triple(if (down) "check" else "dlSimple", (if (down) "Baixado" else if (id in TState.downloading) "Baixando" else "Baixar") to if (down) "Toca pra apagar deste celular" else "") { TState.toggleDownload(c, i) },
+            Triple(if (saved) "check" else "bookmark", (if (saved) "Salvo" else "Salvar") to "Em Assistir mais tarde") { TState.toggleSaved(c, i) },
+            Triple("plus", "Adicionar à fila" to "") { TQueue.addLast(i); c.tToast("Entrou na fila") },
+            Triple("ban", (if (dis) "Tirar o não gostei" else "Não gostei") to "") { TState.toggleDisliked(c, i) },
+            Triple("share", "Compartilhar" to "") { host.share() },
+            Triple("screen", "Qualidade" to "") { host.quality() }, Triple("speed", "Velocidade" to "") { host.speed() }, Triple("cc", "Legendas" to "") { host.captions() },
+            Triple("car", "Modo carro" to "Botões grandes, só o som") { com.github.libretube.music.MHost.of(c)?.car() }))
+    }
+
+    /** the picture of the video melted behind the page, whole behind the cover and from below the player while watching */
+    private inner class Glow(private val from: () -> Int) : android.graphics.drawable.Drawable() {
+        override fun draw(cv: android.graphics.Canvas) { lamp?.let { TLight.draw(cv, details, it, -from().toFloat(), 1f) } }
+        override fun setAlpha(a: Int) {}
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+    private var lamp: android.graphics.Bitmap? = null; private var lampOf: String? = null
+    private fun light(url: String?) {
+        if (url == lampOf) return; lampOf = url
+        scope.launch { val b = TLight.of(c, url); if (lampOf == url) { lamp = b; details.invalidate(); coverPage.invalidate() } }
+    }
+
     fun setInsets(top: Int, bottom: Int) {
-        coverTop.setPadding(c.dp(16), top + c.dp(16), c.dp(16), 0)
-        (coverCtr.layoutParams as FrameLayout.LayoutParams).topMargin = (coverHeight * .34f).toInt()
-        coverCtr.requestLayout()
+        insetTop = top
+        coverTopGap.layoutParams.height = top.coerceAtLeast(1); coverTopGap.requestLayout()
         details.setPadding(0, 0, 0, bottom + c.dp(124))
     }
 
     /** where the details are now */
     fun showCover(on: Boolean, coverHost: FrameLayout, watchHost: FrameLayout) {
         (details.parent as? ViewGroup)?.removeView(details)
-        watchHead.visibility = if (on) View.GONE else View.VISIBLE
+        details.background = if (on) null else Glow { c.resources.displayMetrics.widthPixels * 9 / 16 }
+        coverPage.background = if (on) Glow { 0 } else null
         if (on) {
             coverPage.addView(details, LinearLayout.LayoutParams(MATCH, WRAP))
             if (coverPage.parent !== coverHost) { (coverPage.parent as? ViewGroup)?.removeView(coverPage); coverHost.addView(coverPage, FrameLayout.LayoutParams(MATCH, WRAP)) }
@@ -248,12 +211,11 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     /** what is known before the page loads (it came with the card) */
     fun preview(id: String, i: StreamItem?) {
         val known = i?.takeIf { it.url?.toID() == id } ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
-        transJob?.cancel(); tr = null; original = false; ask = null; transNote.visibility = View.GONE; VidTrans.use(null)
+        transJob?.cancel(); tr = null; original = false; ask = null; seal.visibility = View.GONE; VidTrans.use(null)
         VidTrans.of(id)?.let { if (com.github.libretube.music.V.transVideo) { tr = it; VidTrans.use(id) } }
-        streams = null; related = emptyList(); sameChannel = null; filter = 0; descOpen = false
-        nextChips.select(0)
-        nextList.removeAllViews(); commentList.removeAllViews(); commentsTitle.text = ""; commentsMore.visibility = View.GONE
-        desc.text = ""; descMore.text = ""; likePill.visibility = View.GONE
+        streams = null; related = emptyList(); talks = emptyList(); talkNext = null; talkTotal = 0; descSheet = null; talkSheet = null
+        nextBox.removeAllViews(); talk.text = "Carregando…"; talker.visibility = View.GONE
+        desc.text = "Carregando…"; likeCount.text = ""
         bindItem(known)
         progress(0, (known.duration ?: 0).takeIf { it > 1 } ?: 0, false, false)
     }
@@ -262,26 +224,26 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         item = i
         ImageHelper.loadImage(i.thumbnail, coverImg)
         drawTitle()
-        coverMeta.bind(i); watchMeta.bind(i)
-        // a live stream has no end to go to and can't be kept
-        dl.visibility = if (i.isLive) View.GONE else View.VISIBLE; seek.visibility = dl.visibility
+        light(i.thumbnail)
+        avatar.set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url); name.text = TFmt.channel(i)
+        meta.text = (if (i.isLive) listOf("AO VIVO") else emptyList()).plus(if (streams != null) meta() else listOf(TFmt.meta(i))).filter { it.isNotEmpty() }.joinToString(" · ")
+        val n = streams?.uploaderSubscriberCount?.takeIf { it > 0 } ?: TSubs.count(i.uploaderUrl?.toID().orEmpty()) ?: 0
+        fans.text = if (n > 0) TFmt.count(n) + (if (n >= 1_000_000) " de" else "") + " inscritos" else ""; fans.visibility = if (n > 0) View.VISIBLE else View.GONE
         sync()
     }
 
     // ---------------- in Portuguese ----------------
     private var tr: VidTrans.R? = null; private var original = false; private var transJob: Job? = null; private var ask: (() -> Unit)? = null
     private fun drawTitle() {
-        val t = tr?.title?.takeIf { !original } ?: item?.title.orEmpty()
-        coverTitle.text = t; watchTitle.text = t
-        coverTitle.sizePx(when { t.length <= 30 -> 38f; t.length <= 55 -> 31f; else -> 25f })
-        val r = tr ?: return
-        transNote.visibility = View.VISIBLE
-        transNote.text = "Do ${com.github.libretube.music.VTrans.name(r.from)}, em tradução automática feita no celular. Pode ter erros.\n" + if (original) "Toca no título pra ver em português" else "Toca no título pra ver o original"
+        title.text = tr?.title?.takeIf { !original } ?: item?.title.orEmpty()
+        val r = tr ?: return; if (r.title == null && r.desc == null) return
+        seal.visibility = View.VISIBLE; sealText.text = if (original) "Original · traduzir" else "Traduzido"
+        seal.contentDescription = if (original) "Ver em português" else "Traduzido do ${com.github.libretube.music.VTrans.name(r.from)}. Toca pra ver o original"
     }
-    /** a touch on the title: original or Portuguese */
+    /** a touch on the seal or on the title: original or Portuguese */
     private fun swap() { ask?.let { it(); return }; if (tr == null) return; original = !original; drawTitle(); renderDesc() }
     private fun translate(id: String, s: Streams) {
-        if (!com.github.libretube.music.V.transVideo || VidTrans.of(id)?.src == VidTrans.source(item?.title.orEmpty(), s.description, s.chapters)) return
+        if (!com.github.libretube.music.V.transVideo && !(com.github.libretube.music.V.transTalk && s.chapters.isNotEmpty()) || VidTrans.of(id)?.src == VidTrans.source(item?.title.orEmpty(), s.description, s.chapters)) return
         transJob?.cancel(); transJob = scope.launch {
             val title = item?.title.orEmpty()
             val plan = runCatching { VidTrans.plan(title, s.description) }.getOrNull() ?: return@launch
@@ -289,20 +251,20 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
             suspend fun run() {
                 val r = runCatching { VidTrans.make(id, title, s.description, s.chapters, plan) }.getOrNull()
                 if (item?.url?.toID() != id) return
-                if (r == null) { if (tr == null) transNote.visibility = View.GONE; return }
-                tr = r; VidTrans.use(id); drawTitle(); renderDesc()
+                if (r == null) { if (tr == null) seal.visibility = View.GONE; return }
+                VidTrans.use(id); if (com.github.libretube.music.V.transVideo) { tr = r; drawTitle(); renderDesc() }
             }
             val ready = need.all { runCatching { com.github.libretube.music.VTrans.has(it) }.getOrDefault(false) }
             if (!ready && com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !TDemo.on) {
-                transNote.visibility = View.VISIBLE; transNote.text = "Pra ver em português falta baixar o idioma (uns 30 MB, uma vez só). Toca aqui pra baixar"
-                ask = { ask = null; transNote.text = "Baixando o idioma…"; transJob = scope.launch { run() } }
+                seal.visibility = View.VISIBLE; sealText.text = "Traduzir"
+                ask = { com.github.libretube.music.MSheets.ask(c, "Baixar o idioma?", "Pra ver em português, o celular baixa um pacote de uns 30 MB por idioma, uma vez só. Você está nos dados móveis.", "Baixar assim mesmo") { ask = null; sealText.text = "Baixando o idioma…"; transJob = scope.launch { run() } } }
                 return@launch
             }
             run()
         }
     }
 
-    fun failed() { if (related.isEmpty()) { nextList.removeAllViews(); nextList.put(c.tText("Aparece quando o vídeo abrir.", 13f, 500, T.MUT2), MATCH, l = 20, t = 8, b = 8) }; commentsJob?.cancel(); progress(0, 0, false, false) }
+    fun failed() { if (related.isEmpty()) { nextBox.removeAllViews(); nextBox.put(c.tText("Aparece quando o vídeo abrir.", 13f, 600, T.MUT2), MATCH, l = 18, t = 8, b = 8) }; if (streams == null) { desc.text = "Aparece quando o vídeo abrir."; talk.text = desc.text }; commentsJob?.cancel(); progress(0, 0, false, false) }
 
     fun setStreams(videoId: String, s: Streams, relatedStreams: List<StreamItem>) {
         streams = s
@@ -315,49 +277,31 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         ))
         TAvatars.learn(s.uploaderUrl, s.uploaderAvatar, s.uploader)
         TSubs.learn(s.uploaderUrl?.toID(), s.uploaderSubscriberCount)
-        likePill.visibility = if (s.likes > 0) View.VISIBLE else View.GONE
-        likeCount.text = TFmt.count(s.likes)
+        likeCount.text = if (s.likes > 0) TFmt.count(s.likes) else ""; likeCount.visibility = if (s.likes > 0) View.VISIBLE else View.GONE
         related = relatedStreams.filter { !it.title.isNullOrBlank() }
-        dl.visibility = if (s.isLive) View.GONE else View.VISIBLE
-        seek.visibility = if (s.isLive) View.GONE else View.VISIBLE
         renderDesc(); renderNext(); loadComments(videoId); translate(videoId, s)
     }
 
     fun sync() {
         val id = item?.url?.toID() ?: return
-        val down = id in TState.downloaded; val busy = id in TState.downloading
-        fun round(v: ImageView, on: Boolean, red: Boolean) { v.background = if (on) oval(T.ON) else oval(0, v.dp(1.5f), if (red) T.RED else T.MUT2) }
-        round(dl, down, true)
-        dl.setTIcon(if (down) "checkBig" else "download", 24f, if (down) BLACK else T.ACC)
-        dl.alpha = if (busy) 0.45f else 1f
-        dl.contentDescription = if (down) "Remover download" else if (busy) "Baixando" else "Baixar"
-        val saved = id in TState.saved
-        round(save, saved, false)
-        save.setTIcon(if (saved) "checkBig" else "plus", 24f, if (saved) BLACK else T.TXT)
-        save.contentDescription = if (saved) "Remover dos salvos" else "Salvar pra depois"
         val liked = id in TState.liked
-        round(like, liked, false)
-        like.setTIcon("like", 24f, if (liked) BLACK else T.TXT, filled = liked)
-        like.contentDescription = if (liked) "Curtido" else "Curtir"
-        val dis = id in TState.disliked
-        dislike.background = shape(if (dis) T.ON else T.PANEL2, c.dp(99).toFloat())
-        dislikeText.setTextColor(if (dis) BLACK else T.TXT)
-        dislikeIcon.setImageDrawable(TIconDrawable(c, "like", 20f, if (dis) BLACK else T.TXT).apply { flip = true })
+        likeIcon.setTIcon(if (liked) "vheartFull" else "vheart", 22f, if (liked) T.RED else T.TXT, 1.9f); (likeIcon.parent as View).contentDescription = if (liked) "Curtido" else "Curtir"
         val on = TState.isSubscribed(item?.uploaderUrl)
-        sub.text = if (on) "Inscrito" else "Inscrever-se"
-        sub.background = shape(if (on) T.PANEL2 else T.RED, c.dp(99).toFloat()); sub.setTextColor(if (on) T.TXT else T.W)
+        sub.text = if (on) "Inscrito ✓" else "Inscrever-se"
+        sub.background = shape(if (on) T.V2 else T.ON, c.dp(99).toFloat()); sub.setTextColor(if (on) T.TXT else T.ONT)
         sub.visibility = if (item?.uploaderUrl == null) View.GONE else View.VISIBLE
         auto.on = PlayerHelper.autoPlayEnabled
     }
 
     fun progress(posSec: Long, totalSec: Long, playing: Boolean, buffering: Boolean) {
-        seek.fraction = if (totalSec > 0) posSec.toFloat() / totalSec else 0f
-        time.text = if (streams?.isLive == true || streams == null && item?.isLive == true) "AO VIVO" else TFmt.time(posSec) + " / " + if (totalSec > 0) TFmt.time(totalSec) else "–:––"
+        val live = streams?.isLive == true || streams == null && item?.isLive == true
+        coverLine.fraction = if (totalSec > 0) posSec.toFloat() / totalSec else 0f; coverLine.visibility = if (live) View.INVISIBLE else View.VISIBLE
+        coverTime.text = if (live) "AO VIVO" else TFmt.time(posSec) + " / " + if (totalSec > 0) TFmt.time(totalSec) else "–:––"
         val label = if (playing) "Pausar" else "Assistir"
         if (watchLabel.text != label) {
             watchLabel.text = label
-            watchIcon.setTIcon(if (playing) "pause" else "play", 19f, BLACK)
-            coverPlay.setTIcon(if (playing) "pause" else "play", 32f)
+            watchIcon.setTIcon(if (playing) "pause" else "play", 22f, BLACK)
+            coverPlay.setTIcon(if (playing) "pause" else "play", 38f, T.W)
         }
         coverPlay.alpha = if (buffering && playing) 0.6f else 1f
     }
@@ -365,25 +309,27 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     // ---------------- description ----------------
     private fun meta() = listOf(streams?.views?.takeIf { it > 0 }?.let { TFmt.views(it) } ?: "", item?.uploaded?.takeIf { it > 0 }?.let { TFmt.ago(it) } ?: "").filter { it.isNotEmpty() }
 
+    private fun words(): String = (tr?.desc?.takeIf { !original } ?: streams?.description).orEmpty()
     private fun renderDesc() {
-        val s = streams ?: return
-        // collapsed: no empty lines, so that the three lines really say something
-        val text = tr?.desc?.takeIf { !original } ?: s.description
-        val raw = if (descOpen) text else text.replace(Regex("\\n\\s*\\n+"), "\n").replace(Regex("(?:<br\\s*/?>\\s*){2,}"), "<br>")
-        desc.text = when {
-            raw.isBlank() -> "Sem descrição."
-            raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { host.openLink(it) }))
-            else -> linkify(raw)
-        }
-        desc.maxLines = if (descOpen) Int.MAX_VALUE else 3
-        desc.movementMethod = if (descOpen) LinkMovementMethodCompat.getInstance() else null
-        desc.isClickable = false
-        val subs = s.uploaderSubscriberCount
-        descMore.text = if (descOpen) listOf("Mostrar menos", if (subs > 0) TFmt.count(subs) + " inscritos" else "").filter { it.isNotEmpty() }.joinToString(" · ")
-        else (listOf("…mais") + meta()).joinToString(" · ")
+        if (streams == null) return
+        // no empty lines, so that the four lines really say something
+        val raw = words().replace(Regex("(?:<br\\s*/?>\\s*)+"), "\n").replace(Regex("\\n\\s*\\n+"), "\n")
+        desc.text = if (raw.isBlank()) "Sem descrição." else raw.parseAsHtml().toString().ifBlank { raw }
+        descSheet?.takeIf { it.isShowing }?.let { fillDesc(it) }
     }
-
-    private fun toggleDesc() { descOpen = !descOpen; renderDesc() }
+    private var descSheet: TSheet? = null
+    private fun descSheet() { if (streams == null) return; val s = TSheet(c); s.title("Descrição"); descSheet = s; fillDesc(s); s.show() }
+    private fun fillDesc(sheet: TSheet) {
+        val s = streams ?: return; val b = sheet.body; b.removeAllViews()
+        if (tr?.desc != null) b.put(pill(if (original) "Original · ver em português" else "Traduzido automaticamente · ver original") { original = !original; drawTitle(); renderDesc() }, WRAP, 26, l = 22, b = 10)
+        val raw = words()
+        b.put(c.tText("", 15f, 500, T.SOFT, lineHeight = 1.6f).apply {
+            text = when { raw.isBlank() -> "Sem descrição."; raw.contains("<br") || raw.contains("<a ") -> raw.parseAsHtml(tagHandler = HtmlParser(LinkHandler { sheet.dismiss(); host.openLink(it) })); else -> linkify(raw) }
+            movementMethod = LinkMovementMethodCompat.getInstance(); isClickable = false }, MATCH, l = 22, r = 22)
+        b.put(c.tText(meta().joinToString(" · "), 13f, 600, T.MUT), MATCH, l = 22, t = 14, r = 22, b = 4)
+        s.chapters.forEach { k -> b.put(c.row { padDp(22, 0, 22, 0); minimumHeight = dp(54); put(c.tText(TFmt.time(k.start), 15f, 800, T.ACC, 1), 64); put(c.tText(VidTrans.chapter(k.title), 15f, 700, lines = 2), weight = 1f); contentDescription = "Ir para ${k.title}"; tap { sheet.dismiss(); host.seekToSec(k.start) } }, MATCH) }
+    }
+    private fun pill(t: String, act: () -> Unit) = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); put(c.tIcon("globe", 12f, T.ACC, 2.2f), 12, 12, r = 5); put(c.tText(t, 11f, 800, lines = 1)); contentDescription = t; tap { act() } }
 
     /** links and "12:34" times become tappable */
     private fun linkify(t: String): CharSequence {
@@ -401,13 +347,13 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     }
 
     // ---------------- A seguir ----------------
-    /** the user's queue first, then the playlist/channel being played, then the related ones */
+    /** the user's queue first, then the playlist/channel being played, then the related ones, the same channel before the others */
     fun queueAfter(id: String?): List<StreamItem> {
         val cur = item?.url?.toID()
         val all = PlayingQueue.getStreams()
         val i = all.indexOfFirst { it.url?.toID() == cur }
         val following = if (i >= 0) all.drop(i + 1) else emptyList()
-        return (TQueue.items() + TSeq.after(cur) + following + related).filter { it.url?.toID() != id && it.url?.toID() != cur }.distinctBy { it.url?.toID() }
+        return (TQueue.items() + TSeq.after(cur) + following + related.sortedBy { !isSameChannel(it) }).filter { it.url?.toID() != id && it.url?.toID() != cur }.distinctBy { it.url?.toID() }
     }
 
     private fun isSameChannel(i: StreamItem): Boolean {
@@ -417,85 +363,87 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     }
 
     fun renderNext() {
-        nextList.removeAllViews()
-        val q = queueAfter(null)
-        val l = when (filter) {
-            1 -> (q.filter { isSameChannel(it) } + sameChannel.orEmpty()).filter { it.url?.toID() != item?.url?.toID() }.distinctBy { it.url?.toID() }
-            2 -> related.filter { !isSameChannel(it) }
-            else -> q
-        }.take(6)
-        l.forEach { i -> nextList.addView(TNextItem(c).apply { bind(i) { host.openNext(it) } }, LinearLayout.LayoutParams(MATCH, WRAP)) }
-        if (l.isEmpty()) nextList.put(c.tText(if (streams == null) "Carregando…" else "Nada aqui — volta pra Tudo.", 13f, 500, T.MUT2), MATCH, l = 20, t = 8, b = 8)
-        // the channel's own videos are asked only when this filter is used
-        if (filter == 1 && sameChannel == null) {
-            val ch = item?.uploaderUrl?.toID() ?: return
-            sameChannel = emptyList()
-            job?.cancel()
-            job = scope.launch {
-                sameChannel = withContext(Dispatchers.IO) {
-                    runCatching { MediaServiceRepository.instance.getChannel(ChannelIdentifier.Id(ch)).relatedStreams.filter { !it.isShort }.take(8) }.getOrDefault(emptyList())
-                }
-                if (filter == 1) renderNext()
-            }
-        }
+        nextBox.removeAllViews(); val l = queueAfter(null).take(7)
+        if (l.isEmpty()) { nextBox.put(c.tText(if (streams == null) "Carregando…" else "Nada por aqui.", 13f, 600, T.MUT2), MATCH, l = 18, t = 8, b = 8); return }
+        nextBox.put(TOver(c).apply { bind(l[0], "PRÓXIMO") { host.openNext(it) } }, MATCH, l = 18, t = 4, r = 18)
+        l.drop(1).chunked(2).forEach { two -> nextBox.put(c.row { gravity = Gravity.TOP; two.forEachIndexed { k, i -> put(TSmall(c).apply { bind(i) { host.openNext(it) } }, weight = 1f, l = if (k == 1) 12 else 0) }; if (two.size == 1) put(View(c), h = 1, weight = 1f, l = 12) }, MATCH, l = 18, t = 20, r = 18) }
     }
 
     // ---------------- comments (read only) ----------------
+    private var talks: List<Comment> = emptyList(); private var talkNext: String? = null; private var talkTotal = 0L; private var talkNote: String? = null
+    private var talkSheet: TSheet? = null; private var talkBox: LinearLayout? = null; private val inPt = HashMap<String, String?>(); private val asIs = HashSet<String>()
+    private fun plain(k: Comment) = k.commentText.orEmpty().parseAsHtml().toString().trim()
+
     private fun loadComments(id: String) {
-        commentsJob?.cancel()
-        commentList.removeAllViews()
-        commentsTitle.text = ""
-        note("Carregando…")
+        commentsJob?.cancel(); talks = emptyList(); talkNext = null; talkNote = null
         commentsJob = scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { if (TDemo.on) TDemo.comments() else MediaServiceRepository.instance.getComments(id) } }
-            val p = r.getOrNull()
-            commentList.removeAllViews()
-            when {
-                p == null -> note("Não deu pra carregar os comentários agora.")
-                p.disabled -> note("Os comentários estão desativados neste vídeo.")
-                p.comments.isEmpty() -> note("Nenhum comentário ainda.")
-                else -> {
-                    if (p.commentCount > 0) commentsTitle.text = TFmt.count(p.commentCount)
-                    add(p.comments.take(6)); rest = p.comments.drop(6); nextComments = p.nextpage
-                }
+            val p = withContext(Dispatchers.IO) { runCatching { if (TDemo.on) TDemo.comments() else MediaServiceRepository.instance.getComments(id) } }.getOrNull()
+            talkNote = when { p == null -> "Não deu pra carregar os comentários agora."; p.disabled -> "Os comentários estão desativados neste vídeo."; p.comments.isEmpty() -> "Nenhum comentário ainda."; else -> null }
+            if (p != null) { talks = p.comments; talkNext = p.nextpage; talkTotal = p.commentCount }
+            val first = talks.firstOrNull(); talker.visibility = if (first == null) View.GONE else View.VISIBLE
+            if (first == null) talk.text = talkNote else {
+                talker.set(first.thumbnail, first.author.removePrefix("@")); talk.text = plain(first)
+                portuguese(first)?.let { talk.text = it }
             }
-            commentsMore.visibility = if (p != null && (rest.isNotEmpty() || nextComments != null)) View.VISIBLE else View.GONE
+            talkSheet?.takeIf { it.isShowing }?.let { fillTalk(it) }
         }
     }
-
-    private var rest: List<Comment> = emptyList()
-    private fun note(t: String) { rest = emptyList(); nextComments = null; commentList.put(c.tText(t, 14.5f, 500, T.MUT), MATCH, t = 12, b = 12) }
-
-    private fun moreComments() {
-        if (rest.isNotEmpty()) { add(rest); rest = emptyList(); commentsMore.visibility = if (nextComments != null) View.VISIBLE else View.GONE; return }
-        val page = nextComments ?: return
-        val id = item?.url?.toID() ?: return
-        nextComments = null
-        commentsJob = scope.launch {
-            val p = withContext(Dispatchers.IO) { runCatching { MediaServiceRepository.instance.getCommentsNextPage(id, page) }.getOrNull() }
-            p?.let { add(it.comments); nextComments = it.nextpage }
-            commentsMore.visibility = if (nextComments != null) View.VISIBLE else View.GONE
-        }
+    /** the comment in Portuguese, or null when it already is, when it isn't clear, or when the language isn't on the phone */
+    private suspend fun portuguese(k: Comment): String? {
+        if (!com.github.libretube.music.V.transTalk) return null
+        if (k.commentId in inPt) return inPt[k.commentId]
+        val T = com.github.libretube.music.VTrans; val t = plain(k)
+        val r = runCatching {
+            if (t.count { it.isLetter() } < 12) return@runCatching null
+            val tag = T.usable(T.detect(t)) ?: return@runCatching null
+            if (!T.has(tag) && com.github.libretube.helpers.NetworkHelper.isNetworkMetered(c) && !TDemo.on) return null
+            T.texts(listOf(t), tag)[0].takeIf { it.isNotBlank() && it != t }
+        }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; return null }
+        inPt[k.commentId] = r; return r
     }
 
-    private fun add(l: List<Comment>) = l.forEach { k ->
-        commentList.put(c.row {
-            gravity = Gravity.TOP; padDp(0, 14, 0, 14)
-            put(TAvatar(c, 15f).apply { set(k.thumbnail, k.author.removePrefix("@")) }, 38, 38, r = 12)
+    private fun talkSheet() { val s = TSheet(c); s.title(if (talkTotal > 0) "Comentários · ${TFmt.count(talkTotal)}" else "Comentários"); talkSheet = s; fillTalk(s); s.show() }
+    private fun fillTalk(s: TSheet) {
+        val b = s.body; b.removeAllViews()
+        if (talks.isEmpty()) { b.put(c.tText(talkNote ?: "Carregando…", 14.5f, 600, T.MUT), MATCH, l = 22, t = 8, r = 22, b = 20); return }
+        val box = c.col(); talkBox = box; b.put(box, MATCH, l = 22, r = 22); talks.forEach { comment(box, it) }
+        val more = c.tText("Mostrar mais comentários", 14f, 800).apply { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); visibility = if (talkNext != null) View.VISIBLE else View.GONE }
+        more.tap {
+            val page = talkNext ?: return@tap; val id = item?.url?.toID() ?: return@tap; talkNext = null; more.text = "Carregando…"
+            scope.launch {
+                val p = withContext(Dispatchers.IO) { runCatching { MediaServiceRepository.instance.getCommentsNextPage(id, page) }.getOrNull() }
+                if (item?.url?.toID() != id || !s.isShowing) return@launch
+                p?.let { talks = talks + it.comments; talkNext = it.nextpage; it.comments.forEach { k -> comment(box, k) } } ?: run { talkNext = page }
+                more.text = "Mostrar mais comentários"; more.visibility = if (talkNext != null) View.VISIBLE else View.GONE
+            }
+        }
+        b.put(more, MATCH, 48, l = 20, t = 14, r = 20)
+    }
+
+    private fun comment(box: LinearLayout, k: Comment) {
+        if (box.childCount > 0) box.put(View(c).apply { setBackgroundColor(T.LN) }, MATCH, 1)
+        box.put(c.row {
+            gravity = Gravity.TOP; padDp(0, 13, 0, 13)
+            put(TAvatar(c, 15f).apply { set(k.thumbnail, k.author.removePrefix("@")) }, 36, 36, r = 12)
             put(c.col {
-                put(c.tText(SpannableStringBuilder(k.author).append(" · " + k.commentedTime, android.text.style.ForegroundColorSpan(T.MUT), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE), 13.5f, 700, lines = 1), MATCH)
-                val text = c.tText(k.commentText.orEmpty().parseAsHtml().trim(), 14.5f, 500, lines = 6, lineHeight = 1.5f)
-                text.setOnClickListener { text.maxLines = if (text.maxLines == 6) Int.MAX_VALUE else 6 }
-                put(text, MATCH, t = 4, b = 6)
-                put(c.row {
-                    put(c.tIcon("heart", 14f, T.MUT, 2f), 14, 14, r = 4)
-                    val n = k.replyCount
-                    put(c.tText(TFmt.count(k.likeCount.coerceAtLeast(0)) + if (n > 0) " · $n " + (if (n == 1L) "resposta" else "respostas") else "", 13f, 600, T.MUT, 1))
-                    if (n > 0) { isClickable = true; setOnClickListener { host.openReplies() } }
+                put(c.tText(SpannableStringBuilder(k.author).append(" · " + k.commentedTime, android.text.style.ForegroundColorSpan(T.MUT), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE), 12.5f, 800, lines = 1), MATCH)
+                val text = c.tText(plain(k), 14.5f, 600, lines = 8, lineHeight = 1.45f)
+                text.setOnClickListener { text.maxLines = if (text.maxLines == 8) Int.MAX_VALUE else 8 }
+                put(text, MATCH, t = 3, b = 7)
+                put(TFlow(c, 12).apply {
+                    val mark = c.tText("Traduzido · ver original", 11f, 800, lines = 1); val tag = c.row { gravity = Gravity.CENTER; background = shape(T.V2, dp(99).toFloat()); padDp(10, 0, 10, 0); put(c.tIcon("globe", 12f, T.ACC, 2.2f), 12, 12, r = 5); put(mark); visibility = View.GONE }
+                    addView(tag, ViewGroup.LayoutParams(WRAP, dp(26)))
+                    fun say(pt: String) { val own = k.commentId in asIs; text.text = if (own) plain(k) else pt; mark.text = if (own) "Original · ver traduzido" else "Traduzido · ver original"; tag.visibility = View.VISIBLE }
+                    scope.launch { portuguese(k)?.let { pt -> say(pt); tag.tap { if (!asIs.remove(k.commentId)) asIs += k.commentId; say(pt) } } }
+                    addView(c.row {
+                        put(c.tIcon("heart", 14f, T.MUT, 2f), 14, 14, r = 4)
+                        val n = k.replyCount
+                        put(c.tText(TFmt.count(k.likeCount.coerceAtLeast(0)) + if (n > 0) " · $n " + (if (n == 1L) "resposta" else "respostas") else "", 13f, 600, T.MUT, 1))
+                        if (n > 0) { isClickable = true; setOnClickListener { talkSheet?.dismiss(); host.openReplies() } }
+                    }, ViewGroup.LayoutParams(WRAP, dp(26)))
                 }, MATCH)
             }, weight = 1f)
         }, MATCH)
-        commentList.put(View(c).apply { setBackgroundColor(T.LINE) }, MATCH, 1)
     }
 
     val current: StreamItem? get() = item

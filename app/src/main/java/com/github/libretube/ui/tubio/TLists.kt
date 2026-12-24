@@ -17,15 +17,6 @@ import kotlinx.coroutines.withContext
 
 /** the list sheets of "Eu" */
 object TLists {
-    fun history(a: Activity) {
-        TState.scope.launch {
-            val items = withContext(Dispatchers.IO) {
-                runCatching { UserDataRepositoryHelper.userDataRepository.getWatchHistory(60, null, WatchHistoryStatus.ALL).first.map { it.video } }.getOrDefault(emptyList())
-            }
-            if (!(a.isFinishing || a.isDestroyed)) TListSheet(a, "Histórico", "Nada aqui ainda", "O que você assistir aparece aqui.").show(items)
-        }
-    }
-
     /** two parts, never mixed: a like given here stays on this phone, the ones of the account are only read */
     fun liked(a: Activity) {
         TState.scope.launch {
@@ -72,14 +63,14 @@ object TLists {
             tTry { if (TDemo.on) TDemo.recs().drop(3).take(3) else TubioAccount.likedVideos() }.onSuccess { l -> accountLiked = l.mapNotNull { it.url?.toID() }.toSet().takeIf { it.isNotEmpty() }; likedCut = TubioAccount.cut }
             if (listsRead && accountLiked != null) countedAt = now
         }
-        // "Assistir depois" is one of the lines of that screen
+        // "Assistir mais tarde" is one of the lines of that screen
         countLists = if (local == null || online && !listsRead) null else 1 + accountLists.size + local.count { l -> accountLists.none { it.title == l.name } }
         val ids = mine?.mapNotNull { it.url?.toID() }?.toSet()
         countLiked = if (ids == null || online && accountLiked == null) null else (ids + accountLiked.orEmpty()).size.let { n -> if (n == 0) null else (if (likedCut) "mais de " else "") + if (n == 1) "1 vídeo" else "$n vídeos" }
     }
     private var listsRead = false; private var accountLiked: Set<String>? = null; private var likedCut = false
 
-    /** the list of playlists: "Assistir depois" is the first line, then the ones of the account (read now) and of this phone */
+    /** the list of playlists: "Assistir mais tarde" is the first line, then the ones of the account (read now) and of this phone */
     fun playlists(a: Activity) {
         TState.scope.launch {
             val saved = runCatching { TState.savedVideos(a) }.getOrDefault(emptyList())
@@ -91,7 +82,7 @@ object TLists {
             val online = TubioAccount.isLoggedIn || TDemo.on
             fun draw(account: List<TubioAccount.AccountPlaylist>, note: String) {
                 val box = sheet.body; box.removeAllViews()
-                box.put(row(a, "Assistir depois", if (online) "Deste celular e da sua conta" else if (saved.isEmpty()) "Nada salvo ainda" else "${saved.size} vídeo(s) · neste celular", saved.firstOrNull()?.thumbnail) { sheet.dismissNow(); laterList(a, saved) }, MATCH)
+                box.put(row(a, "Assistir mais tarde", if (online) "Deste celular e da sua conta" else if (saved.isEmpty()) "Nada salvo ainda" else "${saved.size} vídeo(s) · neste celular", saved.firstOrNull()?.thumbnail) { sheet.dismissNow(); laterList(a, saved) }, MATCH)
                 val names = account.map { it.title }.toSet()
                 account.forEach { p ->
                     box.put(row(a, p.title, p.sub.ifEmpty { "Da sua conta" }, p.thumb) { sheet.dismissNow(); accountList(a, p, local.firstOrNull { it.name == p.title }?.id) }, MATCH)
@@ -115,18 +106,21 @@ object TLists {
         }
     }
 
+    /** "Assistir mais tarde" of Eu */
+    fun later(a: Activity) { TState.scope.launch { val saved = runCatching { TState.savedVideos(a) }.getOrDefault(emptyList()); if (!a.isFinishing && !a.isDestroyed) laterList(a, saved) } }
+
     /** what was saved here and, when signed in, on the TV or in the official app; closing it goes back to the list */
     private fun laterList(a: Activity, saved: List<com.github.libretube.api.obj.StreamItem>) {
-        val sheet = TListSheet(a, "Assistir depois", "Nada aqui ainda", "Toca no + num vídeo pra salvar aqui.").apply { inOrder = true }
+        val sheet = TListSheet(a, "Assistir mais tarde", "Nada aqui ainda", "Toca no + num vídeo pra salvar aqui.").apply { inOrder = true }
         val online = TubioAccount.isLoggedIn || TDemo.on
-        val note = a.tText("Buscando o Assistir depois da sua conta…", 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 8, 22, 0) }
+        val note = a.tText("Buscando o Assistir mais tarde da sua conta…", 13.5f, 500, T.MUT, lineHeight = 1.45f).apply { padDp(22, 8, 22, 0) }
         sheet.show(saved, if (online) listOf(note) else emptyList())
         if (!online) return
         TState.scope.launch {
             val got = runCatching { if (TDemo.on) TDemo.recs().takeLast(2) else TubioAccount.watchLater() }
             if (!sheet.isShowing) return@launch
             val account = got.getOrDefault(emptyList())
-            if (account.isEmpty()) note.text = reason("o Assistir depois", got.exceptionOrNull()) else sheet.show((account + saved).distinctBy { it.url?.toID() })
+            if (account.isEmpty()) note.text = reason("o Assistir mais tarde", got.exceptionOrNull()) else sheet.show((account + saved).distinctBy { it.url?.toID() })
         }
     }
 

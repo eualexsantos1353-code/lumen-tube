@@ -12,45 +12,6 @@ import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.activities.SettingsActivity
 
-/** Notificações: new videos of the channels the user follows, from the feed that is already on the phone */
-object TNotifs {
-    private const val KEY = "tubio_bell_seen"
-    private const val DAYS = 7 * 86_400_000L
-    private fun recent(feed: List<StreamItem>) = feed.filter { !it.isShort && !it.isUpcoming && it.uploaded > System.currentTimeMillis() - DAYS }.take(30)
-    private val seen get() = PreferenceHelper.getLong(KEY, 0L)
-
-    fun unread(feed: List<StreamItem>): Int {
-        if (!PreferenceHelper.getBoolean(PreferenceKeys.NOTIFICATION_ENABLED, true)) return 0
-        // first use: only what arrives from now on counts as new
-        if (seen == 0L) { PreferenceHelper.putLong(KEY, System.currentTimeMillis() - 86_400_000L) }
-        return recent(feed).count { it.uploaded > seen }
-    }
-
-    fun open(c: Context, feed: List<StreamItem>) {
-        val before = seen
-        PreferenceHelper.putLong(KEY, System.currentTimeMillis())
-        TSheet(c).apply {
-            title("Notificações")
-            val items = recent(feed)
-            if (items.isEmpty()) body.put(c.emptyBlock("Nada novo por aqui", "Quando um canal que você segue postar, aparece aqui."), MATCH)
-            items.forEach { i ->
-                body.put(c.row {
-                    gravity = Gravity.TOP
-                    padDp(22, 14, 22, 14)
-                    put(TAvatar(c).apply { set(i.uploaderAvatar, TFmt.channel(i), i.uploaderUrl, i.url) }, 46, 46, r = 14)
-                    put(c.col {
-                        put(c.tText(TFmt.channel(i) + (if (i.isLive) " está ao vivo: " else " postou: ") + i.title.orEmpty(), 14.5f, 700, lines = 3, lineHeight = 1.4f), MATCH)
-                        put(c.tText(TFmt.ago(i.uploaded), 13f, 500, T.MUT), MATCH, t = 3)
-                    }, weight = 1f)
-                    if (i.uploaded > before) put(View(c).apply { background = oval(T.RED) }, 9, 9, l = 14, t = 7)
-                    tap { dismiss(); c.openVideo(i) }
-                }, MATCH)
-            }
-            show()
-        }
-    }
-}
-
 /** Ajustes: the four options of the prototype and "Avançado" with everything else */
 class TSettingsSheet(c: Context, private val onAutoplay: () -> Unit = {}) : TSheet(c) {
     private val qualities = listOf("" to "Automática", "1080p" to "1080p", "720p" to "720p", "480p" to "480p", "360p" to "360p")

@@ -12,7 +12,10 @@ import com.github.libretube.extensions.TAG
 import com.github.libretube.helpers.TubioAccount
 import com.github.libretube.helpers.TubioStats
 import com.github.libretube.ui.models.SubscriptionsViewModel
-import com.github.libretube.music.vBadge
+import com.github.libretube.music.vH
+import com.github.libretube.music.vIt
+import com.github.libretube.music.vRb
+import android.view.Gravity
 import com.github.libretube.ui.tubio.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,64 +26,69 @@ class LibraryFragment : TScreen() {
     private val tubioSubsViewModel: SubscriptionsViewModel by activityViewModels()
     private lateinit var page: LinearLayout
     private var name: TextView? = null
-    private var handle: TextView? = null
     private var avatar: TAvatar? = null
     private var stats: LinearLayout? = null
+    private var going: LinearLayout? = null
     private var menu: LinearLayout? = null
+    private var bell: TextView? = null
     private var watched: Int? = null
-    private var downs: List<String>? = null
+    private val host get() = (activity as? com.github.libretube.ui.activities.MainActivity)?.music
 
     override fun build() {
         page = ctx.col {
-            put(ctx.row { padDp(20, 18, 20, 0); put(View(ctx), 1, 1, weight = 1f); put(tvButton(), 48, 48) }, MATCH)
-            put(ctx.row {
-                padDp(20, 14, 20, 8); clipToPadding = false; clipChildren = false
+            put(ctx.row { padDp(18, 14, 18, 0); clipChildren = false; put(View(ctx), h = 1, weight = 1f)
+                put(android.widget.FrameLayout(ctx).apply { clipChildren = false; put(ctx.vRb("vbell", "Avisos") { host?.page("notices") }, 44, 44)
+                    bell = put(ctx.dText("", 10.5f, 900, lines = 1).apply { gravity = Gravity.CENTER; background = shape(T.RED, dp(99).toFloat()); minWidth = dp(17); padDp(4, 0, 4, 0) }, WRAP, 17, Gravity.TOP or Gravity.END, t = 1, r = 1) }, 44, 44)
+                put(ctx.vRb("gear", "Configurações") { host?.page("config") }, 44, 44, l = 9) }, MATCH)
+            put(ctx.col { gravity = Gravity.CENTER_HORIZONTAL; padDp(18, 10, 18, 4); clipToPadding = false; clipChildren = false
                 put(android.widget.FrameLayout(ctx).apply {
-                    background = oval(0, dp(3), T.RED)
-                    avatar = TAvatar(ctx, 36f)
-                    put(avatar!!, 88, 88, android.view.Gravity.CENTER)
-                }, 94, 94, l = -3, r = 14)
-                put(ctx.col {
-                    name = put(ctx.tText("", 29f, 900, lines = 2, tracking = -0.4f, lineHeight = 1.05f), MATCH)
-                    handle = put(ctx.tText("", 14f, 500, T.MUT, 2), MATCH, t = 5)
-                }, weight = 1f)
-                put(ctx.tIcon("chev", 24f, T.MUT2), 24, 24, l = 8)
-                tap { if (TubioAccount.isLoggedIn) showAccountOptions() else startLogin() }
-            }, MATCH)
-            stats = put(ctx.row {
-                background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(6, 20, 6, 20)
-            }, MATCH, l = 20, t = 24, r = 20)
-            put(ctx.row { gravity = android.view.Gravity.CENTER; put(ctx.vBadge(com.github.libretube.music.FROM_PHONE)); put(ctx.tText("vídeos vistos e tempo de vídeo, música e podcast", 12f, 600, T.MUT2, 2), l = 8) }, MATCH, l = 24, t = 10, r = 24)
-            menu = put(card(), MATCH, l = 20, t = 18, r = 20)
-            put(card().apply { item(this, "sliders", "Ajustes") { TSettingsSheet(requireActivity()).show() } }, MATCH, l = 20, t = 18, r = 20)
+                    // the red glow around the photo
+                    put(View(ctx).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT; gradientRadius = dp(104).toFloat(); colors = intArrayOf(T.red(0x66), T.red(0x2E), T.red(0)) } }, 208, 208, Gravity.CENTER)
+                    put(View(ctx).apply { background = oval(T.BG, dp(3), T.RED) }, 142, 142, Gravity.CENTER)
+                    avatar = TAvatar(ctx, 48f); put(avatar!!, 128, 128, Gravity.CENTER)
+                }, 208, 160)
+                name = put(ctx.tText("", 30f, 900, lines = 2, tracking = -.6f, lineHeight = 1.1f).apply { gravity = Gravity.CENTER }, MATCH, t = 6)
+                contentDescription = "Sua conta"; tap { account() } }, MATCH)
+            stats = put(ctx.row { gravity = Gravity.CENTER }, MATCH, t = 16)
+            going = put(ctx.col(), MATCH)
+            menu = put(ctx.col { background = shape(T.V1, dp(24).toFloat()); padDp(16, 4, 16, 4) }, MATCH, l = 18, t = 22, r = 18)
         }
         list?.show(listOf(TItem.Block(page)))
         drawProfile()
         draw()
         TState.changed.observe(viewLifecycleOwner) { draw() }
+        com.github.libretube.music.TNotices.changed.observe(viewLifecycleOwner) { val n = com.github.libretube.music.TNotices.unread(); bell?.text = if (n > 9) "9+" else "$n"; bell?.visibility = if (n > 0) View.VISIBLE else View.GONE }
         TState.refresh()
         viewLifecycleOwner.lifecycleScope.launch {
             watched = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.watchHistoryDao().getSize() }.getOrNull() }
-            downs = withContext(Dispatchers.IO) { runCatching { DatabaseHolder.Database.downloadDao().getAll().map { it.download.videoId } }.getOrNull() }
             draw()
             tTry { TLists.count(requireActivity()) }
             draw()
         }
+        if (askAccount) { askAccount = false; page.post { if (list != null) account() } }
     }
+    private fun account() { if (TubioAccount.isLoggedIn) showAccountOptions() else startLogin() }
+    override fun onResume() { super.onResume(); viewLifecycleOwner.lifecycleScope.launch { drawGoing(com.github.libretube.music.VGo.videos().firstOrNull()) } }
 
-    override fun onDestroyView() { name = null; handle = null; avatar = null; stats = null; menu = null; super.onDestroyView() }
+    override fun onDestroyView() { name = null; avatar = null; stats = null; menu = null; going = null; bell = null; super.onDestroyView() }
 
-    private fun card() = ctx.col { background = shape(T.PANEL, dp(24).toFloat(), dp(1), T.LINE); padDp(0, 6, 0, 6) }
-
-    private fun item(box: LinearLayout, icon: String, label: String, value: String = "", act: () -> Unit) {
-        box.put(ctx.row {
-            padDp(18, 0, 18, 0); minimumHeight = dp(56)
-            put(ctx.tIcon(icon, 23f), 23, 23, r = 16)
-            put(ctx.tText(label, 16f, 600, lines = 1), weight = 1f)
-            if (value.isNotEmpty()) put(ctx.tText(value, 13f, 600, T.MUT, 1), l = 10)
-            put(ctx.tIcon("chev", 20f, T.MUT2), 20, 20, l = 16)
-            tap { act() }
-        }, MATCH, 56)
+    /** what stopped in the middle, one of each mode; a mode with nothing isn't there */
+    private fun drawGoing(v: TContinue?) {
+        val box = going ?: return; box.removeAllViews(); val c = ctx; val tiles = mutableListOf<View>()
+        fun tile(icon: String, art: String?, title: String, sub: String, act: () -> Unit) { tiles += android.widget.FrameLayout(c).apply {
+            setBackgroundColor(T.THUMB); round(24f); put(android.widget.ImageView(c).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; com.github.libretube.helpers.ImageHelper.loadImage(art, this) }, MATCH, MATCH)
+            put(View(c).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE6000000.toInt(), 0x70000000, 0, 0)) }, MATCH, MATCH)
+            put(c.dIcon(icon, 18f, stroke = 1.9f).apply { background = oval(0x8C000000.toInt()) }, 34, 34, l = 12, t = 12)
+            put(c.col { put(c.dText(title, 13.5f, 800, lines = 2, lineHeight = 1.25f), MATCH); if (sub.isNotEmpty()) put(c.dText(sub, 11.5f, 600, 0xFFDCDCE2.toInt(), 1), MATCH, t = 2) }, MATCH, WRAP, Gravity.BOTTOM, 12, 0, 10, 12)
+            contentDescription = "Continuar $title"; tap { act() } } }
+        fun left(s: Long) = "faltam " + TFmt.mins(s.coerceAtLeast(60))
+        v?.let { tile("play", it.item.thumbnail, it.item.title.orEmpty(), left((it.item.duration ?: 0) - it.positionSec)) { c.openVideo(it.item, autoStart = true) } }
+        val p = com.github.libretube.music.MLib.place; val s = p.queue.getOrNull(p.index) ?: com.github.libretube.music.MLib.recent.firstOrNull()
+        s?.let { x -> tile("music", com.github.libretube.music.MLib.cover(x), x.title, x.artist) { if (p.queue.isNotEmpty()) { if (!com.github.libretube.music.Mus.active || com.github.libretube.music.Now.pod) com.github.libretube.music.Mus.resumePlace() else if (!com.github.libretube.music.Mus.wanted) com.github.libretube.music.Mus.resume(); host?.openPlayer() } else host?.play(listOf(x), 0, "Continuar") } }
+        com.github.libretube.music.PLib.going.firstOrNull()?.let { h -> tile("podcasts", h.ep.art ?: h.ep.showArt, h.ep.title, if (h.ep.sec > 0) left(h.ep.sec - h.ms / 1000) else h.ep.showTitle) { com.github.libretube.music.Pod.play(h.ep, "Continuar ouvindo"); host?.openPlayer() } }
+        if (tiles.isEmpty()) return
+        box.put(c.vH("Continuar"), MATCH)
+        box.put(c.row { padDp(18, 0, 18, 0); for (i in 0..2) put(tiles.getOrNull(i) ?: View(c), h = 176, weight = 1f, l = if (i == 0) 0 else 10) }, MATCH)
     }
 
     private fun draw() {
@@ -88,33 +96,28 @@ class LibraryFragment : TScreen() {
         val m = menu ?: return
         s.removeAllViews()
         // a number is either true or not there
-        listOfNotNull(watched?.let { it.toString() to if (it == 1) "Vídeo" else "Vídeos" }, TState.subscribed.size.takeIf { it > 0 }?.let { it.toString() to "Inscrições" },
-            TubioStats.text(TubioStats.all().values.sum(), true) to "Assistido").forEachIndexed { i, (n, l) ->
-            if (i > 0) s.put(View(ctx).apply { setBackgroundColor(T.LINE) }, 1, 46)
-            s.put(TLists.statCell(ctx, n, l), weight = 1f)
+        listOfNotNull(watched?.let { TFmt.count(it.toLong()) to if (it == 1) "vídeo" else "vídeos" }, TState.subscribed.size.takeIf { it > 0 }?.let { it.toString() to if (it == 1) "inscrição" else "inscrições" },
+            TubioStats.text(TubioStats.all().values.sum(), true) to "assistido").forEachIndexed { i, (n, l) ->
+            s.put(ctx.col { gravity = Gravity.CENTER_HORIZONTAL; put(ctx.tText(n, 24f, 900, lines = 1)); put(ctx.tText(l, 12f, 700, T.MUT, 1), t = 2) }, l = if (i == 0) 0 else 34)
         }
-        m.removeAllViews()
-        fun n(k: Int, what: String) = if (k > 0) "$k $what" else ""
-        item(m, "history", "Histórico") { TLists.history(requireActivity()) }
-        item(m, "download", "Downloads", downs?.let { d -> (d + com.github.libretube.music.MLib.downloads.keys + com.github.libretube.music.PLib.downloads.keys).distinct().size }.let { n(it ?: 0, if (it == 1) "item" else "itens") }) { DownloadsFragment.filter = "Tudo"; goTab(R.id.downloadsFragment) }
-        item(m, "playlists", "Suas playlists", n(TLists.countLists ?: 0, if (TLists.countLists == 1) "lista" else "listas")) { TLists.playlists(requireActivity()) }
-        item(m, "like", "Vídeos curtidos", TLists.countLiked.orEmpty()) { TLists.liked(requireActivity()) }
-        item(m, "car", "Modo carro") { (activity as? com.github.libretube.ui.activities.MainActivity)?.music?.car() }
-        item(m, "clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(requireActivity()) }
+        m.removeAllViews(); val a = requireActivity()
+        m.vIt("history", "Histórico", "O que você viu e ouviu, por modo") { host?.page("hist") }
+        m.vIt("bookmark", "Assistir mais tarde") { TLists.later(a) }
+        m.vIt("navDown", "Downloads") { DownloadsFragment.filter = "Tudo"; if (host?.music == true) host?.go(R.id.downloadsFragment) else goTab(R.id.downloadsFragment) }
+        val n = TLists.countLists ?: 0; m.vIt("playlists", "Suas playlists", if (n > 0) "$n " + (if (n == 1) "lista" else "listas") else "") { TLists.playlists(a) }
+        m.vIt("like", "Vídeos curtidos", TLists.countLiked.orEmpty()) { TLists.liked(a) }
+        m.vIt("clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(a) }
+        m.vIt("newForYou", "Extras", "Equalizador, timer, modo carro e mais") { host?.page("extras") }
+        m.vIt("gear", "Configurações") { host?.page("config") }
     }
 
     private fun drawProfile() {
         val acc = TubioAccount
         val nm = if (TDemo.on) "Alexsandro" else acc.name
-        if (TDemo.on || acc.isLoggedIn && nm.isNotEmpty()) {
-            name?.text = nm
-            handle?.text = if (TDemo.on) "@alexsandro" else acc.handle.ifEmpty { getString(R.string.tubio_signed_in_sub) }
-            avatar?.set(acc.avatar, nm)
-        } else {
-            name?.setText(R.string.tubio_sign_in)
-            handle?.setText(R.string.tubio_sign_in_hint)
-            avatar?.set(null, "L")
-        }
+        val on = TDemo.on || acc.isLoggedIn && nm.isNotEmpty()
+        if (on) name?.text = nm else name?.setText(R.string.tubio_sign_in)
+        val pic = if (TDemo.on) "file:///android_asset/demo/t9.jpg" else acc.avatar
+        avatar?.set(if (on) pic else null, if (on) nm else "V"); list?.light(if (on) pic else null)
     }
 
     private fun android.content.Context.str(v: Any): String = if (v is Int) getString(v) else v.toString()
@@ -161,9 +164,12 @@ class LibraryFragment : TScreen() {
     private fun showAccountOptions() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
             .setTitle(com.github.libretube.helpers.TubioAccount.name)
-            .setItems(arrayOf(getString(R.string.tubio_sync_subs), getString(R.string.tubio_logout))) { _, which ->
+            .setItems(arrayOf(getString(R.string.tubio_sync_subs), if (com.github.libretube.music.MLib.history) "Parar de gravar músicas no histórico da conta" else "Gravar músicas no histórico da conta", getString(R.string.tubio_logout))) { _, which ->
                 if (which == 0) {
                     syncAccount(showResult = true)
+                } else if (which == 1) {
+                    val m = com.github.libretube.music.MLib; m.history = !m.history
+                    requireContext().tToast(if (m.history) "O que você ouvir entra no histórico da conta" else "As músicas não entram mais no histórico da conta")
                 } else {
                     com.github.libretube.helpers.TubioAccount.logout()
                     drawProfile()
@@ -176,7 +182,6 @@ class LibraryFragment : TScreen() {
     private fun syncAccount(showResult: Boolean) {
         val appCtx = context?.applicationContext ?: return
         val subsModel = tubioSubsViewModel // taken now: this goes on after the screen is left
-        handle?.setText(R.string.tubio_syncing)
         if (showResult) appCtx.tToast(appCtx.str(R.string.tubio_syncing))
         com.github.libretube.helpers.TubioAccount.scope.launch {
             val acc = com.github.libretube.helpers.TubioAccount
@@ -213,4 +218,6 @@ class LibraryFragment : TScreen() {
             }
         }
     }
+
+    companion object { /** "Conta conectada" in Configurações opens the account here */ var askAccount = false }
 }

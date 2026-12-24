@@ -217,16 +217,19 @@ object PLib {
     fun follow(id: String) = follows.firstOrNull { it.id == id }
     fun toggleFollow(c: Context, s: Show) {
         val on = follow(s.id) == null
-        save(if (on) listOf(s.copy(notify = true, auto = false)) + follows else follows.filter { it.id != s.id })
+        save(if (on) listOf(s.copy(notify = true, auto = V.autoPod)) + follows else follows.filter { it.id != s.id })
         c.tToast(if (on) "Seguindo ${s.title} neste celular" else "Você deixou de seguir ${s.title}")
         if (on) VNews.schedule(c, first = "p" + s.id)
     }
+    fun autoAll(on: Boolean) { V.autoPod = on; save(follows.map { it.copy(auto = on) }) }
     fun update(s: Show) = save(follows.map { if (it.id == s.id) s else it })
 
     private var heardCache: List<PHeard>? = null
     val heard: List<PHeard> get() = heardCache ?: read("heard", emptyList<PHeard>()).also { heardCache = it }
     fun at(id: String): PHeard? = heard.firstOrNull { it.ep.id == id }
     fun point(e: Episode, ms: Long, done: Boolean = false, quiet: Boolean = false) {
+        // history off: only what is still in the middle is kept, to go on from the same point
+        if (done && !V.histPod) { val x = heard.filter { it.ep.id != e.id }; heardCache = x; local.edit().putString("heard", json.encodeToString(x)).apply(); if (!quiet) bump(); return }
         val l = (listOf(PHeard(e.copy(desc = e.desc.take(400)), ms, System.currentTimeMillis(), done)) + heard.filter { it.ep.id != e.id }).take(150)
         heardCache = l; local.edit().putString("heard", json.encodeToString(l)).apply(); if (!quiet) bump()
     }

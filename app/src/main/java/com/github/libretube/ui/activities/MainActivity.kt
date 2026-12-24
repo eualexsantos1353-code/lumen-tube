@@ -203,7 +203,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         binding.bottomNav.setupWithNavController(navController)
         // LUMEN TUBIO
         binding.tubioBar.showTubioBarUnless {
-            isInPictureInPictureMode || com.github.libretube.music.MHost.noBar(navController.currentDestination?.id) || binding.mainMotionLayout.progress < 0.5f &&
+            isInPictureInPictureMode || com.github.libretube.music.MHost.noBar(navController.currentBackStackEntry) || binding.mainMotionLayout.progress < 0.5f &&
                 supportFragmentManager.findFragmentById(R.id.container) is com.github.libretube.ui.fragments.AudioPlayerFragment
         }
         // content scrolls under the floating bar: add room at the bottom of every screen's list
@@ -229,8 +229,7 @@ class MainActivity : AbstractPlayerHostActivity() {
             if (fromVideo && navController.currentDestination?.id == id) Unit
             else if (navController.currentDestination?.id == id) {
                 (navHostFragment.childFragmentManager.fragments.firstOrNull() as? com.github.libretube.ui.tubio.TScreen)?.scrollToTop()
-            } else if (id == 0) music?.page("account")
-            else music?.tab(id)
+            } else music?.tab(id)
         }
         navController.addOnDestinationChangedListener { _, dest, _ ->
             binding.tubioBar.select(dest.id)
