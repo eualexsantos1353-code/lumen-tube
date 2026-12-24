@@ -717,16 +717,22 @@ def pacb13():
     tap("Apagar depois de ver", wait=2) or (swipe(700), tap("Apagar depois de ver", wait=2)); shot("b2-apagar"); tap("Apagar sozinho", wait=1.2); tap("Menos: Vídeos guardados"); shot("b2-apagar-ligado"); back()
     # offline
     aba(2, 3); shot("c0-downloads"); tap("Modo sem internet, desligado", wait=3); shot("c1-ligado"); aba(0); shot("c2-inicio"); aba(3); shot("c3-busca"); tap("Buscar nos seus downloads", wait=1); sh("input text 'controle'"); time.sleep(2); shot("c3-achou"); back()
-    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); start("cheio", 9); modo(1); aba(0); shot("c6-musica"); modo(2); aba(0); shot("c6-podcast"); sh("input tap 183 2213"); time.sleep(2); shot("c6-podcast"); tap("Tocar Hist", exact=False, wait=5); shot("c7-episodio"); say("EPISODIO", onde())
-    # voice and timer, in the episode that is playing
+    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); pass
+    start("cheio", 9); modo(0); aba(2, 3); tap("Modo sem internet, ligado", wait=2)
+
+@step
+def pacc13():
+    """package B, the other half: podcast without internet, voice, timer, list of programs, quality, cleaning"""
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    def onde(): return sh("dumpsys media_session | grep -m1 'state=PlaybackState'")[:75].strip()
+    start("cheio", 10); modo(0); aba(2, 3); tap("Modo sem internet, desligado", wait=3); modo(2); aba(0); tap("Tocar Hist", exact=False, wait=5); shot("c7-episodio")
     tap("Voz", wait=1.5); shot("d0-voz"); tap("Médio", wait=1); tap("Realçar a voz, desligado", wait=1); shot("d1-voz-ligada"); back(); time.sleep(8); shot("d2-silencios"); say("CORTOU", [k for k in nodes_fast() if "Silêncios" in k])
     tap("Timer", wait=1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
-    subprocess.run(["adb", "emu", "sensor", "set", "acceleration", "30:30:30"]); time.sleep(.2)
-    start("cheio", 9); modo(0); aba(4); tap("Configurações", n=-1, wait=3)
+    start("cheio", 9); modo(0); aba(4); shot("e0-eu"); tap("Configurações", n=-1, wait=3); shot("e0-config")
     for k in range(5):
         if find("Modo sem internet"): break
         swipe(900)
-    tap("Modo sem internet", wait=2); shot("e0-internet-de-volta")
+    shot("e0-achou"); tap("Modo sem internet", wait=3); shot("e0-internet-de-volta"); say("SEM INTERNET?", sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep vibe_offline").strip())
     # list of programs
     open("/tmp/lista.opml", "w").write('<?xml version="1.0"?><opml version="1.0"><head><title>x</title></head><body><outline text="feeds"><outline type="rss" text="Conversa Aberta &amp; amigos" xmlUrl="https://exemplo.com/a.xml"/><outline type="rss" text="Apito" xmlUrl="http://exemplo.com/b.xml"/><outline type="rss" text="Papo de Garagem" xmlUrl="https://exemplo.com/fora.xml"/></outline></body></opml>')
     subprocess.run(["adb", "push", "/tmp/lista.opml", "/sdcard/Download/lista.opml"]); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/lista.opml")

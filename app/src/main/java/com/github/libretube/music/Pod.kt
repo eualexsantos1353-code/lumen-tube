@@ -355,7 +355,7 @@ object Pod {
     fun play(e: Episode, from: String) {
         if (e.id == ep?.id && p != null) { if (!wanted) resume(); return }
         val file = if (TDemo.on) null else PLib.file(app, e.id)
-        if (file == null && !(e.yt && MLib.downloaded(e.id)) && com.github.libretube.helpers.VOff.none) { app.tToast("Sem internet: esse episódio não está baixado"); return }
+        if (file == null && !(TDemo.on && e.id in PLib.downloads) && !(e.yt && MLib.downloaded(e.id)) && com.github.libretube.helpers.VOff.none) { app.tToast("Sem internet: esse episódio não está baixado"); return }
         savePoint(); drop()
         ep = e; this.from = from; marks = e.marks; cuts = emptyList(); jumped.clear(); wanted = true; loading = true; Now.pod = true; cutMs = 0; saved = file != null || e.yt && MLib.downloaded(e.id)
         Mus.yieldTo(); PLib.queue.let { q -> if (q.any { it.id == e.id }) PLib.queue = q.filter { it.id != e.id } }
