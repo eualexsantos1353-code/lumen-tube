@@ -318,12 +318,12 @@ def regressao():
 
 def modo(i):
     """0 Vídeo, 1 Música, 2 Podcast"""
-    for _ in range(3):
-        n = 0 if find("Inscrições", n=0) and find("Eu, sua conta") else None
-        t = [x for x, d, b in nodes()]
-        now = 2 if "Seus programas" in t or "Podcast" in t and "O que você quer ouvir?" in t else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 0
+    for _ in range(4):
+        l = nodes(); t = [x for x, d, b in l]; ds = [d for x, d, b in l]
+        now = 0 if "Inscrições" in ds else 1 if any(x in t for x in ("Boa tarde", "Bom dia", "Boa noite")) else 2
         if now == i: return
         pill(-320); time.sleep(3)
+    say("  MODO ERRADO", i)
 @step
 def vmusica():
     start("cheio", 8); shot("a0-video"); pill(-320); time.sleep(3); shot("a1-inicio")
@@ -707,7 +707,7 @@ def pacb13():
         d = onde(); m = re.search(r"position=(\d+)", d); a = int(m[1]) if m else 0
         if a >= 59000: say("PULOU", d); shot("a1-pulou"); sh("input tap 960 625"); time.sleep(1.2); say("VOLTOU", onde()); shot("a1-voltou"); break
         time.sleep(1)
-    lk("https://youtu.be/demo0000004?t=87", 7); say("BOTAO", onde()); shot("a4-botao"); sh("input tap 900 690"); time.sleep(1.5); say("DEPOIS DO BOTAO", onde())
+    back(); lk("https://youtu.be/demo0000002", 3); sh("input keyevent 3"); time.sleep(4); lk("https://youtu.be/demo0000004?t=95", 9); say("BOTAO", onde()); shot("a4-botao"); sh("input tap 930 625"); time.sleep(1.5); say("DEPOIS DO BOTAO", onde())
     tap("Da comunidade", exact=False, wait=1.5); shot("a2-original"); tap("Não gostei: estimativa", exact=False, wait=1.5); shot("a3-estimativa"); back(); tap("Não gostei, estimativa", exact=False, wait=.6); shot("a3-marcado")
     sh("input tap 540 420; sleep 0.7; input tap 1010 640"); time.sleep(4); sh("input tap 1200 300"); time.sleep(.8); shot("a5-cheia"); time.sleep(4); back(); back()
     # settings
@@ -717,12 +717,12 @@ def pacb13():
     tap("Apagar depois de ver", wait=2) or (swipe(700), tap("Apagar depois de ver", wait=2)); shot("b2-apagar"); tap("Apagar sozinho", wait=1.2); tap("Menos: Vídeos guardados"); shot("b2-apagar-ligado"); back()
     # offline
     aba(2, 3); shot("c0-downloads"); tap("Modo sem internet, desligado", wait=3); shot("c1-ligado"); aba(0); shot("c2-inicio"); aba(3); shot("c3-busca"); tap("Buscar nos seus downloads", wait=1); sh("input text 'controle'"); time.sleep(2); shot("c3-achou"); back()
-    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); start("cheio", 9); modo(1); aba(0); shot("c6-musica"); modo(2); aba(0); shot("c6-podcast"); tap("Tocar Hist", exact=False, wait=4); shot("c7-episodio"); say("EPISODIO", onde())
+    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); start("cheio", 9); modo(1); aba(0); shot("c6-musica"); modo(2); aba(0); shot("c6-podcast"); sh("input tap 183 2213"); time.sleep(2); shot("c6-podcast"); tap("Tocar Hist", exact=False, wait=5); shot("c7-episodio"); say("EPISODIO", onde())
     # voice and timer, in the episode that is playing
     tap("Voz", wait=1.5); shot("d0-voz"); tap("Médio", wait=1); tap("Realçar a voz, desligado", wait=1); shot("d1-voz-ligada"); back(); time.sleep(8); shot("d2-silencios"); say("CORTOU", [k for k in nodes_fast() if "Silêncios" in k])
     tap("Timer", wait=1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
     subprocess.run(["adb", "emu", "sensor", "set", "acceleration", "30:30:30"]); time.sleep(.2)
-    start("cheio", 9); aba(4); tap("Configurações", n=-1, wait=3)
+    start("cheio", 9); modo(0); aba(4); tap("Configurações", n=-1, wait=3)
     for k in range(5):
         if find("Modo sem internet"): break
         swipe(900)
@@ -770,19 +770,19 @@ def volta13():
     def conta(j, n):
         time.sleep(7); ok = cheia(f"{j}-{n}"); shot(f"v-{j}-{n}"); say("VOLTA", j, n, "OK" if ok else "VAZIA"); say("   ", medidas())
         if not ok: time.sleep(6); say("   depois:", "OK" if cheia(f"{j}-{n}b") else "VAZIA"); shot(f"v-{j}-{n}-depois")
-    for j in ("antigo", "novo"):
+    for j in ("novo",):
         start("cheio", 8); sh(f"run-as {PKG} " + ("touch files/jeito_antigo" if j == "antigo" else "rm -f files/jeito_antigo"))
         def novo(m=0): sh(f"am force-stop {PKG}"); start("cheio", 8); modo(m); sh("input tap 183 2213"); time.sleep(2)
-        novo(); lk("https://youtu.be/demo0000004", 7); lk("https://youtu.be/demo0000004?t=87", 1); shot(f"v-{j}-link-antes"); conta(j, "link")
+        novo(); lk("https://youtu.be/demo0000004", 7); sh("input keyevent 3"); time.sleep(5); lk("https://youtu.be/demo0000002", 1); conta(j, "link")
         novo(); lk("https://youtu.be/demo0000004", 7); sh("input keyevent 3"); time.sleep(12); shot(f"v-{j}-janelinha"); entra(); conta(j, "grande-janelinha")
         novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(12); entra(); conta(j, "mini-janelinha")
-        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(4); sh("input swipe 800 1900 540 2390 200"); time.sleep(14); entra(); conta(j, "mini-fechou")
-        for m, k in ((0, "pausado"), (0, "tocando"), (1, "musica"), (2, "podcast")):
+        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(4); sh("input swipe 800 1750 540 2330 700"); time.sleep(14); shot("v-fechei"); entra(); conta(j, "mini-fechou")
+        for m, k in ((0, "pausado"), (0, "grande"), (0, "tocando"), (1, "musica"), (2, "podcast")):
             novo(m)
-            if m == 0: lk("https://youtu.be/demo0000004", 7); back(); time.sleep(1)
-            if k == "pausado": sh("input keyevent 127"); time.sleep(1)
+            if m == 0: lk("https://youtu.be/demo0000004", 7); k == "grande" or back(); time.sleep(1)
+            if k in ("pausado", "grande"): sh("input keyevent 127"); time.sleep(1)
             if m == 1: swipe(900); tap("Guzarish", wait=5); back()
-            sh("input keyevent 3"); time.sleep(5); pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(90 if (j, k) == ("novo", "pausado") else 4); entra(); say("  derrubado", pid, "->", sh(f"pidof {PKG}").strip()); conta(j, "morto-" + k)
+            sh("input keyevent 3"); time.sleep(5); pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(150 if k == "pausado" else 4); entra(); say("  derrubado", pid, "->", sh(f"pidof {PKG}").strip()); conta(j, "morto-" + k)
     say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeVazia", "AndroidRuntime"], capture_output=True, text=True).stdout[-5000:])
 
 ONLY = os.environ.get("PASSOS", "").split()

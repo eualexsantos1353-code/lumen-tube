@@ -807,6 +807,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     /** back: minimize what is playing; a cover that was never started just closes */
     private fun goBack() { if (onCover) killPlayerFragment() else minimize() }
 
+    /** a video that comes back small (see MainActivity.bringBack) */
+    fun comeSmall() { if (_binding != null && binding.playerMotionLayout.progress < 1f) minimize() }
     fun minimize() {
         if (_binding == null) return
         if (onCover) { killPlayerFragment(); return }

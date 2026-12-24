@@ -129,7 +129,10 @@ class MainActivity : AbstractPlayerHostActivity() {
         val data = b.parcelable<PlayerData>(LEFT) ?: return; val mini = b.getBoolean(LEFT_MINI)
         fun go() { if (isDestroyed || supportFragmentManager.isStateSaved || supportFragmentManager.findFragmentById(R.id.container) != null) return
             com.github.libretube.ui.tubio.TPlay.item = null
-            NavigationHelper.openVideoPlayerFragment(this, data, mini = mini); com.github.libretube.ui.tubio.TPlay.still() }
+            NavigationHelper.openVideoPlayerFragment(this, data, mini = mini); com.github.libretube.ui.tubio.TPlay.still()
+            // it was small: whatever the layout decided when it came in, it ends small
+            if (mini) for (t in listOf(150L, 600L)) binding.root.postDelayed({ if (!isDestroyed) runOnPlayerFragment { comeSmall(); true } }, t)
+        }
         fun wait(n: Int) { binding.root.postDelayed({ if (binding.bottomNav.height > 0 && binding.fragment.height > 0 || n > 40) go() else wait(n + 1) }, 60) }
         wait(0)
     }
@@ -731,9 +734,13 @@ class MainActivity : AbstractPlayerHostActivity() {
         }
     }
 
-    override fun onPictureInPictureModeChanged(on: Boolean, newConfig: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, newConfig); music?.pip(on); com.github.libretube.music.VGuard.note(if (on) "janelinha" else "saiu da janelinha"); if (!on) settleSoon() }
+    override fun onPictureInPictureModeChanged(on: Boolean, newConfig: android.content.res.Configuration) { super.onPictureInPictureModeChanged(on, newConfig); music?.pip(on); com.github.libretube.music.VGuard.note(if (on) "janelinha" else "saiu da janelinha"); pipOn = on; if (!on) settleSoon() }
+    private var pipOn = false
     /** back from the little window or from the background: the screen measures itself again, whatever the player is doing at that moment */
-    private fun settleSoon() { if (!this::binding.isInitialized) return; for (t in listOf(60L, 350L, 1000L)) binding.root.postDelayed({ if (!isDestroyed && !isInPictureInPictureMode) music?.guard?.settle(true) }, t) }
+    private fun settleSoon() { if (!this::binding.isInitialized) return; for (t in listOf(60L, 350L, 1000L)) binding.root.postDelayed({ if (!isDestroyed && !isInPictureInPictureMode) {
+        // the little window is gone and nobody told: the player is taken out of it by hand
+        if (pipOn) { pipOn = false; runOnPlayerFragment { onPictureInPictureModeChanged(false); true }; music?.pip(false) }
+        music?.guard?.settle(true) } }, t) }
     private var away = 0L
     override fun onStop() { super.onStop(); away = android.os.SystemClock.elapsedRealtime() }
 
