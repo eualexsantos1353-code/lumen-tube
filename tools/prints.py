@@ -570,19 +570,12 @@ def pac12a():
     tap("Assistir", wait=6); shot("n21-tocando"); back(); back(); time.sleep(2)
 
 @step
-def pac12b():
+def pac12c():
     TX = (183, 359, 535, 711, 922)
     def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
     def rola(nome, n):
         for i in range(n): swipe(1200); shot(f"{nome}-{i+2}")
-    start("cheio", 10); modo(1); aba(0, 4); shot("n08-musica"); rola("n08-musica", 2)
-    aba(3, 4); shot("n06-busca"); sh("input tap 500 420"); time.sleep(1); sh("input text casa"); time.sleep(5); back(); shot("n06-busca-2"); swipe(1200); shot("n06-busca-3")
-    aba(2, 4); shot("n09-biblioteca"); rola("n09-biblioteca", 2)
-    for i in range(5): swipe(-1700, y=500)
-    swipe(700); tap("Abrir Pagodin", wait=4); shot("n10-playlist"); back()
-    tap("Abrir Sessão Acústica", wait=4); shot("n11-album"); swipe(1200); shot("n11-album-2"); back(); swipe(900); tap("Abrir Play DMF", wait=4) or tap("Abrir Rito Riba", wait=4); shot("n12-artista"); swipe(900); shot("n12-artista-2"); swipe(-1700, y=500); swipe(-1700, y=500)
-    for t in ("Álbuns", "Clipes", "Sobre"): tap(t, wait=3); shot("n12-artista-" + t[:3].replace("Á", "A"))
-    tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); back(); back(); aba(0, 4); modo(2); aba(0, 4); shot("n14-podcast-vazio"); aba(1); shot("n14-explorar"); tap("Comédia", wait=5); tap("Abrir Conversa Aberta", wait=4); shot("n15-programa"); tap("Seguir", wait=4)
+    start("cheio", 10); modo(2); aba(0, 4); shot("n14-podcast-vazio"); aba(1); shot("n14-explorar"); tap("Comédia", wait=5); tap("Abrir Conversa Aberta", wait=4); shot("n15-programa"); tap("Seguir", wait=4)
     if find("Agora não"): tap("Agora não", wait=1)
     shot("n15-programa-2"); tap("Ouvir", wait=6); shot("n16-pplayer"); sh("input tap 540 1500"); time.sleep(1)
     b = find("Avançar 15 segundos")
@@ -595,6 +588,21 @@ def pac12b():
     swipe(1100); tap("Extras", wait=4); shot("n19-extras"); tap("Grave", wait=2); swipe(700); shot("n19-extras-2"); tap("Timer pra dormir", wait=2); shot("n19-timer"); back(); back()
     swipe(-1500, y=600); tap("Avisos", wait=5); shot("n20-avisos"); tap("Agora não", wait=2); shot("n20-avisos-2"); tap("Marcar lidos", wait=2); shot("n20-avisos-3"); back()
     tap("Configurações", wait=3); tap("Tema Claro", wait=8); shot("b18-config"); back(); time.sleep(1); shot("b17-eu"); aba(0, 4); shot("b14-podcast"); modo(0); aba(0, 4); shot("b02-inicio"); swipe(700); tap("Assistir ", exact=False, wait=5); shot("b21-video"); back(); aba(2, 3); shot("b04-downloads"); modo(1); aba(2, 4); shot("b09-biblioteca")
+
+@step
+def pac12b():
+    TX = (183, 359, 535, 711, 922)
+    def aba(i, w=3): sh(f"input tap {TX[i]} 2213"); time.sleep(w)
+    def rola(nome, n):
+        for i in range(n): swipe(1200); shot(f"{nome}-{i+2}")
+    start("cheio", 10); modo(1); aba(0, 4); shot("n08-musica"); rola("n08-musica", 2)
+    aba(3, 4); shot("n06-busca"); sh("input tap 500 420"); time.sleep(1); sh("input text casa"); time.sleep(5); back(); shot("n06-busca-2"); swipe(1200); shot("n06-busca-3")
+    aba(2, 4); shot("n09-biblioteca"); rola("n09-biblioteca", 2)
+    for i in range(5): swipe(-1700, y=500)
+    swipe(700); tap("Abrir Pagodin", wait=4); shot("n10-playlist"); back()
+    tap("Abrir Sessão Acústica", wait=4); shot("n11-album"); swipe(1200); shot("n11-album-2"); back(); swipe(900); tap("Abrir Play DMF", wait=4) or tap("Abrir Rito Riba", wait=4); shot("n12-artista"); swipe(900); shot("n12-artista-2"); swipe(-1700, y=500); swipe(-1700, y=500)
+    for t in ("Álbuns", "Clipes", "Sobre"): tap(t, wait=3); shot("n12-artista-" + t[:3].replace("Á", "A"))
+    tap("Mais opções", wait=2); shot("n12-artista-mais"); back(); tap("Tocar", wait=5); shot("n13-mplayer"); tap("Clipe", wait=4); shot("n13-clipe"); tap("Música", wait=2); tap("Letra", wait=4); shot("n13-letra"); tap("Letra", wait=1); tap("A seguir", wait=3); shot("n13-fila"); tap("A seguir", wait=1); tap("Mais opções do player", wait=2); shot("n13-menu"); back(); sh("input keyevent 127"); time.sleep(2); back(); back(); aba(0, 4)
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):

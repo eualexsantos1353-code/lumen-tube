@@ -35,7 +35,7 @@ fun Context.vBadge(t: String): TextView = tText(t, 10.5f, 700, T.ACC, 1).apply {
 
 /** greeting or big title of a main screen, with its round buttons */
 fun Context.vTop(title: String, sub: String? = null, big: Boolean = true, vararg actions: View): LinearLayout = row {
-    padDp(18, 18, 18, 0); gravity = Gravity.TOP
+    padDp(18, 18, 18, 0); gravity = Gravity.TOP; clipChildren = false; clipToPadding = false
     put(col {
         if (sub != null && !big) put(tText(sub, 13f, 600, T.MUT, 1), MATCH, b = 2)
         put(tText(title, if (big) 27f else 23f, 800, lines = 2, tracking = -0.5f, lineHeight = 1.15f), MATCH)
