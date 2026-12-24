@@ -42,7 +42,7 @@ def back(): sh("input keyevent 4"); time.sleep(1.2)
 def start(mode, wait=6):
     if find("Wait"): tap("Wait")
     sh(f"am force-stop {PKG}"); act = (sh(f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {PKG}").strip().splitlines() or [f"{PKG}/com.github.libretube.Default"])[-1]
-    say("abrindo", act, sh(f"am start -n {act} --es tubio_demo {mode}")); time.sleep(wait)
+    say("abrindo", act, sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {act} --es tubio_demo {mode}")); time.sleep(wait)
 size = sh("wm size"); say(size)
 sh("settings put global hide_error_dialogs 1"); sh("settings put secure anr_show_background 0"); time.sleep(25)
 steps = []
@@ -762,24 +762,28 @@ def musica13():
 
 @step
 def volta13():
-    """Android throws the screen out while the app is in the background: what is there when the user comes back, in the three modes, the old way and the new one"""
+    """the user leaves for a while and comes back: little window, process thrown out, three modes; the old way and the new one"""
+    A = f"{PKG}/com.github.libretube.Default"
     def lk(u, w=5): sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{u}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(w)
-    def entra(): sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/com.github.libretube.Default")
-    for jeito in ("antigo", "novo"):
-        start("cheio", 8); sh(f"run-as {PKG} " + ("touch files/jeito_antigo" if jeito == "antigo" else "rm -f files/jeito_antigo"))
-        for m, como in ((0, "processo"), (0, "processo2"), (1, "processo"), (2, "processo")) if jeito == "antigo" else ((0, "tela"), (0, "processo"), (0, "processo2"), (1, "processo"), (2, "processo")):
-            for como in (como,):
-                start("cheio", 8); modo(m); sh("input tap 183 2213"); time.sleep(3)
-                if m == 0: lk("https://youtu.be/demo0000004", 7); sh("input keyevent 4"); time.sleep(2)
-                if como == "processo2": sh("input tap 359 2213"); time.sleep(3)
-                if m == 1: swipe(900); tap("Guzarish", wait=5); back()
-                sh("input keyevent 3"); time.sleep(4); espera = 100 if (m, como, jeito) == (0, "processo", "novo") else 5
-                if como != "tela": pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(2); novo = sh(f"pidof {PKG}").strip(); say("  derrubado:", pid, "->", novo or "nada")
-                time.sleep(espera); entra(); time.sleep(7); nm = f"v-{jeito}-{m}-{como}"; ok = cheia(nm); shot(nm); say("VOLTA", jeito, "modo", m, como, "OK" if ok else "VAZIA")
-                time.sleep(5); ok2 = cheia(nm + "b")
-                if not ok: shot(nm + "-depois"); say("   12 s depois:", "OK" if ok2 else "VAZIA")
-                sh("settings put global always_finish_activities 0"); sh(f"am force-stop {PKG}")
-    say(sh(f"run-as {PKG} cat shared_prefs/{PKG}_preferences.xml | grep -A40 vibe_blank | head -50"))
+    def entra(): sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {A}")
+    def medidas(): return " ".join(re.sub(r"\s+", " ", l.strip()).split("{")[1][:75] for l in sh(f"dumpsys activity {PKG}").splitlines() if re.search(r"app:id/(mainMotionLayout|tubioContent|fragment|bottomNav|container|playerMotionLayout)}", l))[:700]
+    def conta(j, n):
+        time.sleep(7); ok = cheia(f"{j}-{n}"); shot(f"v-{j}-{n}"); say("VOLTA", j, n, "OK" if ok else "VAZIA"); say("   ", medidas())
+        if not ok: time.sleep(6); say("   depois:", "OK" if cheia(f"{j}-{n}b") else "VAZIA"); shot(f"v-{j}-{n}-depois")
+    for j in ("antigo", "novo"):
+        start("cheio", 8); sh(f"run-as {PKG} " + ("touch files/jeito_antigo" if j == "antigo" else "rm -f files/jeito_antigo"))
+        def novo(m=0): sh(f"am force-stop {PKG}"); start("cheio", 8); modo(m); sh("input tap 183 2213"); time.sleep(2)
+        novo(); lk("https://youtu.be/demo0000004", 7); lk("https://youtu.be/demo0000004?t=87", 1); shot(f"v-{j}-link-antes"); conta(j, "link")
+        novo(); lk("https://youtu.be/demo0000004", 7); sh("input keyevent 3"); time.sleep(12); shot(f"v-{j}-janelinha"); entra(); conta(j, "grande-janelinha")
+        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(12); entra(); conta(j, "mini-janelinha")
+        novo(); lk("https://youtu.be/demo0000004", 7); back(); sh("input keyevent 3"); time.sleep(4); sh("input swipe 800 1900 540 2390 200"); time.sleep(14); entra(); conta(j, "mini-fechou")
+        for m, k in ((0, "pausado"), (0, "tocando"), (1, "musica"), (2, "podcast")):
+            novo(m)
+            if m == 0: lk("https://youtu.be/demo0000004", 7); back(); time.sleep(1)
+            if k == "pausado": sh("input keyevent 127"); time.sleep(1)
+            if m == 1: swipe(900); tap("Guzarish", wait=5); back()
+            sh("input keyevent 3"); time.sleep(5); pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(90 if (j, k) == ("novo", "pausado") else 4); entra(); say("  derrubado", pid, "->", sh(f"pidof {PKG}").strip()); conta(j, "morto-" + k)
+    say(subprocess.run(["adb", "logcat", "-d", "-s", "VibeVazia", "AndroidRuntime"], capture_output=True, text=True).stdout[-5000:])
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
