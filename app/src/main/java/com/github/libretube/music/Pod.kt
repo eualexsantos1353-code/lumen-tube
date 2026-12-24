@@ -391,7 +391,7 @@ object Pod {
     fun sleep(min: Int) { sleepAt = when (min) { 0 -> 0L; -1 -> -1L; else -> SystemClock.elapsedRealtime() + min * 60_000L }; bump() }
     fun sleepLabel(): String? = if (sleepAt == 0L) null else if (sleepAt < 0) "Dormir: pausa no fim do episódio" else { val s = ((sleepAt - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0); "Dormir: pausa em %d:%02d".format(s / 60, s % 60) }
 
-    private fun savePoint() { val e = ep ?: return; if (p != null && !TDemo.on && position > 5000 && p?.playbackState != Player.STATE_ENDED) PLib.point(if (e.sec == 0 && duration > 0) e.copy(sec = (duration / 1000).toInt()) else e, position, duration > 0 && position > duration - 20_000, quiet = playing) }
+    private fun savePoint() { val e = ep ?: return; if (p != null && position > 5000 && p?.playbackState != Player.STATE_ENDED) PLib.point(if (e.sec == 0 && duration > 0) e.copy(sec = (duration / 1000).toInt()) else e, position, duration > 0 && position > duration - 20_000, quiet = playing) }
 
     private fun kind(t: String): String? { val x = t.lowercase()
         return when { Regex("^(intro|abertura|vinheta|introdu)").containsMatchIn(x) -> "intro"; Regex("patroc|an[uú]ncio|publi|merchan|sponsor|apoio|jab[aá]").containsMatchIn(x) -> "sponsor"

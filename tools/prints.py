@@ -581,7 +581,7 @@ def pac12c():
     b = find("Avançar 15 segundos")
     for i in range(8):
         if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(.3)
-    tap("Capítulos", wait=2); shot("n16-pplayer-2"); tap("Capítulos", wait=1); tap("Velocidade 1x", wait=1); tap("Timer", wait=2); shot("n16-timer"); back(); tap("Tocar ou pausar o episódio", wait=2); back(); time.sleep(1)
+    tap("Capítulos", wait=2); shot("n16-pplayer-2"); tap("Capítulos", wait=1); tap("Velocidade 1x", wait=1); tap("Timer", wait=2); shot("n16-timer"); back(); sh("input keyevent 127"); time.sleep(2); back(); time.sleep(1)
     aba(0, 4); shot("n14-podcast"); rola("n14-podcast", 2)
     aba(4, 4); shot("n17-eu"); swipe(1100); shot("n17-eu-2")
     tap("Histórico", wait=4); shot("n17-historico"); tap("Podcast", wait=2); shot("n17-historico-pod"); back(); swipe(-1500, y=600); tap("Configurações", wait=4); shot("n18-config"); rola("n18-config", 5); back()
