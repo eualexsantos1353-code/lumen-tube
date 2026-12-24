@@ -1375,7 +1375,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         // opened from a card while another one was playing: what the card knows shows up at once
         com.github.libretube.ui.tubio.TPlay.item?.takeIf { shorts == null && it.url?.toID() == videoId && page.current?.url?.toID() != videoId }?.let {
             page.preview(videoId, it); showCover(false)
-        }
+        } ?: run { if (shorts == null && page.current?.url?.toID() != videoId) page.preview(videoId, page.next(videoId)) }
         if (shorts == null) binding.player.poster(page.current?.takeIf { it.url?.toID() == videoId }?.thumbnail)
         nextSheet?.dismissNow(); nextSheet = null
         playerController.sendCustomCommand(

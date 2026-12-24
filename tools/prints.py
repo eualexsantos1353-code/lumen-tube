@@ -650,6 +650,7 @@ def pac13():
     say("TRAVADO antes", toca()); back(); shot("q8-voltar"); back(); back(); sh("input tap 1200 540"); time.sleep(.3); sh("input tap 1200 540; input tap 1200 540; input tap 1200 540"); time.sleep(1); sh("input swipe 600 720 600 270 300"); sh("input swipe 1800 270 1800 720 300"); sh("input keyevent 62"); time.sleep(1); shot("q8-toques"); say("TRAVADO depois", toca())
     time.sleep(4); sh("input tap 1200 540; sleep 0.6; input tap 2208 945"); time.sleep(1); shot("q9-destravada"); time.sleep(4)
     back(); time.sleep(1); shot("q9-saiu-da-cheia"); back(); shot("q9-pequeno")
+    lk("https://youtu.be/demo0000003", 8); sh("input keyevent 127"); shot("q5-depois-do-link"); sh("input tap 330 1030"); time.sleep(5); shot("t1-canal")
     # comments with mobile data and no language package
     sh(f"pm clear {PKG}"); start("cheio", 12); sh("svc wifi disable"); time.sleep(6); say(sh("dumpsys connectivity | grep -m1 'Active default network'"), sh("dumpsys connectivity | grep -c NOT_METERED"))
     lk("https://youtu.be/demo0000097", 9); say("DADOS MOVEIS", toca()); sh("input keyevent 127"); shot("r1-dados"); tap("Descrição", exact=False, wait=2); shot("r2-descricao"); back(); tap("Abrir comentários", wait=3); shot("r3-comentarios")

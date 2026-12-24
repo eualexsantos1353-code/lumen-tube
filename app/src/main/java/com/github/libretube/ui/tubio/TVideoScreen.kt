@@ -211,6 +211,9 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
         } else watchHost.addView(details, FrameLayout.LayoutParams(MATCH, WRAP))
     }
 
+    /** the card of a video that is about to come, if it was on this page */
+    fun next(id: String): StreamItem? = (TQueue.items() + TSeq.after(item?.url?.toID()) + related).firstOrNull { it.url?.toID() == id }
+
     /** what is known before the page loads (it came with the card) */
     fun preview(id: String, i: StreamItem?) {
         val known = i?.takeIf { it.url?.toID() == id } ?: (if (TDemo.on) TDemo.card(id) else null) ?: StreamItem(url = id, title = "", thumbnail = "https://i.ytimg.com/vi/$id/hqdefault.jpg", duration = 1)
@@ -304,6 +307,8 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     fun failed() { if (related.isEmpty()) { nextBox.removeAllViews(); nextBox.put(c.tText("Aparece quando o vídeo abrir.", 13f, 600, T.MUT2), MATCH, l = 18, t = 8, b = 8) }; if (streams == null) { desc.text = "Aparece quando o vídeo abrir."; talk.text = desc.text }; commentsJob?.cancel(); progress(0, 0, false, false) }
 
     fun setStreams(videoId: String, s: Streams, relatedStreams: List<StreamItem>) {
+        // another video came by itself (the next one, a link): nothing of the one before stays, neither its title nor its seal
+        if (item?.url?.toID() != videoId) preview(videoId, next(videoId))
         streams = s
         val before = item
         val fresh = s.toStreamItem(videoId)
