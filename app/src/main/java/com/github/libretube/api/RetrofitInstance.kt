@@ -57,7 +57,7 @@ object RetrofitInstance {
      * e.g. be used for injecting authorization tokens to the client.
      */
     fun buildClient(headersAccessor: HeadersAccessor = { mapOf() }): OkHttpClient {
-        val httpClient = OkHttpClient().newBuilder()
+        val httpClient = OkHttpClient().newBuilder().addInterceptor(com.github.libretube.helpers.VOff.gate)
 
         // add provided headers to all requests
         httpClient.addInterceptor { interceptorChain ->

@@ -28,6 +28,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
     private fun closed() { VGuard.note("player fechou"); back.isEnabled = drive.opened || full.opened || pod.opened; mini() }
     /** Modo carro: over everything, the video stops */
     fun car() { shut(); a.runOnPlayerFragment { closeForMusic(); true }; back.remove(); a.onBackPressedDispatcher.addCallback(a, back); drive.open(); back.isEnabled = true; mini() }
+    /** "Modo sem internet" was turned on: a video that comes from the internet goes away */
+    fun closeOnline() { a.runOnPlayerFragment { if (!isOffline) closeForMusic(); true } }
     fun link(text: String) { TState.scope.launch { if (!a.isDestroyed) VLink.open(a, this@MHost, text) } }
 
     // mini player: one pill for the last thing that played, music or episode

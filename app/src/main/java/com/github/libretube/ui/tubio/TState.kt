@@ -63,7 +63,7 @@ object TState {
         }
         runCatching {
             downloaded = Database.downloadDao().getAll().filter { d -> d.downloadItems.isNotEmpty() && d.downloadItems.all { it.isFinished } }
-                .map { it.download.videoId }.toSet()
+                .map { it.download.videoId }.filter { !com.github.libretube.music.VClean.hidden(it) }.toSet()
         }
         runCatching { subscribed = SubscriptionHelper.getSubscriptionChannelIds().map { it.toID() }.toSet() }
         bump()
@@ -123,7 +123,7 @@ object TState {
         if (!on && id in now) TubioHidden.showVideo(id)
     }
 
-    /** "Não gostei" = "Não tenho interesse" (one of the two things that may be written to the account) */
+    /** "Não gostei" stays on this phone: it only changes what Início shows here */
     fun toggleDisliked(c: Context, item: StreamItem) {
         val id = item.url?.toID() ?: return
         val on = id !in disliked
@@ -134,8 +134,7 @@ object TState {
                 scope.launch(Dispatchers.IO) { runCatching { likedId(false)?.let { removeFrom(it, id) } } }
             }
             TubioHidden.hideVideo(item)
-            TubioAccount.sendFeedback(id, channel = false)
-            c.tToast("Vamos mostrar menos vídeos assim")
+            c.tToast("Marcado só neste celular")
         }
         bump()
     }
@@ -184,6 +183,7 @@ object TState {
             }
             in downloading -> c.tToast("Já está baixando")
             else -> {
+                if (com.github.libretube.music.VClean.back(id)) { c.tToast("Ainda estava aqui: voltou pros Downloads"); then(); return }
                 com.github.libretube.music.V.blocked()?.let { c.tToast(it); return }
                 downloading = downloading + id; bump(); then()
                 c.tToast("Baixando…")

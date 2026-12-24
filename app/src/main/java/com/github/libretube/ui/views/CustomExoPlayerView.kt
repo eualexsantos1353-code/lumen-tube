@@ -409,7 +409,7 @@ class CustomExoPlayerView(
         val duration = player?.duration?.div(1000) ?: return
         if (duration < 0) return
 
-        val durationWithoutSegments = duration - playerViewModel?.segments?.value.orEmpty().sumOf {
+        val durationWithoutSegments = duration - playerViewModel?.segments?.value.orEmpty().filter { it.actionType == "skip" && com.github.libretube.util.VSkip.mode(it.category) == 0 }.sumOf {
             val (start, end) = it.segmentStartAndEnd
             end.toDouble() - start.toDouble()
         }.toLong()

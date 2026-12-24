@@ -118,6 +118,8 @@ object MLib {
     /** songs the user asked to download; the file itself is in the app's own downloads */
     val downloads: Map<String, Song> get() = dlCache ?: readLocal("downloads", emptyMap<String, Song>()).also { dlCache = it }
     private fun saveDownloads(m: Map<String, Song>) { dlCache = m; local.edit().putString("downloads", json.encodeToString(m)).apply(); bump() }
+    fun take(id: String) = saveDownloads(downloads - id)
+    fun give(s: Song) = saveDownloads(downloads + (s.id to s))
     fun downloaded(id: String) = id in downloads && id in TState.downloaded
     fun waiting(id: String) = id in downloads && id !in TState.downloaded
 

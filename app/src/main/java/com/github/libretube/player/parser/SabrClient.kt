@@ -204,7 +204,7 @@ class SabrClient private constructor(
     private val partialSegments = mutableMapOf<Int, Segment>()
 
     /** HTTP Client for requesting UMP data. */
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .addHeader("Content-Type", CONTENT_TYPE)

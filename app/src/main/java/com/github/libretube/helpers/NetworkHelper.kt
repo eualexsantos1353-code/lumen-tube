@@ -10,6 +10,7 @@ object NetworkHelper {
      * Detect whether network is available
      */
     fun isNetworkAvailable(context: Context): Boolean {
+        if (VOff.on) return false // VIBE: "Modo sem internet"
         // In case we are using a VPN, we return true since we might be using reverse tethering
         val connectivityManager = context.getSystemService<ConnectivityManager>() ?: return false
 

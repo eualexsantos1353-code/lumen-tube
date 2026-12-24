@@ -67,10 +67,13 @@ class HomeFragment : TScreen() {
         if (subs.videoFeed.value == null) subs.fetchFeed(ctx, FeedRefresh.Automatically)
         TubioHidden.changed.observe(viewLifecycleOwner) { relearn() }
         TState.refresh()
+        off = com.github.libretube.music.VOffPage(ctx, viewLifecycleOwner.lifecycleScope, -1) { draw() }
         load(false)
+        com.github.libretube.helpers.VOff.changed.observe(viewLifecycleOwner) { if (off.on != wasOff) { subs.fetchFeed(ctx, FeedRefresh.Automatically); load(false) } }
     }
+    private lateinit var off: com.github.libretube.music.VOffPage; private var wasOff = false
 
-    override fun onResume() { super.onResume(); loadContinue() }
+    override fun onResume() { super.onResume(); loadContinue(); if (off.on) off.load() }
 
     override fun onRefresh() {
         subs.fetchFeed(ctx, FeedRefresh.All)
@@ -84,6 +87,8 @@ class HomeFragment : TScreen() {
     }
 
     private fun load(force: Boolean) {
+        wasOff = off.on
+        if (wasOff) { off.load(); refresh?.isRefreshing = false; draw(); return }
         if (loading) return
         loading = true
         viewLifecycleOwner.lifecycleScope.launch {
@@ -137,6 +142,7 @@ class HomeFragment : TScreen() {
 
     private fun draw() {
         val l = list ?: return
+        if (off.on) { l.show(listOf<TItem>(TItem.Block(header)) + off.home()); return }
         val out = mutableListOf<TItem>(TItem.Block(header))
         contShown = continuing
         if (continuing.isNotEmpty()) { contRow.show(continuing.size); out += TItem.Block(contSec) }

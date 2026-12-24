@@ -87,13 +87,17 @@ class MusicHomeFragment : MScreen() {
         MLib.changed.observe(viewLifecycleOwner) { draw() }
         TNotices.changed.observe(viewLifecycleOwner) { news() }
         PLib.changed.observe(viewLifecycleOwner) { news() }
+        off = VOffPage(ctx, viewLifecycleOwner.lifecycleScope, 1) { draw() }
         load(false)
+        com.github.libretube.helpers.VOff.changed.observe(viewLifecycleOwner) { if (off.on != wasOff) load(false) }
     }
+    private lateinit var off: VOffPage; private var wasOff = false
     override fun onRefresh() = load(true)
 
     private fun seeds() = ((if (TDemo.on && !TDemo.empty) MDemo.recent else MLib.recent) + MLib.saved.likes + MApi.account.recentRow?.second.orEmpty() + MApi.account.likes).distinctBy { it.id }
     private fun load(force: Boolean) {
-        job?.cancel()
+        job?.cancel(); wasOff = off.on
+        if (wasOff) { off.load(); refresh?.isRefreshing = false; draw(); return }
         // each part comes by itself; one that fails just isn't there
         job = viewLifecycleOwner.lifecycleScope.launch {
             launch { tTry { MApi.explore(force) }.getOrNull()?.let { ex = it; draw() } }
@@ -134,6 +138,7 @@ class MusicHomeFragment : MScreen() {
     private var heroOf = ""
     private fun draw() {
         if (list == null) return
+        if (off.on) { news(); list?.light(null); list?.show(listOf<TItem>(TItem.Block(top)) + off.home()); return }
         news(); (mix.ifEmpty { tops }).let { l -> val k = l.firstOrNull()?.id.orEmpty() + mix.size; if (k != heroOf || hero.childCount == 0) { heroOf = k; drawHero() } }
         val acc = MApi.account
         val out = mutableListOf<TItem>(TItem.Block(top), TItem.Block(hero))
@@ -170,6 +175,7 @@ class MusicSearchFragment : MScreen() {
     private var hot: List<Song> = emptyList()
 
     override fun build() {
+        off = VOffPage(ctx, viewLifecycleOwner.lifecycleScope, -1) { draw() }; com.github.libretube.helpers.VOff.changed.observe(viewLifecycleOwner) { if (off.on != wasOff) look(0) }
         more = VFind(ctx) { draw() }; field = MField(ctx, "Música, vídeo ou podcast") { if (it != q) { q = it; last = it; look(450) } }
         chips = TChips(ctx, round = true) { i -> val had = more.videos != null || more.shows != null; cat = cats[i]; if (cat in others && had) { list?.scrollToPosition(0); draw() } else look(0) }
         header = ctx.col { put(ctx.vTop("Pesquisar", null, true), MATCH); put(field, MATCH, 52, l = 18, t = 14, r = 18); put(chips, MATCH) }
@@ -180,8 +186,9 @@ class MusicSearchFragment : MScreen() {
         if (MHost.focusSearch) { MHost.focusSearch = false; field.postDelayed({ if (list != null) field.showKeys() }, 350) }
         draw()
     }
+    private lateinit var off: VOffPage; private var wasOff = false
     private fun look(ms: Long) {
-        job?.cancel()
+        job?.cancel(); wasOff = off.on; if (wasOff) { draw(); return }
         if (q.length < 2) { found = null; more.clear(); busy = false; draw(); return }
         busy = true; failed = false; draw()
         job = viewLifecycleOwner.lifecycleScope.launch {
@@ -193,6 +200,7 @@ class MusicSearchFragment : MScreen() {
     }
     private fun used() { PLib.searched(false, q); field.hideKeys() }
     private fun draw() {
+        if (off.on) { chips.visibility = View.GONE; list?.show(listOf<TItem>(TItem.Block(header)) + off.search(q)); return }
         val out = mutableListOf<TItem>(TItem.Block(header)); val f = found; val whole = cat == "Tudo"
         chips.visibility = if (q.length < 2) View.GONE else View.VISIBLE
         when {

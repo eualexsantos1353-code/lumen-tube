@@ -82,6 +82,8 @@ class TrendsFragment : TScreen() {
             put(chips, MATCH)
         }
         skeleton = TSkeleton(ctx)
+        off = com.github.libretube.music.VOffPage(ctx, viewLifecycleOwner.lifecycleScope, -1) { draw() }; off.on.let { wasOff = it; input.hint = if (it) "Buscar nos seus downloads" else "Buscar vídeo, música ou podcast" }
+        com.github.libretube.helpers.VOff.changed.observe(viewLifecycleOwner) { if (off.on != wasOff) { wasOff = off.on; input.hint = if (wasOff) "Buscar nos seus downloads" else "Buscar vídeo, música ou podcast"; if (query.isNotBlank()) search(query, 0) else load(true) } }
         drawChips()
         TubioHidden.changed.observe(viewLifecycleOwner) { draw() }
         load(false)
@@ -91,6 +93,7 @@ class TrendsFragment : TScreen() {
 
     override fun onRefresh() { if (query.isNotBlank()) search(query, 0) else load(true) }
 
+    private lateinit var off: com.github.libretube.music.VOffPage; private var wasOff = false
     private fun drawChips() = if (query.isNotEmpty()) chips.set(kinds.map { it.first }, kinds.map { it.second }, kind) else chips.set(cats.map { if (it.label == "Em alta") "Tudo" else it.label }, cats.map { it.icon }, cats.indexOfFirst { it.label == cat }.coerceAtLeast(0))
 
     private fun showKeyboard() {
@@ -115,6 +118,7 @@ class TrendsFragment : TScreen() {
 
     private fun load(force: Boolean) {
         job?.cancel()
+        if (off.on) { off.load(); refresh?.isRefreshing = false; draw(); return }
         items = null; draw()
         job = viewLifecycleOwner.lifecycleScope.launch {
             val l = tTry { TData.category(cat, force) }.getOrDefault(emptyList())
@@ -156,6 +160,7 @@ class TrendsFragment : TScreen() {
 
     private fun search(q: String, wait: Long) {
         job?.cancel()
+        if (off.on) { refresh?.isRefreshing = false; draw(); return }
         job = viewLifecycleOwner.lifecycleScope.launch {
             if (wait > 0) delay(wait)
             found.ask(this, q); draw()
@@ -165,7 +170,7 @@ class TrendsFragment : TScreen() {
     /** last searches when the field is empty, YouTube's suggestions while typing */
     private fun suggest() {
         suggJob?.cancel()
-        if (!input.hasFocus()) { hideSuggestions(); return }
+        if (!input.hasFocus() || off.on) { hideSuggestions(); return }
         val q = query
         suggJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(if (q.isEmpty()) 0 else 200)
@@ -195,6 +200,8 @@ class TrendsFragment : TScreen() {
 
     private fun draw() {
         val l = list ?: return
+        chips.isVisible = !off.on; if (off.on) sugg.isVisible = false
+        if (off.on) { l.show(listOf<TItem>(TItem.Block(header)) + off.search(query)); return }
         val out = mutableListOf<TItem>(TItem.Block(header))
         val searching = query.isNotEmpty()
         if (searching) { drawFound(out); l.show(out); return }

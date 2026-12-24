@@ -1,5 +1,6 @@
 package com.github.libretube
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
@@ -31,6 +32,7 @@ class LibreTubeApp : Application() {
         /**
          * Set the api and the auth api url
          */
+        com.github.libretube.helpers.VOff.install()
         ImageHelper.initializeImageLoader(this)
 
         /**
@@ -43,6 +45,7 @@ class LibreTubeApp : Application() {
         // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
         com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
         com.github.libretube.music.VNews.schedule(this)
+        com.github.libretube.ui.tubio.TState.scope.launch { kotlinx.coroutines.delay(6000); runCatching { com.github.libretube.music.VClean.run() } }
         // Início always opens on "Tudo": a category picked days ago must not take the place of the recommendations
         PreferenceHelper.putString("tubio_home_tab", "")
         // get the TV player script ready in the background, so that playing with the account starts quickly

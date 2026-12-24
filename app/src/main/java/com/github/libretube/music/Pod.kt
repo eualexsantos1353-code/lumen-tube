@@ -63,7 +63,7 @@ class PPage(val show: Show, val desc: String, val eps: List<Episode>)
 
 /** the open catalog of Apple Podcasts (no key, no login) and the RSS of each program */
 object PApi {
-    private val http by lazy { OkHttpClient.Builder().callTimeout(40, java.util.concurrent.TimeUnit.SECONDS).build() }
+    private val http by lazy { OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).callTimeout(40, java.util.concurrent.TimeUnit.SECONDS).build() }
     private const val UA = "Vibe/1.0 (Android; podcast)"
     /** the categories of the prototype -> Apple's genre numbers */
     val cats = listOf("Comédia" to 1303, "Esportes" to 1545, "Notícias" to 1489, "Tecnologia" to 1318, "Crime real" to 1488, "Negócios" to 1321, "Saúde" to 1512, "História" to 1487)
@@ -134,6 +134,27 @@ object PApi {
         pages[s.id] = SystemClock.elapsedRealtime() to p
         while (pages.size > 40) pages.remove(pages.keys.first())
         return p
+    }
+
+    /** only the beginning of a feed: who it is, without reading hundreds of episodes */
+    suspend fun face(url: String): Show = withContext(Dispatchers.IO) {
+        if (TDemo.on) { if ("fora" in url) error("HTTP 404"); val s = PDemo.shows.getOrNull(url.hashCode().mod(4))!!; return@withContext s.copy(id = "rss:" + url.hashCode(), feed = url) }
+        fun ask(u: String) = http.newCall(Request.Builder().url(u).header("User-Agent", UA).build()).execute()
+        val u = url.trim().replace(" ", "%20")
+        (runCatching { ask(u) }.getOrElse { if (u.startsWith("http://", true)) ask("https://" + u.substring(7)) else throw it }).use { r ->
+            if (!r.isSuccessful) error("HTTP ${r.code}")
+            val x = android.util.Xml.newPullParser().apply { setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false); setInput(r.body!!.byteStream(), null) }
+            runCatching { x.setProperty("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
+            var t = ""; var a = ""; var img: String? = null; var feed = false
+            while (true) { val e = x.next(); if (e == XmlPullParser.END_DOCUMENT) break; if (e != XmlPullParser.START_TAG) continue
+                when (x.name) { "item" -> break; "rss", "channel" -> feed = true
+                    "title" -> { val v = runCatching { x.nextText() }.getOrDefault("").trim(); if (t.isEmpty()) t = v }
+                    "itunes:author" -> { val v = runCatching { x.nextText() }.getOrDefault("").trim(); if (a.isEmpty()) a = v }
+                    "itunes:image" -> img = x.getAttributeValue(null, "href") ?: img
+                    "url" -> { val v = runCatching { x.nextText() }.getOrDefault("").trim(); if (img == null && v.startsWith("http")) img = v } } }
+            if (!feed || t.isEmpty()) error("não é um podcast")
+            Show("rss:" + java.math.BigInteger(1, java.security.MessageDigest.getInstance("MD5").digest(VOpml.key(url).toByteArray())).toString(16), t, a, img, u)
+        }
     }
 
     private val dates = listOf("EEE, dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, dd MMM yyyy HH:mm Z", "dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy")
@@ -222,6 +243,8 @@ object PLib {
         c.tToast(if (on) "Seguindo ${s.title} neste celular" else "Você deixou de seguir ${s.title}")
         if (on) VNews.schedule(c, first = "p" + s.id)
     }
+    /** programs brought from another app. They come in quietly: what is already out isn't news */
+    fun followAll(c: Context, l: List<Show>) { val has = follows.map { it.id }.toSet(); val n = l.filter { it.id !in has }; save(n.map { it.copy(notify = true, auto = V.autoPod) } + follows); n.forEach { VNews.schedule(c, first = "p" + it.id) } }
     fun autoAll(on: Boolean) { V.autoPod = on; save(follows.map { it.copy(auto = on) }) }
     fun update(s: Show) = save(follows.map { if (it.id == s.id) s else it })
 
@@ -229,6 +252,7 @@ object PLib {
     val heard: List<PHeard> get() = heardCache ?: read("heard", emptyList<PHeard>()).also { heardCache = it }
     fun at(id: String): PHeard? = heard.firstOrNull { it.ep.id == id }
     fun point(e: Episode, ms: Long, done: Boolean = false, quiet: Boolean = false) {
+        if (done || ms > 15_000) VClean.episode(e.id, done)
         // history off: only what is still in the middle is kept, to go on from the same point
         if (done && !V.histPod) { val x = heard.filter { it.ep.id != e.id }; heardCache = x; local.edit().putString("heard", json.encodeToString(x)).apply(); if (!quiet) bump(); return }
         val l = (listOf(PHeard(e.copy(desc = e.desc.take(400)), ms, System.currentTimeMillis(), done)) + heard.filter { it.ep.id != e.id }).take(150)
@@ -248,6 +272,9 @@ object PLib {
     private fun saveDl(m: Map<String, PDown>) { dl = m; write("downloads", m) }
     private val dir get() = File(LibreTubeApp.instance.getExternalFilesDir(null) ?: LibreTubeApp.instance.filesDir, "podcasts").apply { mkdirs() }
     fun fileOf(id: String) = File(dir, java.math.BigInteger(1, java.security.MessageDigest.getInstance("MD5").digest(id.toByteArray())).toString(16) + ".mp3")
+    /** out of the list, but the file stays (see [VClean]) */
+    fun take(id: String) = saveDl(downloads - id)
+    fun give(d: PDown) = saveDl(downloads - d.ep.id + (d.ep.id to d))
     fun usedBytes() = downloads.values.filter { !it.ep.yt }.sumOf { bytes(it.ep.id) }
     fun bytes(id: String) = fileOf(id).let { f -> f.length().takeIf { it > 0 } ?: File(f.path + ".part").length() }
 
@@ -263,6 +290,7 @@ object PLib {
     fun file(c: Context, id: String): File? = fileOf(id).takeIf { id in downloads && it.length() > 0 && progress(c, id) == 100 }
 
     fun download(c: Context, e: Episode, quiet: Boolean = false): Boolean {
+        if (VClean.back(e.id)) { if (!quiet) c.tToast("Ainda estava aqui: voltou pros Downloads"); return true }
         V.blocked()?.let { if (!quiet || "limite" in it) c.tToast(it); return false }
         if (e.yt) { saveDl(downloads + (e.id to PDown(e, -1))); MLib.download(c, listOf(Song(e.id, e.title, e.showTitle, sec = e.sec, art = e.art, video = true))); return true }
         val busy = PodDl.now != null && PodDl.now != e.id
@@ -313,6 +341,13 @@ object Pod {
     private var cuts: List<Triple<String, Long, Long>> = emptyList()
     private val jumped = HashSet<Long>()
 
+    /** the sound comes from this phone */
+    var saved = false; private set
+    private val quiet = VQuiet()
+    /** how much time the cut silences saved since this episode was opened */
+    var cutMs = 0L; private set
+    fun cutSay(): String? { val s = cutMs / 1000; return if (s < 1 || quiet.level == 0) null else "Silêncios cortados: " + (if (s < 60) "$s s" else "${s / 60} min") + " a menos até aqui" }
+
     val position: Long get() = p?.currentPosition ?: startMs
     val duration: Long get() = p?.duration?.takeIf { it > 0 } ?: ((ep?.sec ?: 0) * 1000L)
     val playing get() = p?.isPlaying == true
@@ -320,14 +355,14 @@ object Pod {
     fun play(e: Episode, from: String) {
         if (e.id == ep?.id && p != null) { if (!wanted) resume(); return }
         val file = if (TDemo.on) null else PLib.file(app, e.id)
-        if (file == null && !(e.yt && MLib.downloaded(e.id)) && !NetworkHelper.isNetworkAvailable(app) && !TDemo.on) { app.tToast("Sem internet: esse episódio não está baixado"); return }
+        if (file == null && !(e.yt && MLib.downloaded(e.id)) && com.github.libretube.helpers.VOff.none) { app.tToast("Sem internet: esse episódio não está baixado"); return }
         savePoint(); drop()
-        ep = e; this.from = from; marks = e.marks; cuts = emptyList(); jumped.clear(); wanted = true; loading = true; Now.pod = true
+        ep = e; this.from = from; marks = e.marks; cuts = emptyList(); jumped.clear(); wanted = true; loading = true; Now.pod = true; cutMs = 0; saved = file != null || e.yt && MLib.downloaded(e.id)
         Mus.yieldTo(); PLib.queue.let { q -> if (q.any { it.id == e.id }) PLib.queue = q.filter { it.id != e.id } }
         val old = PLib.at(e.id); startMs = if (old == null || old.done) 0 else (old.ms - 2000).coerceAtLeast(0)
         Mus.wakeService(); bump()
         job = scope.launch {
-            val x = ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Vibe/1.0"))))
+            val x = ExoPlayer.Builder(app, quiet.renderers(app)).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Vibe/1.0"))))
                 .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).setSeekBackIncrementMs(15_000).setSeekForwardIncrementMs(15_000).build()
             try {
                 if (Sound.session != 0) x.setAudioSessionId(Sound.session)
@@ -337,7 +372,7 @@ object Pod {
                 else x.setMediaItem(MediaItem.Builder().setMediaId(e.id).setUri(if (TDemo.on) "asset:///demo/v.mp4".toUri() else file?.toUri() ?: e.url.toUri()).setMediaMetadata(meta).build())
                 if (TDemo.on) { x.repeatMode = Player.REPEAT_MODE_ONE; x.volume = 0f }
             } catch (c: CancellationException) { x.release(); throw c } catch (c: Exception) { x.release(); fail(); return@launch }
-            x.addListener(listener); x.skipSilenceEnabled = V.skipSilence; x.playbackParameters = PlaybackParameters(speed)
+            x.addListener(listener); quiet.level = V.cutOf(e.showId); quiet.taken(); x.skipSilenceEnabled = quiet.level > 0; x.playbackParameters = PlaybackParameters(speed)
             if (!TDemo.on) x.seekTo(startMs)
             p = x; x.playWhenReady = wanted; x.prepare(); Sound.apply()
             Mus.service?.attach(); tick(); bump()
@@ -363,8 +398,8 @@ object Pod {
     }
     private fun ended() {
         val e = ep ?: return
-        PLib.point(e, 0, done = true); VStats.episode()
-        if (sleepAt < 0) { sleepAt = 0; wanted = false; app.tToast("Dormir: episódio terminou"); return }
+        PLib.point(e, 0, done = true); VStats.episode(); TState.scope.launch { runCatching { VClean.run() } }
+        if (sleepAt < 0) { slept("Dormir: episódio terminou"); return }
         val n = PLib.queue.firstOrNull()
         if (n != null) play(n, "Fila") else { wanted = false; p?.pause(); p?.seekTo(0) }
     }
@@ -374,19 +409,43 @@ object Pod {
     fun resume() {
         val e = ep ?: PLib.going.firstOrNull()?.ep ?: return
         val x = p ?: run { ep = null; play(e, from); return }
-        wanted = true; Now.pod = true; Mus.yieldTo(); Mus.wakeService(); if (x.playbackState == Player.STATE_ENDED) x.seekTo(0); x.play(); Mus.service?.attach(); tick(); bump()
+        wanted = true; Now.pod = true; Sound.apply(); Mus.yieldTo(); Mus.wakeService(); if (x.playbackState == Player.STATE_ENDED) x.seekTo(0); x.play(); Mus.service?.attach(); tick(); bump()
     }
     fun yieldTo() { if (wanted) pause() }
-    fun seek(ms: Long) { p?.seekTo(ms.coerceIn(0, duration.coerceAtLeast(0))); savePoint(); bump() }
+    fun seek(ms: Long) { p?.seekTo(ms.coerceIn(0, duration.coerceAtLeast(0))); if (sleepAt == -2L) chapter(); savePoint(); bump() }
     fun seekBy(s: Int) = seek(position + s * 1000L)
     fun next() { val n = PLib.queue.firstOrNull(); if (n == null) app.tToast("A fila de episódios está vazia") else play(n, "Fila") }
     fun speed(v: Float) { speed = v; p?.playbackParameters = PlaybackParameters(v); bump() }
-    fun applySilence() { p?.skipSilenceEnabled = V.skipSilence }
+    fun applySilence() { val n = V.cutOf(ep?.showId); if (n == quiet.level) return; quiet.level = n; p?.skipSilenceEnabled = false; p?.skipSilenceEnabled = n > 0; bump() }
 
+    // ---- timer: 0 off, > 0 when it stops, -1 at the end of the episode, -2 at the end of the chapter
     var sleepAt = 0L; private set
-    val sleepOpts = listOf(0, 5, 10, 15, 30)
-    fun sleep(min: Int) { sleepAt = when (min) { 0 -> 0L; -1 -> -1L; else -> SystemClock.elapsedRealtime() + min * 60_000L }; bump() }
-    fun sleepLabel(): String? = if (sleepAt == 0L) null else if (sleepAt < 0) "Dormir: pausa no fim do episódio" else { val s = ((sleepAt - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0); "Dormir: pausa em %d:%02d".format(s / 60, s % 60) }
+    var sleepMin = 0; private set
+    private var chapEnd = 0L; private var stopped = 0L
+    private fun chapter() { chapEnd = marks.firstOrNull { it.sec * 1000L > position + 1000 }?.let { it.sec * 1000L } ?: duration }
+    fun sleep(min: Int) {
+        sleepMin = min; stopped = 0; if (min == -2) chapter()
+        sleepAt = when (min) { 0 -> 0L; -1, -2 -> min.toLong(); else -> SystemClock.elapsedRealtime() + min * 60_000L }
+        volume(1f); listen(); tick(); bump()
+    }
+    /** real time until it stops */
+    private fun left(): Long = when { sleepAt > 0 -> sleepAt - SystemClock.elapsedRealtime(); sleepAt == -1L -> ((duration - position) / speed).toLong(); sleepAt == -2L -> ((chapEnd - position) / speed).toLong(); else -> Long.MAX_VALUE }
+    private fun volume(v: Float) { p?.let { if (!TDemo.on && it.volume != v) it.volume = v } }
+    fun sleepSay() = when { sleepAt > 0 -> "Para em ${maxOf(1, (left() + 59_999) / 60_000)} minutos."; sleepAt == -1L -> "Para no fim do episódio."; sleepAt == -2L -> "Para no fim do capítulo."; else -> "" }
+    fun sleepShort(): String? = when { sleepAt == 0L -> null; sleepAt < 0 -> "No fim"; else -> "${maxOf(1, (left() + 59_999) / 60_000)} min" }
+    fun sleepLabel(): String? = if (sleepAt == 0L) null else if (sleepAt == -1L) "Dormir: pausa no fim do episódio" else if (sleepAt == -2L) "Dormir: pausa no fim do capítulo" else { val s = (left() / 1000).coerceAtLeast(0); "Dormir: pausa em %d:%02d".format(s / 60, s % 60) }
+    /** it stopped by itself: for one minute the phone still notices if it is shaken */
+    private fun slept(t: String) {
+        sleepAt = 0; pause(); volume(1f); stopped = SystemClock.elapsedRealtime(); app.tToast(t); listen()
+        if (V.sleepShake) { runCatching { app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "vibe:sacudir").acquire(62_000) }; handler.postDelayed({ if (SystemClock.elapsedRealtime() - stopped >= 60_000) { stopped = 0; listen() } }, 60_500) }
+    }
+    private val shake = VShake { shook() }
+    fun listen() = shake.set(V.sleepShake && (sleepAt != 0L || stopped != 0L))
+    private fun shook() {
+        val now = SystemClock.elapsedRealtime()
+        if (sleepAt != 0L) { if (left() > 60_000) return; sleepAt = if (sleepAt > 0) sleepAt + 300_000 else now + 300_000; sleepMin = 5; volume(1f); app.tToast("Mais 5 minutos"); bump() }
+        else if (stopped != 0L && now - stopped < 60_000) { stopped = 0; resume(); sleepAt = now + 300_000; sleepMin = 5; app.tToast("Mais 5 minutos"); listen(); tick(); bump() }
+    }
 
     private fun savePoint() { val e = ep ?: return; if (p != null && position > 5000 && p?.playbackState != Player.STATE_ENDED) PLib.point(if (e.sec == 0 && duration > 0) e.copy(sec = (duration / 1000).toInt()) else e, position, duration > 0 && position > duration - 20_000, quiet = playing) }
 
@@ -398,7 +457,9 @@ object Pod {
         private var last = 0L
         override fun run() {
             val x = p ?: return; val now = SystemClock.elapsedRealtime()
-            if (sleepAt > 0 && now >= sleepAt) { sleepAt = 0; pause(); app.tToast("Dormir: podcast pausado") }
+            if (sleepAt > 0 && now >= sleepAt || sleepAt == -2L && chapEnd in 1..x.currentPosition + 150) slept("Dormir: podcast pausado")
+            else if (sleepAt != 0L) volume(if (V.sleepFade && x.isPlaying) (left() / 60_000f).coerceIn(.04f, 1f) else 1f)
+            quiet.taken().let { n -> if (n > 0) cutMs += n * 1000 / (x.audioFormat?.sampleRate?.takeIf { it > 0 } ?: 44_100) }
             if (x.isPlaying) {
                 VStats.tick()
                 val at = x.currentPosition
@@ -411,7 +472,7 @@ object Pod {
             if (wanted || x.isPlaying) handler.postDelayed(this, 400)
         }
     }
-    fun stop() { savePoint(); wanted = false; drop(); ep = null; sleepAt = 0; Now.pod = false; bump() }
+    fun stop() { savePoint(); wanted = false; drop(); ep = null; sleepAt = 0; stopped = 0; listen(); Now.pod = false; Sound.apply(); bump() }
 }
 
 /** example programs for the screenshots of the test build */

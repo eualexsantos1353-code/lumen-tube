@@ -49,7 +49,7 @@ object VSleep {
     fun label(): String? = when {
         live -> "Para em ${maxOf(1, (until - SystemClock.elapsedRealtime() + 59_999) / 60_000)} min"
         Now.active && !Now.pod && Mus.sleepAt != 0L -> if (Mus.sleepAt < 0) "No fim da música" else "Para em " + Mus.sleepLabel().removePrefix("faltam ")
-        Now.active && Now.pod && Pod.sleepAt != 0L -> if (Pod.sleepAt < 0) "No fim do episódio" else "Ligado"
+        Now.active && Now.pod && Pod.sleepAt != 0L -> if (Pod.sleepAt == -2L) "No fim do capítulo" else if (Pod.sleepAt < 0) "No fim do episódio" else Pod.sleepSay().trimEnd('.')
         else -> null
     }
     fun off() { job?.cancel(); job = null; if (Mus.sleepAt != 0L) Mus.sleep(0); if (Pod.sleepAt != 0L) Pod.sleep(0) }

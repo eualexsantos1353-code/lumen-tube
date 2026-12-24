@@ -80,9 +80,10 @@ object Mus {
     /** the clip lasts differently from the song: once the clip was opened, its own sound plays on both sides */
     var clipSound = false; private set
     var atEnd = false; private set
-    val offline: Boolean get() = !NetworkHelper.isNetworkAvailable(app) && !TDemo.on
+    val offline: Boolean get() = com.github.libretube.helpers.VOff.none
+    val saved: Boolean get() = cur?.saved == true
 
-    private class Deck(val song: Song, val source: String, val p: ExoPlayer, val saved: Boolean)
+    private class Deck(val song: Song, val source: String, val p: ExoPlayer, val saved: Boolean, /** real size of the file, when it is one of ours */ val bytes: Long = 0)
     private var cur: Deck? = null
     private var ready: Deck? = null
     private var readyFor: String? = null
@@ -103,7 +104,7 @@ object Mus {
 
     /** the video side pauses when music starts, and the other way around */
     var onStart: () -> Unit = {}
-    private fun starting() { Now.pod = false; Pod.yieldTo(); onStart() }
+    private fun starting() { if (Now.pod) { Now.pod = false; Sound.apply() }; Pod.yieldTo(); onStart() }
     /** the podcast started: only one thing plays at a time */
     fun yieldTo() { onStart(); if (wanted) pause() }
     fun wakeService() { service ?: startService() }
@@ -307,7 +308,8 @@ object Mus {
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
         if (ms > 0) p.seekTo(ms)
         p.prepare()
-        return Deck(s, source, p, file != null)
+        val size = if (file != null && !s.local) withContext(Dispatchers.IO) { runCatching { java.io.File(file.toUri().path!!).length() }.getOrDefault(0L) } else 0L
+        return Deck(s, source, p, file != null, size)
     }
 
     /** [d] becomes the sound; the old one fades out over [fade] ms (0 = a very short one, so it never clicks) */
@@ -360,6 +362,26 @@ object Mus {
     private fun fadeFor() = if (clipMode || inOrder || repeat == 2 || sleepAt < 0) 0L else V.crossfade * 1000L
 
     private fun upcoming(): Song? = when { repeat == 2 -> null; index < queue.size - 1 -> queue[index + 1]; repeat == 1 && queue.size > 1 -> queue[0]; else -> null }
+
+    /** where the sound comes from and what it is, read from the sound itself; what it doesn't tell stays null */
+    class Source(val from: String, val format: String?, val rate: String?, val bits: String?, val hertz: String?, val said: String) {
+        val short get() = listOfNotNull(from, listOfNotNull(format?.substringBefore(","), rate ?: bits).joinToString(" ").ifEmpty { null }).joinToString(" · ")
+    }
+    fun source(): Source? {
+        val d = cur ?: return null; val f = d.p.audioFormat
+        val from = when { d.song.local -> "Arquivo do celular"; d.saved -> "Baixada"; d.source != d.song.id -> "Clipe do YouTube"; else -> "YouTube Music" }
+        val none = androidx.media3.common.Format.NO_VALUE; val m = f?.sampleMimeType.orEmpty()
+        val name = when { m == "audio/opus" -> "Opus"; m == "audio/mp4a-latm" -> "AAC"; m == "audio/flac" -> "FLAC, sem perda"; m == "audio/alac" -> "ALAC, sem perda"; m.startsWith("audio/mpeg") -> "MP3"; m == "audio/vorbis" -> "Vorbis"; m == "audio/raw" -> "WAV, sem perda"; "ac3" in m || "ac4" in m -> "Dolby"; else -> null }
+        val whole = "sem perda" in name.orEmpty(); val dur = d.p.duration
+        // a file of ours has nothing but the sound: its size over its length is the real average
+        val real = if (d.bytes > 0 && dur > 1000) d.bytes * 8000 / dur else 0L
+        val told = f?.let { if (it.averageBitrate != none) it.averageBitrate else it.bitrate }?.takeIf { it > 0 }?.toLong() ?: 0L
+        val bps = if (whole) 0L else if (real > 0) real else told
+        val bits = if (!whole) null else when (f?.pcmEncoding) { C.ENCODING_PCM_16BIT -> "16 bits"; C.ENCODING_PCM_24BIT -> "24 bits"; C.ENCODING_PCM_32BIT -> "32 bits"; else -> null }
+        val hz = f?.sampleRate?.takeIf { it > 0 }?.let { (if (it % 1000 == 0) "${it / 1000}" else "%.1f".format(java.util.Locale.US, it / 1000f).replace(".", ",")) + " kHz" }
+        val said = if (name == null) "O áudio não informou o formato nem a taxa. Por isso o Vibe não mostra número." else if (bps == 0L) "Lido do próprio áudio que está tocando." else if (real > 0) "Lido do próprio arquivo. A taxa é a média dele." else if (d.saved) "Lido do próprio arquivo que está tocando." else "Lido do próprio áudio que está tocando. A taxa é a que o YouTube informa."
+        return Source(from, name, if (name != null && bps > 0) "${(bps + 500) / 1000} kbps" else null, bits, hz.takeIf { name != null }, said)
+    }
 
     // ---------------- after a song starts ----------------
     private var countedFor: String? = null

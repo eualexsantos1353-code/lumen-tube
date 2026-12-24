@@ -234,12 +234,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PictureInPictureCompat.setPictureInPictureParams(requireActivity(), pipParams)
 
-            if (isPlaying && PlayerHelper.sponsorBlockEnabled) {
-                handler.postDelayed(
-                    this@PlayerFragment::checkForSegments,
-                    100
-                )
-            }
+            checkForSegments()
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -501,7 +496,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         viewModel.segments.observe(viewLifecycleOwner) { segments ->
             playerControlsBinding.exoProgress.setSegments(segments)
-            playerControlsBinding.sbToggle.isVisible = segments.isNotEmpty()
+            playerControlsBinding.sbToggle.isGone = true
             getHighlight(segments)?.let {
                 lifecycleScope.launch(Dispatchers.IO) { initializeHighlight(it) }
             }
@@ -1296,38 +1291,34 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
     }
 
+    private val segmentTick = Runnable { checkForSegments() }
+    private val skipBox by lazy { com.github.libretube.ui.tubio.VSkipBox(requireContext()) }
+    private val thinLine by lazy { com.github.libretube.ui.tubio.VThinLine(requireContext()) }
+    /** "Pulei: patrocínio | Voltar" for 5 seconds, or "Pular abertura" while it lasts */
     private fun checkForSegments() {
-        if (!playerController.isPlaying || !PlayerHelper.sponsorBlockEnabled) return
-
-        handler.postDelayed(this::checkForSegments, 100)
-        if (viewModel.segments.value.isNullOrEmpty()) return
-
-        val segmentData = playerController.getCurrentSegment(
-            viewModel.segments.value.orEmpty(),
-            viewModel.sponsorBlockConfig
-        )
-
-        if (segmentData != null && commonPlayerViewModel.isMiniPlayerVisible.value != true) {
-            val (segment, sbSkipOption) = segmentData
-
-            val autoSkipTemporarilyDisabled =
-                !binding.player.sponsorBlockAutoSkip && sbSkipOption != SbSkipOptions.OFF
-
-            if (sbSkipOption in arrayOf(
-                    SbSkipOptions.AUTOMATIC_ONCE,
-                    SbSkipOptions.MANUAL
-                ) || autoSkipTemporarilyDisabled
-            ) {
-                if (!PictureInPictureCompat.isInPictureInPictureMode(requireActivity())) {
-                    playerBackgroundBinding.sbSkipBtn.isVisible = !binding.player.isLocked
-                }
-                playerBackgroundBinding.sbSkipBtn.setOnClickListener {
-                    playerController.seekTo((segment.segmentStartAndEnd.second * 1000f).toLong())
-                    segment.skipped = true
-                }
-            }
-        } else {
-            playerBackgroundBinding.sbSkipBtn.isGone = true
+        handler.removeCallbacks(segmentTick); val b = _binding ?: return
+        if (!::playerController.isInitialized) return
+        if (skipBox.parent == null) {
+            b.player.addView(skipBox, android.widget.FrameLayout.LayoutParams(-1, -1))
+            b.player.addView(thinLine, android.widget.FrameLayout.LayoutParams(-1, (4 * resources.displayMetrics.density).toInt(), android.view.Gravity.BOTTOM))
+        }
+        handler.postDelayed(segmentTick, if (playerController.isPlaying) 100L else 400L)
+        val full = commonPlayerViewModel.isFullscreen.value == true
+        val small = commonPlayerViewModel.isMiniPlayerVisible.value == true || PictureInPictureCompat.isInPictureInPictureMode(requireActivity())
+        val live = ::streams.isInitialized && streams.isLive; val total = playerController.duration
+        // INVISIBLE, never GONE: the player is not laid out again because of it
+        thinLine.visibility = if (full || small || live || total <= 0 || onCover) View.INVISIBLE else View.VISIBLE
+        if (thinLine.visibility == View.VISIBLE) { thinLine.set(viewModel.segments.value.orEmpty(), total / 1000f); thinLine.fraction = playerController.currentPosition.toFloat() / total }
+        val skip = com.github.libretube.util.VSkip; val up = if (b.player.isControllerFullyVisible) (if (full) 96 else 68) else if (full) 26 else 18
+        val back = skip.fresh()
+        val now = if (small || b.player.isLocked) null else playerController.getCurrentSegment(viewModel.segments.value.orEmpty(), viewModel.sponsorBlockConfig)
+        when {
+            small || b.player.isLocked || onCover -> skipBox.show(null, false, full, up) {}
+            back != null -> skipBox.show(skip.of(back.category)?.name ?: "trecho", true, full, up) {
+                skip.hold = back.uuid; skip.forget(); playerController.seekTo((back.segmentStartAndEnd.first * 1000f).toLong()) }
+            now != null && now.first.uuid != skip.hold && now.second == SbSkipOptions.MANUAL -> skipBox.show(skip.of(now.first.category)?.name ?: "trecho", false, full, up) {
+                playerController.seekTo((now.first.segmentStartAndEnd.second * 1000f).toLong()) }
+            else -> skipBox.show(null, false, full, up) {}
         }
     }
 

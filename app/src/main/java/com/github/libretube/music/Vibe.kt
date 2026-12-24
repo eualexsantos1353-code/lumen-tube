@@ -32,7 +32,27 @@ object V {
     var crossfade get() = PreferenceHelper.getInt("lumen_music_crossfade", 0); set(v) = PreferenceHelper.putInt("lumen_music_crossfade", v)
     var smart get() = b("smart", true); set(v) = b("smart", v, Unit)
     var loop get() = b("loop", true); set(v) = b("loop", v, Unit)
-    var skipSilence get() = b("skip_silence", false); set(v) { b("skip_silence", v, Unit); Pod.applySilence() }
+    /** "Cortar silêncios": 0 não, 1 leve, 2 médio, 3 forte; some programs may have their own */
+    var cut get() = i("cut", if (b("skip_silence", false)) 2 else 0); set(v) { set("cut", v); Pod.applySilence() }
+    private var own: Map<String, Int>
+        get() = runCatching { Json.decodeFromString<Map<String, Int>>(PreferenceHelper.getString("vibe_cut_shows", "{}")) }.getOrDefault(emptyMap())
+        set(v) { PreferenceHelper.putString("vibe_cut_shows", Json.encodeToString(v)); Pod.applySilence() }
+    fun cutOnly(show: String?) = show != null && show in own
+    fun cutOnly(show: String, on: Boolean) { own = if (on) own + (show to cutOf(show)) else own - show }
+    fun cutOf(show: String?) = own[show] ?: cut
+    fun cut(v: Int, show: String?) { if (cutOnly(show)) own = own + (show!! to v) else cut = v }
+    /** "Realçar a voz" of the podcasts */
+    var voice get() = b("voice", false); set(v) { b("voice", v, Unit); Sound.apply() }
+    var sleepFade get() = b("sleep_fade", true); set(v) = b("sleep_fade", v, Unit)
+    var sleepShake get() = b("sleep_shake", true); set(v) = b("sleep_shake", v, Unit)
+    /** what the community says about a video */
+    var clearTitle get() = b("clear_title", true); set(v) = b("clear_title", v, Unit)
+    var clearCover get() = b("clear_cover", true); set(v) = b("clear_cover", v, Unit)
+    var dislikes get() = b("dislikes", true); set(v) = b("dislikes", v, Unit)
+    /** "Apagar depois de ver": off until the user turns it on */
+    var autoDel get() = b("auto_del", false); set(v) = b("auto_del", v, Unit)
+    var keepVideos get() = i("keep_videos", 5); set(v) = set("keep_videos", v.coerceIn(1, 50))
+    var keepEps get() = i("keep_eps", 10); set(v) = set("keep_eps", v.coerceIn(1, 50))
     var skipIntro get() = b("skip_intro", false); set(v) = b("skip_intro", v, Unit)
     var skipSponsor get() = b("skip_sponsor", false); set(v) = b("skip_sponsor", v, Unit)
     var skipOutro get() = b("skip_outro", false); set(v) = b("skip_outro", v, Unit)
@@ -60,6 +80,7 @@ object V {
 
     /** null = may download now; otherwise why it can't, in plain words. Nothing is ever deleted by itself. */
     fun blocked(): String? = when {
+        com.github.libretube.helpers.VOff.on -> "O modo sem internet está ligado"
         TDemo.on -> null
         used() >= limitGb * 1_000_000_000L -> "O limite de $limitGb GB dos downloads encheu. Apaga algo ou aumenta em Configurações"
         wifiOnly && NetworkHelper.isNetworkMetered(LibreTubeApp.instance) -> "Baixar só no Wi-Fi está ligado"
@@ -69,7 +90,7 @@ object V {
     @Volatile var usedNow = 0L
     fun used(): Long = runCatching {
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
-            com.github.libretube.db.DatabaseHolder.Database.downloadDao().getAll().sumOf { d -> d.downloadItems.sumOf { runCatching { it.path.fileSize() }.getOrDefault(0L) } } + PLib.usedBytes()
+            com.github.libretube.db.DatabaseHolder.Database.downloadDao().getAll().sumOf { d -> d.downloadItems.sumOf { runCatching { it.path.fileSize() }.getOrDefault(0L) } } + PLib.usedBytes() + VClean.bytes()
         }.also { usedNow = it }
     }.getOrDefault(usedNow)
     fun size(b: Long): String = if (b >= 1_000_000_000L) "%.2f GB".format(b / 1e9).replace(".", ",") else "${(b + 500_000) / 1_000_000} MB"
@@ -89,6 +110,20 @@ object Sound {
         val i = hertz.indexOfLast { it <= hz }; val f = kotlin.math.ln(hz.toDouble() / hertz[i]) / kotlin.math.ln(hertz[i + 1].toDouble() / hertz[i]); return db(i) + (db(i + 1) - db(i)) * f
     }
 
+    private var kind = 0
+    private fun make(eq: Int, f: (DynamicsProcessing) -> Unit) = DynamicsProcessing(9, session, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, eq > 0, eq, true, 1, false, 0, true).build()).also(f)
+    private fun even() = make(0) { d ->
+        // quiet parts come up a little and the loud ones are held: songs get closer, never identical
+        d.setMbcAllChannelsTo(DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, DynamicsProcessing.MbcBand(true, 20000f, 12f, 240f, 2.2f, -20f, 8f, -90f, 1f, 0f, 4f)) })
+        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 2f, 80f, 10f, -1f, 0f))
+    }
+    /** less rumble and boom, more of the range that makes the words clear, and who speaks low comes closer to who speaks loud */
+    private fun voice() = make(5) { d ->
+        d.setPreEqAllChannelsTo(DynamicsProcessing.Eq(true, true, 5).apply { listOf(90f to -12f, 320f to -3f, 1300f to 1f, 4800f to 4f, 20000f to -1f).forEachIndexed { i, (hz, db) -> setBand(i, DynamicsProcessing.EqBand(true, hz, db)) } })
+        d.setMbcAllChannelsTo(DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, DynamicsProcessing.MbcBand(true, 20000f, 6f, 180f, 3f, -28f, 8f, -90f, 1f, 0f, 6f)) })
+        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 2f, 80f, 10f, -1f, 0f))
+    }
+
     /** some phones refuse sound effects: the music then plays without them */
     fun apply() {
         val v = List(5) { V.eq(it) }
@@ -103,14 +138,11 @@ object Sound {
             e.enabled = true
         }.onFailure { runCatching { eq?.release() }; eq = null }
         if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
-            if (!V.level) { dyn?.enabled = false; return@runCatching }
-            val d = dyn ?: DynamicsProcessing(9, session, DynamicsProcessing.Config.Builder(DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, true, 1, false, 0, true).build()).also { d ->
-                // quiet parts come up a little and the loud ones are held: songs get closer, never identical
-                d.setMbcAllChannelsTo(DynamicsProcessing.Mbc(true, true, 1).apply { setBand(0, DynamicsProcessing.MbcBand(true, 20000f, 12f, 240f, 2.2f, -20f, 8f, -90f, 1f, 0f, 4f)) })
-                d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 2f, 80f, 10f, -1f, 0f))
-                dyn = d
-            }
-            d.enabled = true
+            // the podcast may bring the voice forward; the music only evens the volume
+            val want = if (Now.pod && V.voice) 2 else if (V.level) 1 else 0
+            if (want == 0) { dyn?.enabled = false; return@runCatching }
+            if (dyn == null || kind != want) { runCatching { dyn?.release() }; dyn = null; dyn = if (want == 2) voice() else even(); kind = want }
+            dyn?.enabled = true
         }.onFailure { runCatching { dyn?.release() }; dyn = null }
     }
 }

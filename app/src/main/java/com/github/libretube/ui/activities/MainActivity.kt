@@ -133,14 +133,7 @@ class MainActivity : AbstractPlayerHostActivity() {
             return
         }
 
-        // show noInternet Activity if no internet available on app startup
-        if (!NetworkHelper.isNetworkAvailable(this) && !com.github.libretube.ui.tubio.TDemo.on) {
-            val noInternetIntent = Intent(this, NoInternetActivity::class.java)
-            startActivity(noInternetIntent)
-            finish()
-            return
-        }
-
+        // without internet the app opens as always: the screens show what is downloaded (see VOffPage)
         binding = ActivityMainBinding.inflate(layoutInflater)
         binding.mainMotionLayout.isSaveEnabled = false // the player tells where it is
         setContentView(binding.root)

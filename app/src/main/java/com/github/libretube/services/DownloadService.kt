@@ -139,7 +139,8 @@ class DownloadService : LifecycleService() {
             ACTION_DOWNLOAD_RESUME -> resume(downloadId!!)
             ACTION_DOWNLOAD_PAUSE -> pause(downloadId!!)
             ACTION_DOWNLOAD_STOP -> stop(downloadId!!)
-            ACTION_RESUME_ALL -> resumeAll()
+            ACTION_RESUME_ALL -> if (!com.github.libretube.helpers.VOff.on) resumeAll()
+            ACTION_PAUSE_ALL -> for (id in downloadQueue.keyIterator().asSequence().toList()) pause(id)
         }
 
         registerNetworkChangedCallback()
@@ -229,8 +230,7 @@ class DownloadService : LifecycleService() {
         coroutineScope {
             launch {
                 val segmentData = try {
-                    val categories = PlayerHelper.getSponsorBlockCategories()
-                    MediaServiceRepository.instance.getSegments(videoId, categories.map { it.key })
+                    MediaServiceRepository.instance.getSegments(videoId, com.github.libretube.util.VSkip.kinds.map { it.key })
                 } catch (e: Exception) {
                     Log.e(TAG(), "failed to download SponsorBlock segments for $videoId")
                     Log.e(TAG(), e.stackTraceToString())
@@ -679,6 +679,7 @@ class DownloadService : LifecycleService() {
             "com.github.libretube.services.DownloadService.ACTION_SERVICE_STARTED"
         const val ACTION_SERVICE_STOPPED =
             "com.github.libretube.services.DownloadService.ACTION_SERVICE_STOPPED"
+        const val ACTION_PAUSE_ALL = "com.github.libretube.services.DownloadService.ACTION_PAUSE_ALL"
         const val ACTION_RESUME_ALL =
             "com.github.libretube.services.DownloadService.ACTION_RESUME_ALL"
 

@@ -1,5 +1,6 @@
 package com.github.libretube.helpers
 
+import com.github.libretube.ui.tubio.tToast
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
@@ -56,6 +57,12 @@ object NavigationHelper {
         forceVideo: Boolean = false,
         audioOnlyPlayerRequested: Boolean = false,
     ) {
+        // without internet only what is on the phone opens, and it opens from the phone
+        if (!playerData.isOffline && VOff.none) {
+            val id = playerData.videoId?.toID().orEmpty()
+            if (id !in com.github.libretube.ui.tubio.TState.downloaded) { context.tToast(if (VOff.on) "Modo sem internet: esse vídeo não está baixado" else "Sem internet: esse vídeo não está baixado"); return }
+            return navigateVideo(context, playerData.copy(isOffline = true), alreadyStarted, forceVideo, audioOnlyPlayerRequested)
+        }
         com.github.libretube.music.Mus.run { if (wanted) pause() } // one player at a time
         // attempt to attach to the current media session first by using the corresponding
         // video/audio player instance
