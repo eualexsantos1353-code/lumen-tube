@@ -491,6 +491,31 @@ def pac8():
         pill(-320); time.sleep(3)
     say("TELAS", tot, "VAZIAS", bad); shot("m-fim"); say(sh(f"dumpsys activity {PKG} | grep -E 'mTransitioningOp|Added Fragments|#[0-9]: .*Fragment|mStateSaved' | head -60"))
 
+@step
+def pac9():
+    """the system closes the app behind and it comes back; and the screen built again by a change of the phone"""
+    start("cheio", 12); tot = bad = 0
+    TX = (183, 359, 535, 711, 922); Y = 2213
+    def olha(o, w=5):
+        nonlocal tot, bad
+        time.sleep(w); tot += 1
+        if not cheia(f"r{tot:02d}"):
+            bad += 1; say("VAZIA", tot, o)
+            if bad <= 3: say(sh(f"dumpsys activity {PKG} | grep -vE 'Looper|Message' | grep -E 'Fragment|mCurState|mView=|mContainer|visibility' | head -70")); say(subprocess.run(["adb", "logcat", "-d", "-t", "400"], capture_output=True, text=True).stdout[-3000:])
+        else: say("ok", tot, o)
+    def morre(o):
+        sh("input keyevent 3"); time.sleep(3); a = sh(f"pidof {PKG}").strip(); sh(f"am kill {PKG}"); time.sleep(2); b = sh(f"pidof {PKG}").strip()
+        if b: sh(f"run-as {PKG} kill -9 {b}"); time.sleep(1.5); b = sh(f"pidof {PKG}").strip()
+        say("morreu" if not b else "NAO MORREU", a, b); sh(f"am start -n {PKG}/com.github.libretube.Default -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"); olha("volta " + o, 9)
+        for x in TX[1:4] + (TX[0],): sh(f"input tap {x} {Y}"); olha(f"  aba {x} depois de {o}", 2)
+    for m in range(3):
+        for x in (TX[0], TX[1], TX[3], TX[4]): sh(f"input tap {x} {Y}"); time.sleep(2); morre(f"modo {m} aba {x}")
+        pill(-320); time.sleep(3)
+    modo(1); sh("input tap 200 1240"); time.sleep(6); morre("player da musica aberto"); sh("input keyevent 127")
+    for n, on, off in (("tema do sistema", "cmd uimode night no", "cmd uimode night yes"), ("letra maior", "settings put system font_scale 1.15", "settings put system font_scale 1.0"), ("deitado", "settings put system accelerometer_rotation 0; settings put system user_rotation 1", "settings put system user_rotation 0"), ("densidade", "wm density 400", "wm density reset")):
+        for m in range(3): sh(on); time.sleep(4); sh(off); olha(f"{n} {m}", 6); sh(f"input tap {TX[1]} {Y}"); olha(f"  aba depois de {n}", 2); sh("input keyevent 3"); time.sleep(1); sh(on); time.sleep(2); sh(off); time.sleep(1); sh(f"am start -n {PKG}/com.github.libretube.Default"); olha(f"{n} escondido {m}", 5); pill(-320); time.sleep(3)
+    say("TELAS", tot, "VAZIAS", bad)
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
