@@ -248,13 +248,15 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private fun drawTitle() {
         title.text = tr?.title?.takeIf { !original } ?: plainTitle?.takeIf { !original } ?: item?.title.orEmpty()
         if (streams != null) host.titled(title.text.toString())
-        val r = tr ?: return; if (r.title == null && r.desc == null) return
+        val r = tr ?: return
+        // a title already in Portuguese has no seal; the description has its own, inside its sheet
+        if (r.title == null) { if (ask == null) seal.visibility = View.GONE; return }
         seal.visibility = View.VISIBLE; sealText.text = if (original) "Original · traduzir" else "Traduzido"
         val from = if (r.from.isEmpty()) "" else " do " + com.github.libretube.music.VTrans.name(r.from)
         seal.contentDescription = if (original) "Ver em português" else "Traduzido$from. Toca pra ver o original"
     }
     /** a touch on the seal or on the title: original or Portuguese */
-    private fun swap() { if (tr == null) { ask?.invoke(); return }; original = !original; drawTitle(); renderDesc() }
+    private fun swap() { if (tr?.title == null) { ask?.invoke(); return }; original = !original; drawTitle(); renderDesc() }
 
     /**
      * The title of the list against the one the channel wrote. Gives the title in Portuguese when it was YouTube that

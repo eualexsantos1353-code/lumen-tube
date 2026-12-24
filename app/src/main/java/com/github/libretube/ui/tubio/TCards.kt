@@ -344,6 +344,7 @@ sealed class TItem {
 }
 
 class TList(c: Context) : RecyclerView(c) {
+    init { keepLaidOut() }
     private var items: List<TItem> = emptyList()
     private val blocks = HashMap<View, Int>()
     private val byType = HashMap<Int, View>()
