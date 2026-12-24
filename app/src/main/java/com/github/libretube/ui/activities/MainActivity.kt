@@ -724,6 +724,8 @@ class MainActivity : AbstractPlayerHostActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         this.intent = intent
+        // tests: episodes of a pretend site, also some that the phone's download manager left waiting
+        if (BuildConfig.DEBUG) intent.getStringExtra("vibe_pod")?.let { u -> com.github.libretube.music.PLib.test(this, u); return }
         if (BuildConfig.DEBUG) intent.getStringExtra("vibe_vazia")?.let { music?.guard?.spoil(it.toInt()); return }
         loadIntentData()
     }

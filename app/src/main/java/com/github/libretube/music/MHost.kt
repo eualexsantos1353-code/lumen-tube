@@ -67,6 +67,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         bar.onMode = { dir -> switchMode(dir) }
         bar.setMode(mode, 0)
         TState.scope.launch { while (!a.isDestroyed) { if (mini.visibility == View.VISIBLE) line.scaleX = Now.fraction.coerceIn(0f, 1f); if (started) guard.look(); delay(500) } }
+        PodDl.wake(a)
         content.postDelayed({ if (!a.isDestroyed) { MLib.resume(a); hint() } }, 2500)
         content.postDelayed({ if (!a.isDestroyed && a.hasWindowFocus()) VNotice.opened(a) }, 6000)
     }

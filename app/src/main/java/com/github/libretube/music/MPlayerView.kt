@@ -453,7 +453,13 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     fun back(): Boolean { if (!opened) return false; close(); return true }
     fun close() { if (!opened) return; opened = false; ticks?.cancel(); Pod.changed.removeObserver(watch); PLib.changed.removeObserver(watch); TToast.pop(this); animate().translationY(height.toFloat()).setDuration(if (T.reduceMotion(context)) 0L else 240L).withEndAction { if (!opened) visibility = GONE }.start(); onClose() }
     private fun goShow() { val e = Pod.ep ?: return; if (e.showId.isEmpty()) return; close(); MHost.of(a)?.openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art, own = e.yt)) }
-    private fun time() { val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; rest.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
+    private var said = ""
+    private fun fetched() {
+        val e = Pod.ep ?: return; val d = PLib.downloads[e.id]; val n = if (d == null) -2 else PLib.progress(a, e.id) ?: -2
+        val t = when { n == -2 -> "Baixar"; n == 100 -> "Baixado"; n < 0 -> "Falhou"; e.yt || e.id == PodDl.now && n == 0 -> "Baixando"; e.id == PodDl.now -> "Baixando $n%"; else -> "Na fila" }
+        if (t == said) return; said = t; down.set(if (n == 100) "check" else if (n >= 0) "clock" else "dlSimple", n >= 0, t)
+    }
+    private fun time() { fetched(); val p = Pod.position; val d = Pod.duration; if (d > 0) { seek.fraction = p.toFloat() / d; rest.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }; gone.text = TFmt.time(p / 1000)
         val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; mark() }
     private fun mark() { if (!chapOn) return; val now = Pod.marks.indexOfLast { it.sec * 1000L <= Pod.position + 300 }; for (i in 1 until chaps.childCount) { val on = i - 1 == now; chaps.getChildAt(i).background = if (on) shape(T.red(0x29), dp(14).toFloat()) else null } }
     private var sig = ""
@@ -469,6 +475,6 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             Pod.marks.forEach { m -> chaps.put(a.row { padDp(8, 11, 8, 11); put(a.tText(TFmt.time(m.sec.toLong()), 12.5f, 800, T.ACC, 1), 58); put(a.tText(m.title, 14f, 700, lines = 2), weight = 1f); contentDescription = "Ir para ${m.title}"; tap { Pod.seek(m.sec * 1000L); if (!Pod.wanted) Pod.resume() } }, MATCH) }
         }
         (speed.mark as TextView).text = (if (Pod.speed % 1 == 0f) "${Pod.speed.toInt()}" else "${Pod.speed}".replace(".", ",")) + "x"; speed.view.contentDescription = "Velocidade ${(speed.mark as TextView).text}"
-        val d = e.id in PLib.downloads; chap.set("list", chapOn); moon.set("moon", Pod.sleepAt != 0L); down.set(if (d) "check" else "dlSimple", d, if (!d) "Baixar" else if (PLib.downloaded(a, e.id)) "Baixado" else "Baixando"); time()
+        chap.set("list", chapOn); moon.set("moon", Pod.sleepAt != 0L); fetched(); time()
     }
 }

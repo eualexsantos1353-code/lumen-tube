@@ -330,7 +330,7 @@ class VibePageFragment : MScreen() {
                 vSw("podcasts", "Podcast", on = V.histPod) { V.histPod = it }
             },
             group("Reprodução e downloads") {
-                vSw("navDown", "Baixar só no Wi-Fi", on = V.wifiOnly) { V.wifiOnly = it }
+                vSw("navDown", "Baixar só no Wi-Fi", on = V.wifiOnly) { V.wifiOnly = it; if (!it) PodDl.wake(ctx) }
                 vSw("podcasts", "Baixar episódio novo sozinho", "Só dos programas que você segue", V.autoPod) { PLib.autoAll(it) }
                 vSw("next", "Pular trecho patrocinado", on = has("sb_enabled_key")) { set("sb_enabled_key", it); V.skipSponsor = it }
                 vSw("eyeOff", "Esconder Shorts", on = com.github.libretube.helpers.TubioHidden.hideShorts) { com.github.libretube.helpers.TubioHidden.hideShorts(it) }

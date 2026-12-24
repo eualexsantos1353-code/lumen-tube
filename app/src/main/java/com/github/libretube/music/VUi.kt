@@ -253,7 +253,8 @@ object VSheets {
         with(MSheets) {
             val on = Pod.ep?.id == e.id && Pod.wanted
             g.item(if (on) "pause" else "play", if (on) "Pausar" else "Ouvir", if (PLib.at(e.id)?.done == true) "Você já ouviu este" else "") { s.dismiss(); if (on) Pod.pause() else { Pod.play(e, from); MHost.of(c)?.openPlayer() } }
-            g.item("dlSimple", if (e.id in PLib.downloads) "Apagar o download" else "Baixar episódio", "Pra ouvir sem internet") { s.dismiss(); PLib.toggleDownload(c, e) }
+            val d = PLib.downloads[e.id]; val n = PLib.progress(c, e.id)
+            g.item("dlSimple", when { d == null -> "Baixar episódio"; n == -1 -> "Tentar baixar de novo"; n == 100 -> "Apagar o download"; else -> "Cancelar o download" }, if (d == null || n == 100 || d.ep.yt) "Pra ouvir sem internet" else PodDl.say(d).replaceFirstChar { it.uppercase() }.removeSuffix(". Toca pra tentar")) { s.dismiss(); PLib.toggleDownload(c, e) }
             g.item("list", if (PLib.inQueue(e.id)) "Tirar da fila" else "Adicionar à fila", "Toca depois deste") { s.dismiss(); PLib.toggleQueue(c, e) }
             if (e.showId.isNotEmpty()) g.item("podcasts", "Ir pro programa", e.showTitle) { s.dismiss(); MHost.of(c)?.openShow(PLib.follow(e.showId) ?: Show(e.showId, e.showTitle, "", e.showArt ?: e.art, own = e.yt)) }
             if (e.yt) g.item("tv", "Continuar na TV", "De onde você parou") { s.dismiss(); val at = if (Pod.ep?.id == e.id) Pod.position else PLib.at(e.id)?.takeIf { !it.done }?.ms ?: 0L; com.github.libretube.helpers.TubioCast.send(c, e.id.removePrefix("yt:"), at / 1000) { if (Pod.ep?.id == e.id) Pod.pause() } }

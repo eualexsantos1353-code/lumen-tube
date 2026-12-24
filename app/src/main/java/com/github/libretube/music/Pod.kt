@@ -199,7 +199,7 @@ object PApi {
 }
 
 @Serializable data class PHeard(val ep: Episode, val ms: Long, val at: Long, val done: Boolean = false)
-@Serializable data class PDown(val ep: Episode, val dm: Long)
+@Serializable data class PDown(val ep: Episode, /** the phone's download manager, only in what was asked before 1.0.38 */ val dm: Long = -1, val ok: Boolean = false, val err: String? = null)
 @Serializable data class News(val id: String, val who: String, val kind: String, val title: String, val at: Long, val art: String? = null, val card: MCard? = null, val ep: Episode? = null)
 
 /** follows (in the backup), points of each episode, queue, history and downloads: all on this phone */
@@ -208,6 +208,7 @@ object PLib {
     private val local by lazy { LibreTubeApp.instance.getSharedPreferences("vibe_podcast", Context.MODE_PRIVATE) }
     val changed = MutableLiveData(0)
     private fun bump() = changed.postValue((changed.value ?: 0) + 1)
+    fun touch() = bump()
     private inline fun <reified T> read(k: String, d: T): T = runCatching { json.decodeFromString<T>(local.getString(k, "").orEmpty()) }.getOrDefault(d)
     private inline fun <reified T> write(k: String, v: T) { local.edit().putString(k, json.encodeToString(v)).apply(); bump() }
 
@@ -243,44 +244,40 @@ object PLib {
     // ---------------- downloads ----------------
     private var dl: Map<String, PDown>? = null
     val downloads: Map<String, PDown> get() = dl ?: read("downloads", emptyMap<String, PDown>()).also { dl = it }
+    fun setDl(id: String, f: (PDown) -> PDown) { downloads[id]?.let { saveDl(downloads + (id to f(it))) } }
     private fun saveDl(m: Map<String, PDown>) { dl = m; write("downloads", m) }
     private val dir get() = File(LibreTubeApp.instance.getExternalFilesDir(null) ?: LibreTubeApp.instance.filesDir, "podcasts").apply { mkdirs() }
-    private fun fileOf(id: String) = File(dir, java.math.BigInteger(1, java.security.MessageDigest.getInstance("MD5").digest(id.toByteArray())).toString(16) + ".mp3")
-    private fun manager(c: Context) = c.getSystemService(DownloadManager::class.java)
-    fun usedBytes() = downloads.values.filter { !it.ep.yt }.sumOf { fileOf(it.ep.id).length() }
-    fun bytes(id: String) = fileOf(id).length()
+    fun fileOf(id: String) = File(dir, java.math.BigInteger(1, java.security.MessageDigest.getInstance("MD5").digest(id.toByteArray())).toString(16) + ".mp3")
+    fun usedBytes() = downloads.values.filter { !it.ep.yt }.sumOf { bytes(it.ep.id) }
+    fun bytes(id: String) = fileOf(id).let { f -> f.length().takeIf { it > 0 } ?: File(f.path + ".part").length() }
 
     /** 0..100, or null when it is not coming */
     fun progress(c: Context, id: String): Int? {
         val d = downloads[id] ?: return null
         if (d.ep.yt) return if (MLib.downloaded(id)) 100 else 0
-        manager(c)?.query(DownloadManager.Query().setFilterById(d.dm))?.use { q ->
-            if (!q.moveToFirst()) return if (fileOf(id).length() > 0) 100 else -1
-            val st = q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-            val got = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)); val all = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-            return when (st) { DownloadManager.STATUS_SUCCESSFUL -> 100; DownloadManager.STATUS_FAILED -> -1; else -> if (all > 0) (got * 100 / all).toInt().coerceIn(0, 99) else 0 }
-        }
-        return -1
+        return when { d.ok -> if (fileOf(id).length() > 0) 100 else -1; d.err != null -> -1; d.dm >= 0 -> oldState(c.getSystemService(DownloadManager::class.java), d.dm).takeIf { it == 100 } ?: 0; id == PodDl.now -> PodDl.percent; else -> 0 }
     }
+    /** what was asked to the phone's download manager by the older versions: 100 = it is here */
+    fun oldState(m: DownloadManager?, dm: Long): Int = runCatching { m?.query(DownloadManager.Query().setFilterById(dm))?.use { q -> if (q.moveToFirst() && q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL) 100 else 0 } }.getOrNull() ?: 0
     fun downloaded(c: Context, id: String) = id in downloads && (TDemo.on || progress(c, id) == 100)
     fun file(c: Context, id: String): File? = fileOf(id).takeIf { id in downloads && it.length() > 0 && progress(c, id) == 100 }
 
     fun download(c: Context, e: Episode, quiet: Boolean = false): Boolean {
         V.blocked()?.let { if (!quiet || "limite" in it) c.tToast(it); return false }
         if (e.yt) { saveDl(downloads + (e.id to PDown(e, -1))); MLib.download(c, listOf(Song(e.id, e.title, e.showTitle, sec = e.sec, art = e.art, video = true))); return true }
-        val f = fileOf(e.id); f.delete()
-        val r = DownloadManager.Request(e.url.toUri()).setTitle(e.title).setDescription(e.showTitle).setDestinationUri(android.net.Uri.fromFile(f))
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setAllowedOverMetered(!V.wifiOnly).setAllowedOverRoaming(false)
-        val id = runCatching { manager(c)!!.enqueue(r) }.getOrElse { c.tToast("Não deu pra baixar esse episódio"); return false }
-        saveDl(downloads + (e.id to PDown(e, id)))
-        if (!quiet) c.tToast("Baixando ${e.title}")
-        TState.scope.launch { while (progress(c, e.id) in 0..99) kotlinx.coroutines.delay(1500); bump() }
+        val busy = PodDl.now != null && PodDl.now != e.id
+        saveDl(downloads - e.id + (e.id to PDown(e))); PodDl.wake(c)
+        if (!quiet) c.tToast(if (busy) "Entrou na fila dos downloads" else "Baixando ${e.title}")
         return true
     }
     fun remove(c: Context, id: String) {
         val d = downloads[id] ?: return
-        if (d.ep.yt) MLib.remove(c, listOf(id)) else { runCatching { manager(c)?.remove(d.dm) }; fileOf(id).delete(); c.tToast("Download removido deste celular") }
         saveDl(downloads - id)
+        if (d.ep.yt) MLib.remove(c, listOf(id)) else { if (d.dm >= 0) runCatching { c.getSystemService(DownloadManager::class.java)?.remove(d.dm) }; PodDl.drop(id); c.tToast("Download removido deste celular") }
+    }
+    fun test(c: Context, base: String) {
+        val l = listOf("ok" to "Oito desvios", "cai" to "Conexão que cai", "404" to "Fora do ar", "html" to "Página no lugar", "lento" to "Devagar").map { (k, t) -> Episode("t$k", "x", "Teste", t, "$base/$k.mp3", System.currentTimeMillis(), 60, null) }
+        saveDl(l.associate { it.id to PDown(it, 999_999) }); PodDl.wake(c)
     }
     fun toggleDownload(c: Context, e: Episode) { if (e.id in downloads && progress(c, e.id) != -1) remove(c, e.id) else download(c, e) }
 

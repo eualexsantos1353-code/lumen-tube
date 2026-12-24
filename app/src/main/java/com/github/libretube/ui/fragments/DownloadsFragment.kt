@@ -163,7 +163,7 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
         TState.refresh()
         // progress of what is still coming
         viewLifecycleOwner.lifecycleScope.launch {
-            while (true) { kotlinx.coroutines.delay(1500); if (items.orEmpty().any { !done(it) }) reload() else if (PLib.downloads.keys.any { (PLib.progress(ctx, it) ?: -1) in 0..99 }) draw() }
+            while (true) { kotlinx.coroutines.delay(1500); if (items.orEmpty().any { !done(it) }) reload() else { val s = eps(); if (s != seen) draw() } }
         }
         // downloads started in another run of the app keep being followed
         viewLifecycleOwner.lifecycleScope.launch {
@@ -187,7 +187,7 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
         padDp(18, 8, 10, 8)
         put(ctx.row {
             put(MCover(ctx, 14f).apply { set(art) }, if (kind == 0) 104 else 58, 58, r = 13)
-            put(ctx.col { put(ctx.tText(title, 14.5f, 800, lines = 2, lineHeight = 1.3f), MATCH); put(ctx.tText(meta, 13f, 600, T.MUT, 1), MATCH, t = 2) }, weight = 1f)
+            put(ctx.col { put(ctx.tText(title, 14.5f, 800, lines = 2, lineHeight = 1.3f), MATCH); put(ctx.tText(meta, 13f, 600, T.MUT, if (kind == 2) 2 else 1), MATCH, t = 2) }, weight = 1f)
             contentDescription = title; tap { open() }
         }, weight = 1f)
         put(ctx.tIcon("trash", 20f, T.MUT, 1.9f).apply { contentDescription = "Apagar o download de $title"; tap { remove() } }, 44, 44, l = 4)
@@ -203,8 +203,11 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
                 isSelected = on; contentDescription = "$n, ${V.size(by[i])}"; tap { filter = if (on) "Tudo" else kinds[i + 1]; draw() } }, com.github.libretube.ui.tubio.MATCH, 42, t = if (i == 0) 0 else 6) } }, weight = 1f)
     }
 
+    /** what each episode says now: the screen is only made again when it changes */
+    private var seen = ""
+    private fun eps() = PLib.downloads.values.joinToString { it.ep.id + if (it.ep.yt) "${PLib.progress(ctx, it.ep.id)}" else "${it.ok}" + com.github.libretube.music.PodDl.say(it) }
     private fun draw() {
-        val l = list ?: return; val c = ctx
+        val l = list ?: return; val c = ctx; seen = eps()
         val f = filter.takeIf { it in kinds } ?: "Tudo"
         val out = mutableListOf<TItem>()
         val byId = items.orEmpty().associateBy { it.download.videoId }
@@ -227,8 +230,8 @@ class DownloadsFragment : com.github.libretube.ui.tubio.TScreen() {
                 out += row(1, MLib.cover(s), s.title, meta(s.artist, if (ok) V.size(size(s.id)) else if (MLib.progress != null) "baixando" else "parada, toca pra continuar"),
                     { if (ok) host?.play(ready, ready.indexOf(s), "Downloads") else MLib.resume(c) }) { MLib.remove(c, listOf(s.id)) } } }
         if (f == "Tudo" || f == "Podcasts") eps.forEach { d -> val p = PLib.progress(c, d.ep.id) ?: 0
-            out += row(2, d.ep.art ?: d.ep.showArt, d.ep.title, meta(d.ep.showTitle, if (d.ep.sec > 0) TFmt.mins(d.ep.sec.toLong()) else "", if (p == 100) V.size(epSize(d)) else if (p < 0) "falhou, toca pra tentar" else if (p == 0) "esperando" else "baixando $p%"),
-                { if (p == 100) { com.github.libretube.music.Pod.play(d.ep, "Downloads"); host?.openPlayer() } else if (p < 0) PLib.download(c, d.ep) else c.tToast("Ainda está baixando") }) { PLib.remove(c, d.ep.id) } }
+            out += row(2, d.ep.art ?: d.ep.showArt, d.ep.title, if (d.err != null) com.github.libretube.music.PodDl.say(d) else meta(d.ep.showTitle, if (d.ep.sec > 0) TFmt.mins(d.ep.sec.toLong()) else "", if (p == 100) V.size(epSize(d)) else if (p < 0) "falhou, toca pra tentar" else if (d.ep.yt) "baixando" else com.github.libretube.music.PodDl.say(d)),
+                { if (p == 100) { com.github.libretube.music.Pod.play(d.ep, "Downloads"); host?.openPlayer() } else if (p < 0) PLib.download(c, d.ep) else { com.github.libretube.music.PodDl.wake(c); c.tToast(if (d.ep.yt) "Ainda está baixando" else com.github.libretube.music.PodDl.say(d).replaceFirstChar { it.uppercase() }) } }) { PLib.remove(c, d.ep.id) } }
         val n = out.size; out.add(0, TItem.Block(header)); out.add(1, TItem.Block(c.vH(listOf("Pronto sem internet", "Vídeos", "Músicas", "Episódios")[kinds.indexOf(f)], if (n == 1) "1 item" else "$n itens")))
         if (items != null && n == 0) out += TItem.Block(android.widget.FrameLayout(c).apply { put(c.vEmpty("dlSimple", "Nada baixado ainda", when (f) { "Músicas" -> "No menu de uma música, toca em Baixar."; "Podcasts" -> "Toca num episódio e depois em Baixar."; else -> "Baixa um vídeo, uma música ou um episódio e ele aparece aqui." }), com.github.libretube.ui.tubio.MATCH, l = 18, t = 10, r = 18) })
         l.show(out)

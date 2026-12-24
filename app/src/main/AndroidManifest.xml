@@ -443,6 +443,11 @@
             android:foregroundServiceType="dataSync" />
 
         <service
+            android:name=".music.PodService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".services.PlaylistDownloadEnqueueService"
             android:enabled="true"
             android:exported="false"
