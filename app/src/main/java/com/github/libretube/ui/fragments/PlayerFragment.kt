@@ -449,6 +449,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         binding.playerScrollView.foreground = com.github.libretube.music.Veil(binding.playerScrollView)
         page = com.github.libretube.ui.tubio.TVideoScreen(requireContext(), viewLifecycleOwner.lifecycleScope, pageHost)
         page.attach(binding.tubioCoverHost, binding.tubioWatchHost)
+        binding.player.foreground = page.light.Corners(binding.player, binding.root, 26 * resources.displayMetrics.density) { !PictureInPictureCompat.isInPictureInPictureMode(requireActivity()) }
+        page.light.others = { _binding?.player?.invalidate() }
 
         // manually apply additional padding for edge-to-edge compatibility
         // (when Android rebuilds the app after a while away, the bars are only known a moment later)
@@ -553,7 +555,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private fun applyInsets() {
         activity?.getSystemInsets()?.let { systemBars ->
             page.setInsets(systemBars.bottom)
-            binding.tubioCoverHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = systemBars.top }
+            binding.tubioCoverHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = systemBars.top + (8 * resources.displayMetrics.density).toInt() }
             with(binding.playerMotionLayout) {
                 setPadding(
                     paddingLeft,
@@ -727,7 +729,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         miniStyle = small
         b.mainContainer.background = if (small) com.github.libretube.ui.tubio.shape(T.PANEL, 20 * resources.displayMetrics.density, 1.coerceAtLeast(resources.displayMetrics.density.toInt()), T.LINE)
             else android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK)
-        b.root.setBackgroundColor(if (small) android.graphics.Color.TRANSPARENT else T.BG)
+        b.root.background = if (small) null else page.light
+        // while it goes to the corner the text needs something behind it
+        b.playerScrollView.setBackgroundColor(if (small) T.BG else android.graphics.Color.TRANSPARENT)
         b.miniChannel.text = b.miniChannel.text.ifEmpty { com.github.libretube.ui.tubio.TFmt.channel(page.current ?: return) }
         if (b.titleTextView.text.isEmpty()) b.titleTextView.text = page.current?.title
     }
@@ -789,8 +793,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         onCover = on
         b.tubioCoverHost.isVisible = on
         b.playerScrollView.scrollTo(0, 0)
-        // black behind the status bar while the player is open; nothing while it is small
-        b.root.setBackgroundColor(if (on || b.playerMotionLayout.progress < 0.5f) T.BG else android.graphics.Color.TRANSPARENT)
+        // the light of the video while the page is open; nothing while it is small
+        b.root.background = if (on || b.playerMotionLayout.progress < 0.5f) page.light else null
     }
 
     /** back: minimize what is playing; a cover that was never started just closes */

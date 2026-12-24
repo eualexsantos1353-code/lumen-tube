@@ -266,23 +266,58 @@ class TShortCard(c: Context) : FrameLayout(c) {
     }
 }
 
+/** "A seguir" of the video page: the next one big with the title over it, the others in two columns; holding opens the options */
+@SuppressLint("ViewConstructor")
+class TNextCard(c: Context, private val big: Boolean) : LinearLayout(c) {
+    private val thumb = TThumb(c, 9f / 16f, if (big) 26f else 18f)
+    private val dur = c.seal(12f, h = 6)
+    private val mark = c.seal(11f, T.RED, 900, 99f, 11, 5)
+    private val title = if (big) c.dText("", 18f, 900, lines = 2, lineHeight = 1.25f) else c.tText("", 14f, 800, lines = 2, lineHeight = 1.3f)
+    private val meta = c.tText("", 12.5f, 600, if (big) 0xFFDDDDDD.toInt() else T.MUT, if (big) 1 else 2, 1.45f)
+    private val dl = com.github.libretube.music.VDl(c, over = true, size = 18f)
+    private var item: StreamItem? = null
+    private var open: (StreamItem) -> Unit = {}
+    init {
+        orientation = VERTICAL; isClickable = true
+        put(thumb, MATCH)
+        if (big) {
+            thumb.put(View(c).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x33000000, 0xEB000000.toInt())) }, MATCH, MATCH)
+            thumb.put(c.col { put(title, MATCH); put(meta, MATCH, t = 4) }, MATCH, WRAP, Gravity.BOTTOM, 16, 0, 16, 14)
+        } else put(c.col { put(title, MATCH); put(meta, MATCH, t = 3) }, MATCH, l = 2, t = 9, r = 2)
+        thumb.put(dur, g = if (big) Gravity.TOP or Gravity.END else Gravity.BOTTOM or Gravity.END, t = if (big) 20 else 0, r = if (big) 62 else 8, b = if (big) 0 else 8)
+        thumb.put(mark, l = if (big) 14 else 8, t = if (big) 14 else 8)
+        thumb.put(dl, if (big) 40 else 36, if (big) 40 else 36, Gravity.TOP or Gravity.END, t = if (big) 12 else 7, r = if (big) 12 else 7)
+        setOnClickListener { item?.let { open(it) } }
+        holdForMenu { item?.let { c.openVideoMenu(it) } }
+    }
+    fun bind(i: StreamItem, sub: String, onOpen: (StreamItem) -> Unit) {
+        item = i; open = onOpen; dl.bind(i)
+        ImageHelper.loadImage(i.thumbnail, thumb.image)
+        val live = i.isLive && !i.isUpcoming
+        mark.text = if (live) "AO VIVO" else "PRÓXIMO"; mark.visibility = if (live || big) View.VISIBLE else View.GONE
+        dur.text = TFmt.time(i.duration ?: 0); dur.visibility = if (live || (i.duration ?: 0) <= 0) View.GONE else View.VISIBLE
+        title.text = i.title; meta.text = if (big) sub else sub.replaceFirst(" · ", "\n")
+        contentDescription = "Assistir ${i.title}"
+    }
+}
+
 /** compact row: A seguir, Baixados, Histórico, listas */
 @SuppressLint("ViewConstructor")
-class TNextItem(c: Context, /** the lighter row of the video page: no dots, holding it opens the options */ private val page: Boolean = false) : LinearLayout(c) {
-    private val thumb = TThumb(c, 9f / 16f, if (page) 12f else 16f)
+class TNextItem(c: Context) : LinearLayout(c) {
+    private val thumb = TThumb(c, 9f / 16f, 16f)
     private val seals = Seals(c, thumb)
-    private val title = c.tText("", if (page) 14.5f else 15.5f, if (page) 800 else 700, lines = if (page) 2 else 3, lineHeight = if (page) 1.3f else 1.32f)
-    private val meta = c.tText("", if (page) 12.5f else 13f, if (page) 600 else 500, T.MUT, 2, 1.45f)
+    private val title = c.tText("", 15.5f, 700, lines = 3, lineHeight = 1.32f)
+    private val meta = c.tText("", 13f, 500, T.MUT, 2, 1.45f)
     private var item: StreamItem? = null
     private var open: (StreamItem) -> Unit = { c.openVideo(it) }
     private val dl = com.github.libretube.music.VDl(c)
     init {
         orientation = HORIZONTAL; gravity = Gravity.TOP
         isClickable = true
-        if (page) padDp(16, 9, 10, 9) else padDp(20, 10, 12, 10)
+        padDp(20, 10, 12, 10)
         put(thumb, 148, r = 12)
         put(c.col { put(title, MATCH); put(meta, MATCH, t = 5) }, weight = 1f)
-        if (page) put(dl, 42, 44) else put(c.col {
+        put(c.col {
             put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 42)
             put(dl, 48, 42)
         }, 48, l = 2)

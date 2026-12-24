@@ -144,24 +144,21 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         fun View.size(s: Int) { layoutParams = layoutParams.apply { width = c.dp(s); height = c.dp(s) } }
         b.fullscreen.size(if (full) 56 else 40)
         listOf(b.closeImageButton, tv, b.toggleOptions).forEach { it.size(if (full) 48 else 40); it.look(if (full) glass else 0x73000000) }
-        listOf(b.seekButtonRewind.rewindBTN, b.seekButtonForward.forwardBTN).forEach { it.size(if (full) 62 else 58) }
-        b.playPauseBTN.size(if (full) 84 else 88)
-        (b.playPauseBTN.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 42 else gap()); marginEnd = marginStart }
+        listOf(b.seekButtonRewind.rewindBTN, b.seekButtonForward.forwardBTN).forEach { it.size(if (full) 62 else 56) }
+        b.playPauseBTN.size(if (full) 84 else 88); b.playPauseBTN.look(TD.RED)
+        (b.playPauseBTN.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 42 else 26); marginEnd = marginStart }
         v.player?.let { playPause(it) }
-        val side = if (full) 24 else 12
+        val side = if (full) 24 else 14
         b.topBar.padDp(side, if (full) 14 else 12, side, 0)
-        row.padDp(side, 0, if (full) side else 2, 0)
+        row.padDp(side + if (full) 0 else 4, 0, if (full) side else 8, 0)
         // on the page the line stays close to the lower edge; its touch area goes under the row of the time
         (row.layoutParams as LinearLayout.LayoutParams).bottomMargin = if (full) 0 else c.dp(-14)
-        listOf<View>(row, b.progressBar).forEach { it.translationY = if (full) 0f else c.dp(8).toFloat() }
-        (b.progressBar.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 14 else 6); marginEnd = marginStart }
+        listOf<View>(row, b.progressBar).forEach { it.translationY = if (full) 0f else c.dp(5).toFloat() }
+        (b.progressBar.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 14 else 10); marginEnd = marginStart }
         channelLine()
         shade()
         v.requestLayout()
     }
-
-    /** the space between the three buttons, as wide as the page allows */
-    private fun gap() = ((minOf(348, (c.resources.configuration.screenWidthDp * .88f).toInt()) - 88 - 2 * 58) / 2).coerceIn(16, 72)
 
     /** what changes of face between the page and the full screen */
     private fun page(on: Boolean) {
@@ -169,8 +166,8 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         tv.icon("tv", if (on) 21f else 22f); b.toggleOptions.icon("sliders", if (on) 21f else 22f)
         val mid = 0x85121212.toInt()
         fun View.glassy() { backgroundTintList = null; background = oval(mid, dp(1), 0x24FFFFFF); press() }
-        if (on) { b.playPauseBTN.glassy(); b.seekButtonRewind.rewindBTN.glassy(); b.seekButtonForward.forwardBTN.glassy() }
-        else { b.playPauseBTN.look(TD.RED); b.seekButtonRewind.rewindBTN.look(0x4D000000, true); b.seekButtonForward.forwardBTN.look(0x4D000000, true) }
+        if (on) { b.seekButtonRewind.rewindBTN.glassy(); b.seekButtonForward.forwardBTN.glassy() }
+        else { b.seekButtonRewind.rewindBTN.look(0x4D000000, true); b.seekButtonForward.forwardBTN.look(0x4D000000, true) }
         b.exoTime.apply {
             background = if (on) null else shape(glass, dp(99).toFloat()); if (on) setPadding(0, 0, 0, 0) else padDp(13, 0, 13, 0)
             layoutParams = layoutParams.apply { height = c.dp(if (on) 40 else 46) }

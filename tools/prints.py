@@ -462,7 +462,7 @@ def pac9():
     tap("Pausar", wait=1); tap("Abrir a descrição", wait=1.5); shot("p4-descricao"); back()
     tap("Abrir os comentários", wait=1.5); shot("p5-comentarios"); time.sleep(40); shot("p5-traduzido"); tap("Traduzido · ver original", wait=1); shot("p5-original"); back(); shot("p5-previa")
     tap("Do mesmo canal", wait=2); shot("p6-canal"); tap("Tudo", wait=1); swipe(1500, y=1900); swipe(1500, y=1900); shot("p6-fim"); swipe(-2500, y=900); swipe(-2500, y=900)
-    sh("input keyevent 126"); time.sleep(1); sh("input tap 540 250"); time.sleep(.5); sh("input tap 1000 690"); time.sleep(3); sh("input tap 540 400"); time.sleep(.6); shot("p7-cheia"); back(); time.sleep(3); shot("p7-voltou")
+    sh("input keyevent 126"); time.sleep(1); sh("input tap 540 250"); time.sleep(.5); sh("input tap 986 655"); time.sleep(3); sh("input tap 540 400"); time.sleep(.6); shot("p7-cheia"); back(); time.sleep(3); shot("p7-voltou")
     back(); time.sleep(1.5); shot("p8-canto"); sh("input tap 540 2020"); time.sleep(2); shot("p8-abriu"); vivo("pagina")
     lk = lambda t: (sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '{t}' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"), time.sleep(6))
     lk("https://youtu.be/demo0000099"); time.sleep(30); shot("p9-traduzido"); tap("Traduzido", wait=1); shot("p9-original"); tap("Abrir a descrição", wait=1.5); shot("p9-descricao"); back()

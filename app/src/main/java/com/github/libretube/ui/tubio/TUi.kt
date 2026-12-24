@@ -271,7 +271,7 @@ class TChips(c: Context, private val round: Boolean = false, private val small: 
     private var icons: List<String?> = emptyList()
     var selected = 0; private set
     init { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(box) }
-    fun topPadding(dpv: Int) { val s = if (small) 16 else 20; box.padDp(s, dpv, s, 4) }
+    fun topPadding(dpv: Int) { val s = if (small) 18 else 20; box.padDp(s, dpv, s, 4) }
     fun set(labels: List<String>, icons: List<String?>, selected: Int) { this.labels = labels; this.icons = icons; this.selected = selected; draw() }
     fun select(i: Int) { selected = i; draw() }
     private fun draw() {
