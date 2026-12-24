@@ -705,7 +705,7 @@ def pacb13():
     lk("https://youtu.be/demo0000004", 3); fotos = 0
     for k in range(16):
         d = onde(); m = re.search(r"position=(\d+)", d); a = int(m[1]) if m else 0
-        if a >= 59000: say("PULOU", d); shot("a1-pulou"); sh("input tap 860 690"); time.sleep(1.2); say("VOLTOU", onde()); shot("a1-voltou"); break
+        if a >= 59000: say("PULOU", d); shot("a1-pulou"); sh("input tap 960 625"); time.sleep(1.2); say("VOLTOU", onde()); shot("a1-voltou"); break
         time.sleep(1)
     lk("https://youtu.be/demo0000004?t=87", 7); say("BOTAO", onde()); shot("a4-botao"); sh("input tap 900 690"); time.sleep(1.5); say("DEPOIS DO BOTAO", onde())
     tap("Da comunidade", exact=False, wait=1.5); shot("a2-original"); tap("Não gostei: estimativa", exact=False, wait=1.5); shot("a3-estimativa"); back(); tap("Não gostei, estimativa", exact=False, wait=.6); shot("a3-marcado")
@@ -717,13 +717,12 @@ def pacb13():
     tap("Apagar depois de ver", wait=2) or (swipe(700), tap("Apagar depois de ver", wait=2)); shot("b2-apagar"); tap("Apagar sozinho", wait=1.2); tap("Menos: Vídeos guardados"); shot("b2-apagar-ligado"); back()
     # offline
     aba(2, 3); shot("c0-downloads"); tap("Modo sem internet, desligado", wait=3); shot("c1-ligado"); aba(0); shot("c2-inicio"); aba(3); shot("c3-busca"); tap("Buscar nos seus downloads", wait=1); sh("input text 'controle'"); time.sleep(2); shot("c3-achou"); back()
-    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); back(); back()
-    modo(1); aba(0); shot("c6-musica"); modo(2); aba(0); shot("c6-podcast"); tap("Tocar ", exact=False, wait=4); shot("c7-episodio"); say("EPISODIO", onde())
+    lk("https://youtu.be/demo0000006", 3); shot("c4-nao-baixado"); aba(0); tap("Tocar Testei", exact=False, wait=5); shot("c5-tocando"); say("SEM INTERNET TOCA", onde()); start("cheio", 9); modo(1); aba(0); shot("c6-musica"); modo(2); aba(0); shot("c6-podcast"); tap("Tocar Hist", exact=False, wait=4); shot("c7-episodio"); say("EPISODIO", onde())
     # voice and timer, in the episode that is playing
     tap("Voz", wait=1.5); shot("d0-voz"); tap("Médio", wait=1); tap("Realçar a voz, desligado", wait=1); shot("d1-voz-ligada"); back(); time.sleep(8); shot("d2-silencios"); say("CORTOU", [k for k in nodes_fast() if "Silêncios" in k])
     tap("Timer", wait=1.5); shot("d3-timer"); tap("30 min", wait=1); shot("d4-timer-30"); tap("Fim do capítulo", wait=1); shot("d5-capitulo"); back(); shot("d6-player")
     subprocess.run(["adb", "emu", "sensor", "set", "acceleration", "30:30:30"]); time.sleep(.2)
-    back(); aba(4); tap("Configurações", n=-1, wait=3)
+    start("cheio", 9); aba(4); tap("Configurações", n=-1, wait=3)
     for k in range(5):
         if find("Modo sem internet"): break
         swipe(900)
@@ -736,7 +735,7 @@ def pacb13():
         swipe(900)
     tap("Importar e exportar", wait=2); shot("f0-opml"); tap("Trazer de outro app", wait=5); shot("f1-escolha"); tap("lista.opml", wait=4) or (tap("Show roots", wait=2), tap("Downloads", n=-1, wait=3), tap("lista.opml", wait=4)); shot("f2-lista"); tap("Seguir ", exact=False, wait=2); shot("f3-seguiu")
     # music: where the sound comes from
-    modo(1); aba(0, 4); swipe(700); tap("Tocar ", exact=False, wait=6); shot("g0-qualidade"); tap("De onde vem o som", exact=False, wait=2); shot("g1-de-onde"); back(); back()
+    start("cheio", 9); modo(1); aba(0, 4); swipe(900); tap("Guzarish", wait=6); shot("g0-qualidade"); tap("De onde vem o som", exact=False, wait=2); shot("g1-de-onde"); back(); back()
     # cleaning: two videos and one episode seen, the newest one stays
     sh(f"am force-stop {PKG}"); open("/tmp/vibe_clean.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><set name="seen"><string>demo0000003</string><string>demo0000005</string><string>demo0000007</string><string>1-0</string></set></map>')
     subprocess.run(["adb", "push", "/tmp/vibe_clean.xml", "/data/local/tmp/vibe_clean.xml"]); sh(f"chmod 644 /data/local/tmp/vibe_clean.xml; run-as {PKG} cp /data/local/tmp/vibe_clean.xml shared_prefs/vibe_clean.xml")
@@ -744,13 +743,14 @@ def pacb13():
     start("cheio", 14); modo(0); aba(2, 4); shot("h0-apagou"); say("LIXEIRA", sh(f"run-as {PKG} cat shared_prefs/vibe_clean.xml")[:900]); tap("Desfazer", exact=False, wait=3); shot("h1-voltou")
     # the finished app, without any internet
     R = "app.lumen.tube"
+    sh(f"am force-stop {PKG}; monkey -p {R} -c android.intent.category.LAUNCHER 1"); time.sleep(8); tap("OK", wait=6); shot("i0-antes"); sh(f"am force-stop {R}")
     sh("svc wifi disable; svc data disable"); time.sleep(4); sh(f"am force-stop {PKG}; monkey -p {R} -c android.intent.category.LAUNCHER 1"); time.sleep(9); shot("i0-sem-rede"); say("FRENTE", sh("dumpsys activity activities | grep -m1 topResumedActivity")); sh("svc wifi enable; svc data enable"); time.sleep(10); shot("i1-rede-voltou")
 
 @step
 def musica13():
     """a whole song that YouTube cuts in every way: proof, empty answers, 403, restart, dead for 40 s; screen on and off"""
     log2 = open("/tmp/mus.txt", "w"); sv = subprocess.Popen(["python3", "tools/musica.py"], stdout=log2, stderr=log2); time.sleep(6)
-    start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site sabr:http://10.0.2.2:8098"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3); swipe(900); tap("Tocar ", exact=False, wait=4); shot("m0-tocando")
+    start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site sabr:http://10.0.2.2:8098"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3); swipe(900); tap("Guzarish", wait=5); shot("m0-tocando")
     t0 = time.time(); fim = 0; off = False
     while time.time() - t0 < 420:
         a = int(time.time() - t0); d = sh("dumpsys media_session | grep -E 'state=PlaybackState|description=' | head -3").replace("\n", " | ")
@@ -767,16 +767,14 @@ def volta13():
     def entra(): sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/com.github.libretube.Default")
     for jeito in ("antigo", "novo"):
         start("cheio", 8); sh(f"run-as {PKG} " + ("touch files/jeito_antigo" if jeito == "antigo" else "rm -f files/jeito_antigo"))
-        for m in (0, 1, 2):
-            for como in ("tela", "processo"):
+        for m, como in ((0, "processo"), (0, "processo2"), (1, "processo"), (2, "processo")) if jeito == "antigo" else ((0, "tela"), (0, "processo"), (0, "processo2"), (1, "processo"), (2, "processo")):
+            for como in (como,):
                 start("cheio", 8); modo(m); sh("input tap 183 2213"); time.sleep(3)
                 if m == 0: lk("https://youtu.be/demo0000004", 7); sh("input keyevent 4"); time.sleep(2)
-                if m == 1: swipe(900); tap("Tocar ", exact=False, wait=5); back()
-                if como == "tela": sh("settings put global always_finish_activities 1")
-                sh("input keyevent 3"); time.sleep(4); espera = 100 if (m, como, jeito) == (0, "processo", "novo") else 6
-                if como == "processo":
-                    if m == 0: sh("input keyevent 127")
-                    time.sleep(2); sh(f"am kill {PKG}"); say("  processo vivo depois do kill:", sh(f"pidof {PKG}").strip() or "não")
+                if como == "processo2": sh("input tap 359 2213"); time.sleep(3)
+                if m == 1: swipe(900); tap("Guzarish", wait=5); back()
+                sh("input keyevent 3"); time.sleep(4); espera = 100 if (m, como, jeito) == (0, "processo", "novo") else 5
+                if como != "tela": pid = sh(f"pidof {PKG}").strip(); sh(f"run-as {PKG} kill -9 {pid}"); time.sleep(2); novo = sh(f"pidof {PKG}").strip(); say("  derrubado:", pid, "->", novo or "nada")
                 time.sleep(espera); entra(); time.sleep(7); nm = f"v-{jeito}-{m}-{como}"; ok = cheia(nm); shot(nm); say("VOLTA", jeito, "modo", m, como, "OK" if ok else "VAZIA")
                 time.sleep(5); ok2 = cheia(nm + "b")
                 if not ok: shot(nm + "-depois"); say("   12 s depois:", "OK" if ok2 else "VAZIA")

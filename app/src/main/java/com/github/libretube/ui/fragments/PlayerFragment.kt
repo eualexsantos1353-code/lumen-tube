@@ -1309,7 +1309,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         // INVISIBLE, never GONE: the player is not laid out again because of it
         thinLine.visibility = if (full || small || live || total <= 0 || onCover) View.INVISIBLE else View.VISIBLE
         if (thinLine.visibility == View.VISIBLE) { thinLine.set(viewModel.segments.value.orEmpty(), total / 1000f); thinLine.fraction = playerController.currentPosition.toFloat() / total }
-        val skip = com.github.libretube.util.VSkip; val up = if (b.player.isControllerFullyVisible) (if (full) 96 else 68) else if (full) 26 else 18
+        val skip = com.github.libretube.util.VSkip; val up = if (b.player.isControllerFullyVisible) (if (full) 122 else 68) else if (full) 26 else 18
         val back = skip.fresh()
         val now = if (small || b.player.isLocked) null else playerController.getCurrentSegment(viewModel.segments.value.orEmpty(), viewModel.sponsorBlockConfig)
         when {

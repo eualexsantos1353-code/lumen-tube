@@ -258,11 +258,12 @@ object Mus {
 
     // ---------------- decks ----------------
     private val streams = LinkedHashMap<String, Pair<Long, Streams>>()
-    private suspend fun load(id: String): Streams {
+    /** [other] = the way of the account kept failing: ask the other one */
+    private suspend fun load(id: String, other: Boolean = false): Streams {
         streams[id]?.let { (t, s) -> if (SystemClock.elapsedRealtime() - t < 40 * 60_000L) return s }
         val s = withContext(Dispatchers.IO) {
             // the account first: it opens faster than the anonymous way, which YouTube blocks on many networks
-            val own = if (TubioAccount.isLoggedIn) try { TubioAuthStreams.streams(id, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            val own = if (TubioAccount.isLoggedIn && !other) try { TubioAuthStreams.streams(id, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
             own ?: MediaServiceRepository.instance.getStreams(id)
         }
         if (s.audioStreams.any { it.itag == 774 || it.itag == 141 }) MLib.sawPremium()
@@ -303,9 +304,9 @@ object Mus {
 
     private fun meta(s: Song) = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setArtworkUri(MLib.cover(s)?.toUri()).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
 
-    private suspend fun deck(s: Song, source: String, ms: Long): Deck {
+    private suspend fun deck(s: Song, source: String, ms: Long, other: Boolean = false): Deck {
         val file = if (TDemo.on) null else if (s.local) VLocal.uri(s.id).toString() else MLib.soundFile(source)
-        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source)
+        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source, other)
         val p = build(false)
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
         if (ms > 0) p.seekTo(ms)
@@ -375,7 +376,7 @@ object Mus {
                     if (offline || fixes >= TRIES.size) { VTrail.add("desistiu depois de $fixes tentativas"); drop(old); if (cur === old) cur = null; startMs = at; lost(); return@launch }
                     delay(TRIES[fixes++]); if (!wanted || song?.id != s.id || cur !== old) return@launch
                     streams.remove(from)
-                    val d = try { deck(s, from, at) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
+                    val d = try { deck(s, from, at, other = fixes in 3..5) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
                     val ok = try { withTimeoutOrNull(25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
                     if (!ok) { VTrail.add("tentativa $fixes: ${d.p.playerError?.errorCodeName ?: "demorou"} ${d.p.playerError?.cause?.message.orEmpty()}"); drop(d); continue }
                     if (song?.id != s.id || cur !== old) { drop(d); return@launch }
