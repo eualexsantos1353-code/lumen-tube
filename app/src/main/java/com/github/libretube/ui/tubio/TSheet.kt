@@ -53,10 +53,10 @@ open class TSheet(c: Context) : Dialog(c, android.R.style.Theme_Translucent_NoTi
     }
 
     /** "Título" + X */
-    fun title(text: String) {
+    fun title(text: String, size: Float = 22f) {
         head.put(context.row {
             padDp(22, 2, 14, 14)
-            put(context.tText(text, 22f, 900, lines = 1), weight = 1f)
+            put(context.tText(text, size, 900, lines = 1), weight = 1f)
             put(context.roundIcon("close", "Fechar", 20f) { dismiss() }, 48, 48, l = 6)
         }, MATCH)
     }

@@ -176,6 +176,10 @@ class CustomExoPlayerView(
     private var skin: com.github.libretube.ui.tubio.TPlayerSkin? = null
     var onQueue: (() -> Unit)? = null
     var onTv: (() -> Unit)? = null
+    /** the options button while the player is on the page (in full screen it keeps the player's own list) */
+    var onOptions: (() -> Unit)? = null
+    val qualityName: String get() = selectedResolution?.takeIf { it in 1 until Int.MAX_VALUE }?.let { "${it}p" } ?: "Automática"
+    fun showOptions() = BaseBottomSheet().setItems(getOptionsMenuItems(), null).show(supportFragmentManager, null)
     /** Shorts fill the screen without changing the "resize mode" chosen for the other videos */
     var keepResizeChoice = true
 
@@ -562,9 +566,8 @@ class CustomExoPlayerView(
 
     private fun initializeAdvancedOptions() {
         binding.toggleOptions.setOnClickListener {
-            val items = getOptionsMenuItems()
-            val bottomSheetFragment = BaseBottomSheet().setItems(items, null)
-            bottomSheetFragment.show(supportFragmentManager, null)
+            val page = onOptions
+            if (page != null && !isFullscreen()) page() else showOptions()
         }
     }
 

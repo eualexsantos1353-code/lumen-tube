@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- LUMEN TUBIO: the video opens on its tall cover (tubio_cover_scroll, over everything); "Assistir" shows the 16:9
-     player with the same details below it. Minimizing works as before. -->
+<!-- LUMEN TUBIO: the video opens on its picture (tubio_cover_host, over the player); "Assistir" shows the player in the
+     same place, with the same details below it. Minimizing works as before. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -38,7 +38,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:background="@android:color/black"
-        app:layout_constraintDimensionRatio="16:9"
+        app:layout_constraintDimensionRatio="5:3"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
@@ -130,29 +130,12 @@
 
     </com.github.libretube.ui.views.SingleViewTouchableMotionLayout>
 
-    <com.github.libretube.ui.tubio.TScroll
-        android:id="@+id/tubio_cover_scroll"
+    <!-- the picture of a video that waits for "Assistir": exactly over the player, the details below are always the same -->
+    <FrameLayout
+        android:id="@+id/tubio_cover_host"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/vb_bg"
+        android:layout_height="wrap_content"
         android:elevation="2dp"
-        android:overScrollMode="never"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:id="@+id/tubio_cover_host"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-    </com.github.libretube.ui.tubio.TScroll>
-
-    <!-- the text fades out under the clock when the cover page is scrolled -->
-    <View
-        android:id="@+id/tubio_cover_scrim"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:alpha="0"
-        android:elevation="3dp"
         android:outlineProvider="none"
         android:visibility="gone" />
 </FrameLayout>

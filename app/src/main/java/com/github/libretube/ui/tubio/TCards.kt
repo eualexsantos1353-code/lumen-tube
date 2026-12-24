@@ -268,21 +268,21 @@ class TShortCard(c: Context) : FrameLayout(c) {
 
 /** compact row: A seguir, Baixados, Histórico, listas */
 @SuppressLint("ViewConstructor")
-class TNextItem(c: Context) : LinearLayout(c) {
-    private val thumb = TThumb(c, 9f / 16f, 16f)
+class TNextItem(c: Context, /** the lighter row of the video page: no dots, holding it opens the options */ private val page: Boolean = false) : LinearLayout(c) {
+    private val thumb = TThumb(c, 9f / 16f, if (page) 12f else 16f)
     private val seals = Seals(c, thumb)
-    private val title = c.tText("", 15.5f, 700, lines = 3, lineHeight = 1.32f)
-    private val meta = c.tText("", 13f, 500, T.MUT, 2, 1.45f)
+    private val title = c.tText("", if (page) 14.5f else 15.5f, if (page) 800 else 700, lines = if (page) 2 else 3, lineHeight = if (page) 1.3f else 1.32f)
+    private val meta = c.tText("", if (page) 12.5f else 13f, if (page) 600 else 500, T.MUT, 2, 1.45f)
     private var item: StreamItem? = null
     private var open: (StreamItem) -> Unit = { c.openVideo(it) }
     private val dl = com.github.libretube.music.VDl(c)
     init {
         orientation = HORIZONTAL; gravity = Gravity.TOP
         isClickable = true
-        padDp(20, 10, 12, 10)
+        if (page) padDp(16, 9, 10, 9) else padDp(20, 10, 12, 10)
         put(thumb, 148, r = 12)
         put(c.col { put(title, MATCH); put(meta, MATCH, t = 5) }, weight = 1f)
-        put(c.col {
+        if (page) put(dl, 42, 44) else put(c.col {
             put(c.tIcon("dots", 22f, T.MUT).apply { contentDescription = "Opções do vídeo"; tap { item?.let { c.openVideoMenu(it) } } }, 48, 42)
             put(dl, 48, 42)
         }, 48, l = 2)

@@ -265,13 +265,13 @@ fun Context.sectionTitle(title: String, more: String? = null, top: Int = 30, bot
 }
 
 /** horizontal chips; [icons] by name */
-class TChips(c: Context, private val round: Boolean = false, private val onPick: (Int) -> Unit) : HorizontalScrollView(c) {
+class TChips(c: Context, private val round: Boolean = false, private val small: Boolean = false, private val onPick: (Int) -> Unit) : HorizontalScrollView(c) {
     private val box = c.row { padDp(20, 16, 20, 4) }
     private var labels: List<String> = emptyList()
     private var icons: List<String?> = emptyList()
     var selected = 0; private set
     init { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(box) }
-    fun topPadding(dpv: Int) { box.padDp(20, dpv, 20, 4) }
+    fun topPadding(dpv: Int) { val s = if (small) 16 else 20; box.padDp(s, dpv, s, 4) }
     fun set(labels: List<String>, icons: List<String?>, selected: Int) { this.labels = labels; this.icons = icons; this.selected = selected; draw() }
     fun select(i: Int) { selected = i; draw() }
     private fun draw() {
@@ -281,14 +281,14 @@ class TChips(c: Context, private val round: Boolean = false, private val onPick:
             val fg = if (on) T.ONT else T.TXT
             box.put(context.row {
                 gravity = Gravity.CENTER
-                background = if (round) shape(if (on) T.ON else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) T.ON else T.PANEL2, dp(12).toFloat())
-                padDp(16, 0, 16, 0)
+                background = if (round) shape(if (on) T.ON else T.PANEL, dp(99).toFloat(), dp(1), if (on) 0 else T.LINE) else shape(if (on) T.ON else T.PANEL2, dp(if (small) 10 else 12).toFloat())
+                if (small) padDp(13, 0, 13, 0) else padDp(16, 0, 16, 0)
                 icons.getOrNull(i)?.let { put(context.tIcon(it, 17f, fg, 2f), 17, 17, r = 8) }
-                put(context.tText(label, 14f, 700, fg, 1))
+                put(context.tText(label, if (small) 12.5f else 14f, if (small) 800 else 700, fg, 1))
                 isSelected = on
                 contentDescription = label
                 tap { if (i != this@TChips.selected) { select(i) }; onPick(i) }
-            }, WRAP, 48, l = if (i == 0) 0 else 9)
+            }, WRAP, if (small) 34 else 48, l = if (i == 0) 0 else if (small) 7 else 9)
         }
     }
 }

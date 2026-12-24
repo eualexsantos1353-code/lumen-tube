@@ -23,7 +23,7 @@ import com.github.libretube.util.PlayingQueue
 /**
  * LUMEN TUBIO: the approved controls over the video. Full screen: title with the channel on top, big red play in the
  * middle, time on the left, the floating bar (lock, speed, queue, next) on the right and the red progress below.
- * On the page (16:9) only the middle ones, the arrow, the options and "full screen", because the page has the rest.
+ * On the page: glass buttons in the middle, arrow, TV and options on top, time, "full screen" and the progress below.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class TPlayerSkin(private val v: CustomExoPlayerView) {
@@ -134,27 +134,49 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
     /** full screen or on the page */
     fun screen(isFull: Boolean) {
         full = isFull
-        titleBox.isVisible = full; tv.isVisible = full; dock.isVisible = full
-        b.exoTime.isVisible = full; b.progressBar.isVisible = full
+        titleBox.isVisible = full; tv.isVisible = true; dock.isVisible = full
+        b.exoTime.isVisible = true; b.progressBar.isVisible = true
+        page(!full)
         b.fullscreen.icon(if (full) "shrink" else "expand", 22f)
         b.fullscreen.contentDescription = if (full) "Sair da tela cheia" else "Tela cheia"
-        b.fullscreen.background = if (full) oval(dockColor, c.dp(1), 0x24FFFFFF) else oval(glass)
+        b.fullscreen.background = if (full) oval(dockColor, c.dp(1), 0x24FFFFFF) else null
         dock.background = shape(dockColor, c.dp(99).toFloat(), c.dp(1), 0x24FFFFFF)
         fun View.size(s: Int) { layoutParams = layoutParams.apply { width = c.dp(s); height = c.dp(s) } }
-        b.fullscreen.size(if (full) 56 else 44)
-        listOf(b.closeImageButton, b.toggleOptions).forEach { it.size(if (full) 48 else 44) }
-        listOf(b.seekButtonRewind.rewindBTN, b.seekButtonForward.forwardBTN).forEach { it.size(if (full) 62 else 52) }
-        b.playPauseBTN.size(if (full) 84 else 66)
-        (b.playPauseBTN.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 42 else 28); marginEnd = marginStart }
+        b.fullscreen.size(if (full) 56 else 40)
+        listOf(b.closeImageButton, tv, b.toggleOptions).forEach { it.size(if (full) 48 else 40); it.look(if (full) glass else 0x73000000) }
+        listOf(b.seekButtonRewind.rewindBTN, b.seekButtonForward.forwardBTN).forEach { it.size(if (full) 62 else 58) }
+        b.playPauseBTN.size(if (full) 84 else 88)
+        (b.playPauseBTN.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 42 else gap()); marginEnd = marginStart }
         v.player?.let { playPause(it) }
-        val side = if (full) 24 else 10
-        b.topBar.padDp(side, if (full) 14 else 8, side, 0)
-        row.padDp(side, 0, side, if (full) 0 else 10)
-        (row.layoutParams as LinearLayout.LayoutParams).bottomMargin = 0
-        (b.progressBar.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 14 else 10); marginEnd = marginStart }
+        val side = if (full) 24 else 12
+        b.topBar.padDp(side, if (full) 14 else 12, side, 0)
+        row.padDp(side, 0, if (full) side else 2, 0)
+        // on the page the line stays close to the lower edge; its touch area goes under the row of the time
+        (row.layoutParams as LinearLayout.LayoutParams).bottomMargin = if (full) 0 else c.dp(-14)
+        listOf<View>(row, b.progressBar).forEach { it.translationY = if (full) 0f else c.dp(8).toFloat() }
+        (b.progressBar.layoutParams as LinearLayout.LayoutParams).apply { marginStart = c.dp(if (full) 14 else 6); marginEnd = marginStart }
         channelLine()
         shade()
         v.requestLayout()
+    }
+
+    /** the space between the three buttons, as wide as the page allows */
+    private fun gap() = ((minOf(348, (c.resources.configuration.screenWidthDp * .88f).toInt()) - 88 - 2 * 58) / 2).coerceIn(16, 72)
+
+    /** what changes of face between the page and the full screen */
+    private fun page(on: Boolean) {
+        b.closeImageButton.icon(if (on) "back" else "down", if (on) 22f else 25f); b.closeImageButton.contentDescription = if (on) "Voltar" else "Sair da tela cheia"
+        tv.icon("tv", if (on) 21f else 22f); b.toggleOptions.icon("sliders", if (on) 21f else 22f)
+        val mid = 0x85121212.toInt()
+        fun View.glassy() { backgroundTintList = null; background = oval(mid, dp(1), 0x24FFFFFF); press() }
+        if (on) { b.playPauseBTN.glassy(); b.seekButtonRewind.rewindBTN.glassy(); b.seekButtonForward.forwardBTN.glassy() }
+        else { b.playPauseBTN.look(TD.RED); b.seekButtonRewind.rewindBTN.look(0x4D000000, true); b.seekButtonForward.forwardBTN.look(0x4D000000, true) }
+        b.exoTime.apply {
+            background = if (on) null else shape(glass, dp(99).toFloat()); if (on) setPadding(0, 0, 0, 0) else padDp(13, 0, 13, 0)
+            layoutParams = layoutParams.apply { height = c.dp(if (on) 40 else 46) }
+            for (i in 0 until childCount) (getChildAt(i) as? TextView)?.sizePx(if (on) 12.5f else 14.5f)
+        }
+        b.chapterName.apply { maxWidth = c.dp(if (on) 150 else 230); sizePx(if (on) 12f else 13.5f); layoutParams = layoutParams.apply { height = c.dp(if (on) 30 else 40) } }
     }
 
     /** locked: everything goes away but the lock itself */
@@ -165,7 +187,7 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         val vis = if (on) View.INVISIBLE else View.VISIBLE
         top.visibility = vis; b.exoCenterControls.visibility = vis
         speed.visibility = vis; b.queueToggle.visibility = vis; b.fullscreen.visibility = vis
-        if (full) { b.exoTime.visibility = vis; b.progressBar.visibility = vis }
+        b.exoTime.visibility = vis; b.progressBar.visibility = vis
         b.chapterName.alpha = if (on) 0f else 1f; b.chapterName.isEnabled = !on
         shade()
     }
@@ -188,7 +210,7 @@ class TPlayerSkin(private val v: CustomExoPlayerView) {
         p.isPlaying -> "pause"
         p.playbackState == Player.STATE_ENDED -> "restart"
         else -> "play"
-    }, if (full) 38f else 31f)
+    }, 38f)
 }
 
 /** what stands over a video keeps the dark look in the two themes */

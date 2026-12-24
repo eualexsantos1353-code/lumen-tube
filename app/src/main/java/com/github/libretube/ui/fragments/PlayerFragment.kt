@@ -38,6 +38,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commit
@@ -445,8 +446,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         super.onViewCreated(view, savedInstanceState)
 
         // LUMEN TUBIO: cover + details of the prototype
-        listOf(binding.playerScrollView, binding.tubioCoverScroll).forEach { it.foreground = com.github.libretube.music.Veil(it) }
+        binding.playerScrollView.foreground = com.github.libretube.music.Veil(binding.playerScrollView)
         page = com.github.libretube.ui.tubio.TVideoScreen(requireContext(), viewLifecycleOwner.lifecycleScope, pageHost)
+        page.attach(binding.tubioCoverHost, binding.tubioWatchHost)
 
         // manually apply additional padding for edge-to-edge compatibility
         // (when Android rebuilds the app after a while away, the bars are only known a moment later)
@@ -489,6 +491,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         binding.player.onQueue = { page.queueAfter(null).firstOrNull()?.let { openNextSheet(it) } ?: requireContext().tToast("Não tem próximo vídeo na fila") }
         binding.player.onTv = { pageHost.sendToTv() }
+        binding.player.onOptions = { page.openMore() }
 
         chaptersViewModel.chaptersLiveData.observe(viewLifecycleOwner) {
             binding.player.setCurrentChapterName()
@@ -549,17 +552,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private var insetTop = -1
     private fun applyInsets() {
         activity?.getSystemInsets()?.let { systemBars ->
-            page.setInsets(systemBars.top, systemBars.bottom)
-            binding.tubioCoverScrim.apply {
-                layoutParams = layoutParams.apply { height = systemBars.top + (6 * resources.displayMetrics.density).toInt() }
-                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(T.bg(0xF5), T.bg(0xE6), T.bg(0xB0), T.bg(0)))
-            }
-            // the cover itself stays clean: it only shows up once the title is reaching the top
-            binding.tubioCoverScroll.setOnScrollChangeListener { _, _, y, _, _ ->
-                val from = page.coverHeight * 0.45f
-                _binding?.tubioCoverScrim?.alpha = ((y - from) / (page.coverHeight * 0.2f)).coerceIn(0f, 1f)
-            }
+            page.setInsets(systemBars.bottom)
+            binding.tubioCoverHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = systemBars.top }
             with(binding.playerMotionLayout) {
                 setPadding(
                     paddingLeft,
@@ -793,10 +787,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private fun showCover(on: Boolean) {
         val b = _binding ?: return
         onCover = on
-        page.showCover(on, b.tubioCoverHost, b.tubioWatchHost)
-        b.tubioCoverScroll.isVisible = on
-        b.tubioCoverScrim.isVisible = on
-        if (on) b.tubioCoverScroll.scrollTo(0, 0) else b.playerScrollView.scrollTo(0, 0)
+        b.tubioCoverHost.isVisible = on
+        b.playerScrollView.scrollTo(0, 0)
         // black behind the status bar while the player is open; nothing while it is small
         b.root.setBackgroundColor(if (on || b.playerMotionLayout.progress < 0.5f) T.BG else android.graphics.Color.TRANSPARENT)
     }
@@ -981,19 +973,28 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             val sheet = com.github.libretube.ui.tubio.TSettingsSheet(requireContext()) { page.sync() }
             val tools = mutableListOf<Triple<String, String, () -> Unit>>()
             if (::streams.isInitialized && !onCover) {
-                tools += Triple("Qualidade deste vídeo", "Só pra este vídeo") { binding.player.onQualityClicked() }
-                tools += Triple("Velocidade", "Mais devagar ou mais rápido") { binding.player.onPlaybackSpeedClicked() }
-                tools += Triple("Legendas", "Idioma e tamanho") { binding.player.onCaptionsClicked() }
                 tools += Triple("Só o áudio", "Continua com a tela apagada") { switchToAudioMode() }
                 if (isPipAvailable()) tools += Triple("Janela flutuante", "O vídeo por cima dos outros apps") {
                     PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
                     isEnteringPiPMode = true
                 }
                 tools += Triple("Captura de tela", "Salva a imagem que está passando") { takeScreenshot() }
+                tools += Triple("Mais opções do player", "Repetir, formato da tela, faixa de áudio e timer") { binding.player.showOptions() }
             }
             if (tools.isNotEmpty()) sheet.withVideoTools(tools)
             sheet.show()
         }
+        /** the player only knows its options after the video is loaded */
+        private fun ready(act: () -> Unit) { if (_binding != null && ::streams.isInitialized && ::playerController.isInitialized) act() else requireContext().tToast("Espera o vídeo carregar") }
+        override fun quality() = ready { binding.player.onQualityClicked() }
+        override fun speed() = ready { binding.player.onPlaybackSpeedClicked() }
+        override fun captions() = ready { binding.player.onCaptionsClicked() }
+        override fun qualityName() = if (::playerController.isInitialized) binding.player.qualityName else "Automática"
+        override fun speedName() = (if (::playerController.isInitialized) playerController.playbackParameters.speed else 1f).let { if (it == 1f) "Normal" else com.github.libretube.ui.tubio.TSpeedSheet.label(it) }
+        override fun captionsName() = if (!::playerController.isInitialized) "Desligadas" else PlayerHelper.getCurrentPlayedCaptionFormat(playerController)
+            ?.let { f -> f.language?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale("pt", "BR")).ifEmpty { null } } ?: "Ligadas" } ?: "Desligadas"
+        override fun car() { com.github.libretube.music.MHost.of(requireContext())?.car() }
+        override fun fullscreen() { if (onCover) play(); if (commonPlayerViewModel.isFullscreen.value != true) toggleFullscreen() }
         override fun share() {
             ShareHelper.shareLink(childFragmentManager, requireContext(), videoId, ShareObjectType.VIDEO, ShareData(
                 title = page.current?.title, previewImageUrl = page.current?.thumbnail,
@@ -1694,6 +1695,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     override fun onDestroyView() {
         com.github.libretube.ui.tubio.TChaptersSheet.frames = null
         nextSheet?.dismissNow(); nextSheet = null
+        if (::page.isInitialized) page.closeSheets()
         shorts?.stop(); shorts = null
         _binding?.playerMotionLayout?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(playerLayoutCheck) }
         super.onDestroyView()

@@ -61,6 +61,22 @@ object VidTrans {
         piece(t.substring(at)); return out.toString()
     }
 
+    class Said(val from: String, /** null = in another language, but its package isn't on the phone */ val text: String?)
+    /**
+     * A comment is short and may be in any language. The shorter it is, the less a guess is worth: then only the language of
+     * the video itself counts. Packages are downloaded alone only for English and the language of the video ([home]), never on
+     * mobile data; any other one waits for a touch ([force]).
+     */
+    suspend fun comment(text: String, home: String?, metered: Boolean, force: Boolean): Said? {
+        val plain = clean(text); val n = letters(plain); if (n < 4) return null
+        val u = VTrans.usable(VTrans.detect(plain)) ?: return null
+        if (!force && (n < 12 && u != home || n < 25 && u != home && u != "en")) return null
+        if (!force && !VTrans.has(u) && (metered || u != home && u != "en")) return Said(u, null)
+        val out = text.split("\n").map { line(it, u) }.joinToString("\n")
+        return if (out.trim().equals(text.trim(), true)) null else Said(u, out)
+    }
+    suspend fun language(title: String): String? = VTrans.usable(VTrans.detect(clean(title)))
+
     suspend fun make(id: String, title: String, desc: String, chapters: List<ChapterSegment>, p: Plan): R {
         val name = p.title?.let { VTrans.texts(listOf(title), it)[0] }
         val body = if (p.lines.all { it == null }) null else split(desc, p.html).mapIndexed { i, l ->

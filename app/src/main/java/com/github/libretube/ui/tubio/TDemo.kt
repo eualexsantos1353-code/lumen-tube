@@ -99,7 +99,8 @@ object TDemo {
 
     fun comments() = CommentsPage(comments = listOf(
         Comment("@marina.souza", "1", "Esse refrão não sai da cabeça, já voltei umas cinco vezes.", "há 2 horas", commentorUrl = "", hearted = false, likeCount = 1200, pinned = false, thumbnail = img("a", 2), verified = false, replyCount = 12),
-        Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0)
+        Comment("@rafaelcostabr", "2", "A qualidade do clipe tá absurda.", "há 5 horas", commentorUrl = "", hearted = false, likeCount = 843, pinned = false, thumbnail = img("a", 4), verified = false, replyCount = 0),
+        Comment("@johnwoods", "3", "I watched the whole video twice and I still cannot believe how good the ending is.", "há 1 dia", commentorUrl = "", hearted = false, likeCount = 91, pinned = false, thumbnail = img("a", 6), verified = false, replyCount = 0)
     ), commentCount = 1284)
 
     fun feed(): List<StreamItem> = if (empty) emptyList() else v.indices.map(::item).sortedByDescending { it.uploaded }
