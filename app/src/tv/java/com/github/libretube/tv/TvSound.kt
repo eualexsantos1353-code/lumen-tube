@@ -47,19 +47,19 @@ class TvMusic(a: TvActivity) : TvSound(a) {
     private val prev = round("vprev"); private val next = round("vnext"); private val heart = round("vheart"); private val again = round("loop"); private val queue = round("upnext", "Fila")
     private val one = TvBtn(a, null, "Música", 48, size = 19f, pad = 26, grow = 1f); private val two = TvBtn(a, null, "Clipe", 48, size = 19f, pad = 26, grow = 1f); private val sides = a.row { background = shape(0xC7101013.toInt(), dp(99).toFloat()); padDp(5, 5, 5, 5) }
     private val clip = TextureView(a); private val dim = View(a).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x73000000, 0x26000000, 0x40000000, 0xD9000000.toInt())) }
-    private val list = a.col(); private var wordsOf: Any? = null; private val rows = ArrayList<TextView>(); private var at = -2; private var hideAt = 0L; private var full = false
+    private val list = a.col(); private var wordsOf: Any? = null; private val rows = ArrayList<TextView>(); private var at = -2; private var hideAt = 0L; private var full = false; private var tied = false
     init {
         base(prev, next, tail = listOf(heart, again, queue)); addView(clip, 1, LayoutParams(MATCH, MATCH, Gravity.CENTER)); addView(dim, 2, LayoutParams(MATCH, MATCH)); clip.visibility = GONE; dim.visibility = GONE; right.addView(list, LayoutParams(MATCH, WRAP))
         sides.put(one, WRAP, 48); sides.put(two, WRAP, 48); put(sides, WRAP, 58, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 26); val rest = LinkedHashMap(lines); lines.clear(); node("top", one) { side(false) }; node("top", two) { side(true) }; lines.putAll(rest)
         node("b", prev) { Mus.prev() }; node("b", next) { Mus.next() }; node("b", heart) { Mus.song?.let { MLib.toggleLike(a, it) }; beat() }; node("b", again) { Mus.cycleRepeat(); a.say(listOf("Repetir desligado", "Repete a fila", "Repete só esta")[Mus.repeat]) }; node("b", queue) { open() }; focus("b", 0)
     }
     override val pos get() = Mus.position; override val len get() = Mus.duration; override fun seek(ms: Long) = Mus.seek(ms)
-    private fun side(on: Boolean) { if (on && Mus.clip == null) { a.say("Essa música não tem clipe"); return }; if (on == Mus.clipMode) return; if (on) Mus.image.attach(clip); Mus.setClip(on); beat() }
+    private fun side(on: Boolean) { if (on && Mus.clip == null) { a.say("Essa música não tem clipe"); return }; if (on == Mus.clipMode) return; if (on && !tied) { tied = true; Mus.image.attach(clip) }; Mus.setClip(on); beat() }
     override fun beat() {
         val s = Mus.song ?: run { if (Now.pod) { a.pop(this); a.player() } else a.pop(this); return }; val c = Mus.clipMode
-        name.text = s.title; by.text = Mus.error ?: s.artist; art(MLib.cover(s)?.replace("=w544-h544", "=w800-h800")); play(Mus.wanted, Mus.loading && !c); heart.icon(if (MLib.liked(s.id)) "vheartFull" else "vheart", MLib.liked(s.id)); again.plain(if (Mus.repeat > 0) shape(0x40FF453A, dp(99).toFloat(), dp(2), RED) else a.ring(), T.W)
+        name.sizePx(if (s.title.length > 24) 34f else 42f); name.text = s.title; by.text = Mus.error ?: s.artist; art(MLib.cover(s)?.replace("=w544-h544", "=w800-h800")); play(Mus.wanted, Mus.loading && !c); heart.icon(if (MLib.liked(s.id)) "vheartFull" else "vheart", MLib.liked(s.id)); again.plain(if (Mus.repeat > 0) shape(0x40FF453A, dp(99).toFloat(), dp(2), RED) else a.ring(), T.W)
         sides.visibility = if (Mus.clip != null) VISIBLE else GONE; one.plain(if (!c) shape(0x2EFFFFFF, dp(99).toFloat()) else null, T.W); two.plain(if (c) shape(0x2EFFFFFF, dp(99).toFloat()) else null, T.W); if (Mus.clip == null && line == "top") focus("b", 0)
-        val show = c && Mus.image.shown; clip.visibility = if (c) VISIBLE else GONE; dim.visibility = if (show) VISIBLE else GONE; clip.alpha = if (show) 1f else .01f; cover.visibility = if (show) GONE else VISIBLE; right.visibility = if (show) GONE else VISIBLE; if (c) { Mus.image.attach(clip); fit() }
+        val show = c && Mus.image.shown; clip.visibility = if (c) VISIBLE else GONE; dim.visibility = if (show) VISIBLE else GONE; clip.alpha = if (show) 1f else .01f; cover.visibility = if (show) GONE else VISIBLE; right.visibility = if (show) GONE else VISIBLE; if (c && !tied) { tied = true; Mus.image.attach(clip) }
         val z = Mus.image.size; if (z.width > 0) fit(); a.awake(show && Mus.wanted); if (!show && full) hide(false); if (show && hideAt == 0L) hideAt = System.currentTimeMillis() + 5000; if (!show) hideAt = 0
         if (wordsOf !== (Mus.lyrics ?: s.id)) words()
     }
@@ -85,12 +85,12 @@ class TvMusic(a: TvActivity) : TvSound(a) {
 
 @SuppressLint("ViewConstructor", "SetTextI18n")
 class TvPod(a: TvActivity) : TvSound(a) {
-    private val b15 = round("back15", ten = null); private val f15 = round("fwd15"); private val timer = round("moon", "Timer"); private val speed = round(null, "1x"); private val queue = round("upnext", "Fila"); private val list = a.col(); private var of = ""; private var at = -2; private val rows = ArrayList<Pair<View, TextView>>()
+    private val b15 = round("back15", ten = "15"); private val f15 = round("fwd15", ten = "15"); private val timer = round("moon", "Timer"); private val speed = round(null, "1x"); private val queue = round("upnext", "Fila"); private val list = a.col(); private var of = ""; private var at = -2; private val rows = ArrayList<Pair<View, TextView>>()
     init { base(b15, f15, tail = listOf(speed, timer, queue)); name.sizePx(36f); right.addView(list, LayoutParams(MATCH, WRAP))
         node("b", b15) { Pod.seekBy(-15) }; node("b", f15) { Pod.seekBy(15) }; node("b", speed) { a.panel("Velocidade", listOf(.8f, 1f, 1.2f, 1.5f, 1.8f, 2f).map { v -> Opt("speed", if (v == 1f) "Normal" else v.toString().removeSuffix(".0").replace(".", ",") + "x", on = Pod.speed == v) { Pod.speed(v); beat() } }) }; node("b", timer) { TvPages.sleep(a) }
         node("b", queue) { val l = PLib.queue; if (l.isEmpty()) a.say("A fila está vazia. Segura OK num episódio pra pôr") else a.push(TvQueue(a, "Fila", l.map { e -> TvQueue.Item(e.title, e.showTitle, e.art ?: e.showArt, true, false) { Pod.play(e, "Fila") } })) }; focus("b", 0) }
     override val pos get() = Pod.position; override val len get() = Pod.duration; override fun seek(ms: Long) = Pod.seek(ms)
-    override fun beat() { val e = Pod.ep ?: run { a.pop(this); return }; name.text = e.title; by.text = e.showTitle; art(e.art ?: e.showArt); play(Pod.wanted, Pod.loading); speed.text(Pod.speed.let { if (it % 1f == 0f) it.toInt().toString() else it.toString().replace(".", ",") } + "x"); timer.text(Pod.sleepShort() ?: "Timer")
+    override fun beat() { val e = Pod.ep ?: run { a.pop(this); return }; name.sizePx(if (e.title.length > 28) 31f else 36f); name.text = e.title; by.text = e.showTitle; art(e.art ?: e.showArt); play(Pod.wanted, Pod.loading); speed.text(Pod.speed.let { if (it % 1f == 0f) it.toInt().toString() else it.toString().replace(".", ",") } + "x"); timer.text(Pod.sleepShort() ?: "Timer")
         val k = e.id + Pod.marks.size; if (k != of) { of = k; chapters(e) } }
     private fun chapters(e: Episode) { list.removeAllViews(); rows.clear(); at = -2; lines.keys.filter { it.startsWith("c") }.forEach { lines.remove(it) }; list.translationY = 0f
         if (Pod.marks.isEmpty()) { val t = android.text.Html.fromHtml(e.desc, 0).toString().trim(); list.put(a.dText("Sobre o episódio", 24f, 900), MATCH, b = 12); list.put(a.dText(t.ifEmpty { "Esse episódio veio sem descrição." }, 19f, 600, 0xFFCFCFD6.toInt(), 14, 1.45f), MATCH); return }

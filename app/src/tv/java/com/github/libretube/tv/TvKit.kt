@@ -123,8 +123,8 @@ class TvCard(c: Context, val t: Tile) : LinearLayout(c) {
 }
 
 /** holds something taller than itself: without this what is below the edge would be squeezed or cut */
-class TvTall(c: Context) : FrameLayout(c) {
-    init { clipChildren = true }
+class TvTall(c: Context, private val cut: Boolean = true) : FrameLayout(c) {
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); if (cut) clipBounds = android.graphics.Rect(0, 0, w, h) }
     override fun measureChildWithMargins(v: View, pw: Int, wu: Int, ph: Int, hu: Int) { val l = v.layoutParams as MarginLayoutParams; if (l.height > 0) super.measureChildWithMargins(v, pw, wu, ph, hu) else v.measure(getChildMeasureSpec(pw, paddingLeft + paddingRight + l.leftMargin + l.rightMargin + wu, l.width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
 }
 

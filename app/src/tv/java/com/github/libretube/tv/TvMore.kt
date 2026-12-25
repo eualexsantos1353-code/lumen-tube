@@ -22,31 +22,31 @@ import kotlinx.coroutines.launch
 /** the keyboard at the left, what was found at the right */
 @SuppressLint("ViewConstructor")
 class TvSearch(a: TvActivity) : TvScreen(a) {
-    private var q = ""; private var job: Job? = null; private val text = a.dText("", 24f, 800, lines = 1).apply { ellipsize = android.text.TextUtils.TruncateAt.START }; private val out = a.col { clipChildren = false }; private val side = TvTall(a); private var lists = ArrayList<TvLine>(); private val find = VFind(a) { draw() }
+    private var q = ""; private var job: Job? = null; private var soon = false; private val text = a.dText("", 24f, 800, lines = 1).apply { ellipsize = android.text.TextUtils.TruncateAt.START }; private val out = a.col { clipChildren = false }; private val side = TvTall(a); private var lists = ArrayList<TvLine>(); private val find = VFind(a) { draw() }
     init {
         setBackgroundColor(T.K); val left = a.col(); left.put(a.row { background = shape(0xFF1A1A1D.toInt(), dp(99).toFloat()); padDp(26, 0, 26, 0); put(a.tIcon("search", 26f, T.W, 1.9f), 26, 26, r = 16); put(text, weight = 1f) }, MATCH, 70, b = 22)
         "abcdefghijklmnopqrstuvwxyz1234567890".chunked(6).forEachIndexed { r, s -> left.put(a.row { s.forEachIndexed { i, c -> val b = TvBtn(a, null, c.uppercase(), 60, 0, 23f, 800, 0, base = shape(0xFF1A1A1D.toInt(), dp(16).toFloat()), grow = 1f, radius = 16); put(b, h = 60, weight = 1f, l = if (i == 0) 0 else 8); node("k$r", b) { type(c.toString()) } } }, MATCH, b = 8) }
         left.put(a.row { listOf<Triple<String, String?, () -> Unit>>(Triple("Falar", "podcasts") { a.listen { set(it) } }, Triple("Espaço", null) { type(" ") }, Triple("Apagar", null) { set(q.dropLast(1)) }).forEachIndexed { i, (t, ic, f) -> val b = TvBtn(a, ic, if (ic != null) null else t, 60, 0, 18f, 800, 0, 26f, shape(if (i == 0) RED else 0xFF1A1A1D.toInt(), dp(16).toFloat()), grow = 1f, radius = 16); b.contentDescription = t; put(b, h = 60, weight = 1f, l = if (i == 0) 0 else 8); node("k6", b, hold = if (i == 2) ({ set("") }) else null, act = f) } }, MATCH)
-        side.addView(out, LayoutParams(MATCH, WRAP)); put(side, MATCH, MATCH, l = 542, t = 60); put(left, 440, WRAP, l = 56, t = 52); set(""); focus("k0", 0)
+        side.addView(out, LayoutParams(MATCH, WRAP)); put(side, MATCH, MATCH, l = 530, t = 52); put(left, 440, WRAP, l = 56, t = 52); set(""); focus("k0", 0)
     }
     private fun type(c: String) { if (q.length < 60 && !(c == " " && q.isEmpty())) set(q + c) }
-    fun set(t: String) { q = t.lowercase(); text.text = q.ifEmpty { "Buscar no Vibe" }; text.setTextColor(if (q.isEmpty()) 0xFF8D8D95.toInt() else T.W); job?.cancel(); find.clear(); draw(); if (q.trim().length < 2) return
-        job = a.lifecycleScope.launch { delay(650); find.ask(this, q.trim()); PLib.searched(false, q.trim()) } }
+    fun set(t: String) { q = t.lowercase(); text.text = q.ifEmpty { "Buscar no Vibe" }; text.setTextColor(if (q.isEmpty()) 0xFF8D8D95.toInt() else T.W); job?.cancel(); find.clear(); soon = true; draw(); if (q.trim().length < 2) return
+        job = a.lifecycleScope.launch { delay(650); soon = false; find.ask(this, q.trim()); PLib.searched(false, q.trim()) } }
     private fun draw() {
         val at = line; val c = col; lines.keys.filter { it[0] == 'r' }.forEach { lines.remove(it) }; out.removeAllViews(); lists = ArrayList(); val sh = ArrayList<Shelf>()
-        if (q.trim().length < 2) { val r = PLib.searches(false); if (r.isNotEmpty()) { out.put(a.dText("Buscas recentes", 24f, 900), l = 6, b = 14); r.take(7).forEachIndexed { i, x -> val b = TvBtn(a, "history", x, 58, size = 20f, weight = 800, pad = 22, iconSize = 23f, base = shape(0xFF1A1A1D.toInt(), dp(99).toFloat()), grow = 1f); out.put(b, WRAP, 58, l = 6, b = 10); node("r$i", b, hold = { PLib.forget(false, x); draw() }) { set(x) } } } }
+        if (q.trim().length < 2) { val r = PLib.searches(false); if (r.isNotEmpty()) { out.put(a.dText("Buscas recentes", 24f, 900), l = 18, b = 14); r.take(7).forEachIndexed { i, x -> val b = TvBtn(a, "history", x, 58, size = 20f, weight = 800, pad = 22, iconSize = 23f, base = shape(0xFF1A1A1D.toInt(), dp(99).toFloat()), grow = 1f); out.put(b, WRAP, 58, l = 18, b = 10); node("r$i", b, hold = { PLib.forget(false, x); draw() }) { set(x) } } } }
         else {
             val v = TubioHidden.filter(find.videos.orEmpty().filter { it.type == StreamItem.TYPE_STREAM }.map { it.toStreamItem() }); val ch = find.videos.orEmpty().filter { it.type == StreamItem.TYPE_CHANNEL }.take(4)
             sh += Shelf("Vídeos", "", false, TvData.videos(a, (find.lives + v).distinctBy { it.url?.toID() }.take(24))); val m = find.music
             sh += Shelf("Músicas e podcasts", "", true, m?.let { TvData.songs(a, it.songs.take(12), "Buscar") }.orEmpty() + find.shows.orEmpty().take(8).map { TvData.show(a, it) })
             sh += Shelf("Canais e artistas", "", true, ch.map { x -> Tile(x.url, x.name.orEmpty(), if (x.subscribers > 0) TFmt.count(x.subscribers) + " inscritos" else "Canal", x.thumbnail, square = true, round = true) { TvPages.channel(a, x.url.toID(), x.name.orEmpty()) } } + m?.artists.orEmpty().take(6).map { TvData.card(a, it) })
             sh += Shelf("Álbuns e playlists", "", true, (m?.albums.orEmpty().take(8) + m?.lists.orEmpty().take(8)).map { TvData.card(a, it) }); sh += Shelf("Episódios", "", true, find.eps.take(16).map { TvData.episode(a, it, "Buscar") })
-            sh.removeAll { it.tiles.isEmpty() }; sh.forEachIndexed { i, s -> val l = TvLine(a, s, 6); lists += l; out.put(l, MATCH, if (s.square) 290 else 268); l.cards.forEach { k -> node("r$i", k, { k.lit(it) }, k.t.hold) { k.t.act() } } }
-            if (sh.isEmpty()) { if (find.busy || job?.isActive == true) out.put(TvWait(a), 60, 60, l = 300, t = 220) else { out.put(a.dText("Nada com \"${q.trim()}\"", 28f, 900), l = 6, t = 200); out.put(a.dText(if (find.failed > 0) "A busca não respondeu. Confere a internet da TV." else "Confere se escreveu certo.", 19f, 600, GREY), l = 6, t = 8) } }
+            sh.removeAll { it.tiles.isEmpty() }; sh.forEachIndexed { i, s -> val l = TvLine(a, s, 18); lists += l; out.put(l, MATCH, if (s.square) 290 else 268); l.cards.forEach { k -> node("r$i", k, { k.lit(it) }, k.t.hold) { k.t.act() } } }
+            if (sh.isEmpty()) { if (find.busy || soon) out.put(TvWait(a), 60, 60, l = 300, t = 220) else { out.put(a.dText("Nada com \"${q.trim()}\"", 28f, 900), l = 18, t = 200); out.put(a.dText(if (find.failed > 0) "A busca não respondeu. Confere a internet da TV." else "Confere se escreveu certo.", 19f, 600, GREY), l = 18, t = 8) } }
         }
         focus(if (at in lines) at else if (at.startsWith("r")) "k0" else at, c); place()
     }
-    private fun place() { val r = if (line.startsWith("r")) line.drop(1).toInt() else 0; val y = lists.take(r).sumOf { if (it.shelf.square) 290 else 268 }; out.animate().translationY(-dp(y).toFloat()).setDuration(240).setInterpolator(EASE).start(); lists.forEachIndexed { i, l -> l.alpha = if (i < r) 0f else 1f; l.look(if ("r$i" == line) col else mem["r$i"] ?: 0, i in r - 1..r + 2, 738) } }
+    private fun place() { val r = if (line.startsWith("r")) line.drop(1).toInt() else 0; val y = lists.take(r).sumOf { if (it.shelf.square) 290 else 268 }; out.animate().translationY(-dp(y).toFloat()).setDuration(240).setInterpolator(EASE).start(); lists.forEachIndexed { i, l -> l.alpha = if (i < r) 0f else 1f; l.look(if ("r$i" == line) col else mem["r$i"] ?: 0, i in r - 1..r + 2, 732) } }
     override fun moved(n: Node) = place()
     override fun key(k: Key, repeat: Int): Boolean {
         val kb = line.startsWith("k"); when {
