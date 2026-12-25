@@ -143,7 +143,8 @@ class VWidget : AppWidgetProvider() {
         private class Tile(val kind: Int, val art: String?, val title: String, val sub: String, val part: Int, val go: PendingIntent)
         /** one of each mode: what was left in the middle, and only what is real */
         private suspend fun tiles(c: Context): List<Tile> {
-            fun left(s: Long) = "faltam " + TFmt.mins(s.coerceAtLeast(60)); val out = mutableListOf<Tile>()
+            fun left(s: Long) = "faltam " + TFmt.mins(s.coerceAtLeast(60))
+            val out = mutableListOf<Tile>()
             VGo.videos().firstOrNull()?.let { v -> val id = v.item.url?.toID() ?: return@let; val d = v.item.duration ?: 0
                 out += Tile(R.drawable.vw_t_video, v.item.thumbnail, v.item.title.orEmpty(), left(d - v.positionSec), if (d > 0) (v.positionSec * 1000 / d).toInt() else 0, video(c, id)) }
             val p = MLib.place; p.queue.getOrNull(p.index)?.let { s -> out += Tile(R.drawable.vw_t_music, MLib.cover(s), s.title, if (p.queue.size > 1) "faixa ${p.index + 1} de ${p.queue.size}" else s.artist, if (s.sec > 0) (p.ms / s.sec).toInt().coerceIn(0, 1000) else 0, act(c, MUSIC)) }
@@ -153,7 +154,9 @@ class VWidget : AppWidgetProvider() {
         }
 
         private suspend fun draw(c: Context) {
-            val m = AppWidgetManager.getInstance(c); fun has(k: Class<*>) = ids(c, k).takeIf { it.isNotEmpty() }; fun views(l: Int) = RemoteViews(c.packageName, l)
+            val m = AppWidgetManager.getInstance(c)
+            fun has(k: Class<*>) = ids(c, k).takeIf { it.isNotEmpty() }
+            fun views(l: Int) = RemoteViews(c.packageName, l)
             val n = playing()
             has(VWidget::class.java)?.let { m.updateAppWidget(it, views(R.layout.vibe_widget).apply { bar(c, n) }) }
             has(VWBig::class.java)?.let { w -> m.updateAppWidget(w, views(R.layout.vw_big).apply {
