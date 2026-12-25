@@ -13,6 +13,11 @@ import com.github.libretube.helpers.ShortcutHelper
 import com.github.libretube.util.ExceptionHandler
 
 class LibreTubeApp : Application() {
+    // on the TV each person has everything apart: account, history, queue and settings (see VPeople)
+    override fun getSharedPreferences(name: String, mode: Int): android.content.SharedPreferences = super.getSharedPreferences(if (BuildConfig.TV && name != com.github.libretube.helpers.VPeople.FILE) name + com.github.libretube.helpers.VPeople.mark(this) else name, mode)
+    override fun getDatabasePath(name: String): java.io.File = super.getDatabasePath(if (BuildConfig.TV && !name.startsWith("/") && !name.startsWith("androidx.")) com.github.libretube.helpers.VPeople.mark(this) + name else name)
+    override fun getFilesDir(): java.io.File = super.getFilesDir().let { d -> if (!BuildConfig.TV || com.github.libretube.helpers.VPeople.mark(this).isEmpty()) d else java.io.File(d, com.github.libretube.helpers.VPeople.mark(this)).apply { mkdirs() } }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -44,8 +49,7 @@ class LibreTubeApp : Application() {
             existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
         )
         // LUMEN TUBIO: favorite channels' auto download (only scheduled when there is a favorite)
-        com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this)
-        com.github.libretube.music.VNews.schedule(this)
+        if (!BuildConfig.TV) { com.github.libretube.workers.TubioAutoDownloadWorker.schedule(this); com.github.libretube.music.VNews.schedule(this) }
         com.github.libretube.ui.tubio.TState.scope.launch { kotlinx.coroutines.delay(6000); runCatching { com.github.libretube.music.VClean.run() } }
         // Início always opens on "Tudo": a category picked days ago must not take the place of the recommendations
         PreferenceHelper.putString("tubio_home_tab", "")
@@ -62,7 +66,7 @@ class LibreTubeApp : Application() {
         /**
          * Dynamically create App Shortcuts
          */
-        ShortcutHelper.createShortcuts(this)
+        if (!BuildConfig.TV) ShortcutHelper.createShortcuts(this)
 
         NewPipeExtractorInstance.init()
     }

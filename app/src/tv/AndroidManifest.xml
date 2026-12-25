@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VIBE for TV: one screen, opened by the TV's home; the doors of the phone app go away -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.software.leanback" android:required="true" tools:replace="android:required" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+    <application android:allowBackup="false" android:banner="@drawable/vibe_tv_banner" android:enableOnBackInvokedCallback="false"
+        tools:replace="android:allowBackup,android:banner,android:enableOnBackInvokedCallback">
+        <activity android:name=".tv.TvActivity" android:exported="true" android:launchMode="singleTask" android:theme="@style/VibeTv"
+            android:screenOrientation="landscape" android:supportsPictureInPicture="false"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|orientation|uiMode|density|touchscreen|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity-alias android:name=".Default" tools:node="remove" />
+        <activity-alias android:name=".IconGradient" tools:node="remove" />
+        <activity-alias android:name=".DefaultLight" tools:node="remove" />
+        <activity-alias android:name=".IconFire" tools:node="remove" />
+        <activity-alias android:name=".IconFlame" tools:node="remove" />
+        <activity-alias android:name=".IconShaped" tools:node="remove" />
+        <activity-alias android:name=".IconTorch" tools:node="remove" />
+        <activity-alias android:name=".IconLegacy" tools:node="remove" />
+        <activity-alias android:name=".IconBird" tools:node="remove" />
+    </application>
+</manifest>

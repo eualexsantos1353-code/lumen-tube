@@ -1,0 +1,67 @@
+# LUMEN TUBIO: test build + screenshots of every screen on an emulator (example content, no account, nothing published)
+name: Prints da TV
+on:
+  push:
+    branches: ["tv-*"]
+permissions:
+  contents: write
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { distribution: "zulu", java-version: "17", cache: "gradle" }
+      - name: Compile
+        run: |
+          set -o pipefail
+          # the shrunk version too, signed with a throwaway key: only to check that it opens, never published
+          keytool -genkeypair -keystore "$RUNNER_TEMP/teste.jks" -storepass lumentubio -keypass lumentubio -alias lumentubio -keyalg RSA -validity 2 -dname CN=teste
+          VIBE_TV=1 VIBE_EMULADOR=1 LUMEN_KEYSTORE_FILE="$RUNNER_TEMP/teste.jks" ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee build.log
+      - name: Erros de compilacao
+        if: failure()
+        run: |
+          grep -E "^e: |error:|FAILED|AAPT" build.log | head -80
+      - name: ffmpeg
+        run: which ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Prints
+        timeout-minutes: 55
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: Nexus 6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell wm size 1920x1080; adb shell wm density 320
+            adb install -g app/build/outputs/apk/debug/$(ls app/build/outputs/apk/debug | grep apk | head -1)
+            adb install -g $(ls app/build/outputs/apk/release/*.apk | head -1)
+            python3 -m pip install -q pillow --break-system-packages || python3 -m pip install -q pillow
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            timeout 3000 python3 tools/tv.py
+      - name: Guarda os prints na ramificacao "prints"
+        if: always()
+        run: |
+          [ -d prints ] || exit 0
+          cd prints
+          python3 -m pip install -q pillow --break-system-packages || pip install -q pillow
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          for f in glob.glob('*.png'):
+              try: i = Image.open(f).convert('RGB'); i.resize((1280, int(i.height * 1280 / i.width))).save(f[:-4] + '.jpg', quality=85)
+              except Exception as e: print('sem imagem', f)
+              os.remove(f)
+          PY
+          git init -q -b prints
+          git add -A
+          git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -qm "Prints de teste ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prints

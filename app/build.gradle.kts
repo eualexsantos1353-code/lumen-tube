@@ -27,17 +27,26 @@ if (keystoreFileExists) {
     keystoreProperties.load(rootProject.file("keystore.properties").inputStream())
 }
 
+// VIBE: the same code makes two apps. With VIBE_TV the screens of src/tv come in, for the remote control
+val tv = System.getenv("VIBE_TV") != null
+
 android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.lumen.tube"
+        applicationId = if (tv) "app.lumen.tube.tv" else "app.lumen.tube"
+        buildConfigField("boolean", "TV", "$tv")
         minSdk = 26
         targetSdk = 36
         versionCode = 100
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "app_name", "Vibe")
+    }
+
+    if (tv) {
+        sourceSets.getByName("main") { java.srcDir("src/tv/java"); res.srcDir("src/tv/res") }
+        listOf("debug", "release").forEach { sourceSets.getByName(it).manifest.srcFile("src/tv/AndroidManifest.xml") }
     }
 
     ksp {

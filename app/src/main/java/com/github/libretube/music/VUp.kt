@@ -31,7 +31,9 @@ import java.util.concurrent.TimeUnit
 /** VIBE: looks for a new version on the app's own page, brings it and hands it to Android, which always asks before installing */
 object VUp {
     class New(val name: String, val notes: List<String>, val url: String, val size: Long, val sha: String?)
-    private const val PAGE = "https://api.github.com/repos/eualexsantos1353-code/lumen-tube/releases/latest"
+    // the TV has its own list of versions, on the same page; "latest" is always the one of the phone
+    private val PAGE = "https://api.github.com/repos/eualexsantos1353-code/lumen-tube/releases" + if (BuildConfig.TV) "?per_page=40" else "/latest"
+    private val TAG = if (BuildConfig.TV) "vibe-tv-" else "lumen-tube-"
     private val app: Context get() = LibreTubeApp.instance
     private val http by lazy { OkHttpClient.Builder().addInterceptor(com.github.libretube.helpers.VOff.gate).connectTimeout(20, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build() }
     val changed = MutableLiveData(0)
@@ -58,8 +60,8 @@ object VUp {
     suspend fun look(force: Boolean): Boolean? {
         if (TDemo.on) { new = New("1.0.41", listOf("Botão de fone na janelinha", "Widgets novos", "Despertador com música"), "", 24_000_000, null); bump(); return true }
         if (!force && (!tell || System.currentTimeMillis() - at < 3_600_000L && new == null && PreferenceHelper.getString("vibe_up_seen", "").let { it.isEmpty() || !newer(it, BuildConfig.VERSION_NAME) })) return false
-        val r = tTry { withContext(Dispatchers.IO) { http.newCall(Request.Builder().url(PAGE).header("Accept", "application/vnd.github+json").header("User-Agent", "Vibe").build()).execute().use { if (!it.isSuccessful) error("HTTP ${it.code}"); JSONObject(it.body!!.string()) } } }.getOrNull() ?: return null
-        val name = r.optString("tag_name").substringAfter("lumen-tube-", ""); if (name.isEmpty()) return null
+        val r = tTry { withContext(Dispatchers.IO) { http.newCall(Request.Builder().url(PAGE).header("Accept", "application/vnd.github+json").header("User-Agent", "Vibe").build()).execute().use { if (!it.isSuccessful) error("HTTP ${it.code}"); it.body!!.string().let { t -> if (!BuildConfig.TV) JSONObject(t) else org.json.JSONArray(t).let { l -> (0 until l.length()).map { i -> l.getJSONObject(i) }.firstOrNull { x -> x.optString("tag_name").startsWith(TAG) } ?: JSONObject() } } } } }.getOrNull() ?: return null
+        val name = r.optString("tag_name").substringAfter(TAG, ""); if (name.isEmpty()) return null
         PreferenceHelper.putLong(AT, System.currentTimeMillis()); PreferenceHelper.putString("vibe_up_seen", name)
         val a = r.optJSONArray("assets")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } }
         new = if (a == null || !newer(name, BuildConfig.VERSION_NAME)) null else New(name, r.optString("body").split("\n", "|").map { it.trim().trimStart('-', '*', '•', ' ') }.filter { it.isNotEmpty() }.take(14), a.optString("browser_download_url"), a.optLong("size"), a.optString("digest").removePrefix("sha256:").ifEmpty { null })
