@@ -898,7 +898,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
 """)
     sv = subprocess.Popen(["python3", "/tmp/rng.py"]); start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site http://10.0.2.2:8097/clip.mp4"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3)
-    sh(f"run-as {PKG} rm -rf files/loops"); tap("Tocar Apni Bhi Zindagi", exact=False, wait=5); shot("k0-capa"); time.sleep(40); say("LOOP", subprocess.run(["adb", "logcat", "-d", "-s", "VibeLoop"], capture_output=True, text=True).stdout[-1500:])
+    sh(f"run-as {PKG} rm -rf files/loops"); tap("Tocar Apni Bhi Zindagi", exact=False, wait=5); shot("k0-capa"); time.sleep(75); say("LOOP", subprocess.run(["adb", "logcat", "-d", "-s", "VibeLoop"], capture_output=True, text=True).stdout[-1500:])
     for i in range(6): shot(f"k1-loop-{i}"); time.sleep(.8)
     b = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", "files/loops/demom000002.mp4"], capture_output=True).stdout; open("/tmp/loop.mp4", "wb").write(b); say("ARQUIVO", len(b), subprocess.run("ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration -of compact /tmp/loop.mp4", shell=True, capture_output=True, text=True).stdout)
     if len(b) > 1000:
@@ -907,14 +907,14 @@ http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
         g = Image.new("RGB", (304 * 6, im[0].height)); [g.paste(im[k * (len(im) - 1) // 5], (304 * k, 0)) for k in range(6)]; g.save(f"{OUT}/k2-quadros.png")
     sh("input swipe 540 700 540 700 1200"); time.sleep(8); shot("k3-escolher"); back()
     # filling up
-    tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); tap("Anterior", wait=1); shot("k4-enche-0"); time.sleep(1); shot("k4-enche-1"); time.sleep(1); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
+    tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input keyevent 88"); time.sleep(4.5); shot("k4-enche-0"); time.sleep(.6); shot("k4-enche-1"); time.sleep(.6); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
 @step
 def pod15():
     def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
     start("cheio", 10); modo(2); aba(0, 6); tap("Conversa Aberta", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); shot("i0-seguiu"); (find("Agora não") and tap("Agora não", wait=1)); tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=6); shot("i2-tocando")
-    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); swipe(-1500, y=700); tap("Fechar o player", wait=2); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); swipe(600); shot("i6-inicio-2"); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
-    sh("input keyevent 87"); time.sleep(5); say("PROXIMO", sh("dumpsys media_session | grep -m2 description=")); vivo("podcast")
-    aba(4, 3)
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); back(); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); swipe(600); shot("i6-inicio-2"); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
+    back(); tap("Próximo episódio da fila", wait=5); shot("i9-mini"); say("PROXIMO", sh("dumpsys media_session | grep -m2 description=")); vivo("podcast")
+    aba(0, 3); modo(1); aba(2, 4); tap("Procurar no que é seu", wait=3); sh("input tap 500 420"); sh("input text zind"); time.sleep(3); shot("g2-meu"); sh("input keyevent 111"); aba(4, 3)
     for k in range(9):
         if find("Extras"): break
         swipe(600)

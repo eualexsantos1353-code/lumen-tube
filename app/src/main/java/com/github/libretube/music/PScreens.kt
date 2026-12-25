@@ -570,7 +570,8 @@ class VibePageFragment : MScreen() {
     private var ask2 = ""; private var box: View? = null
     private fun mine() {
         val top = box ?: ctx.col { put(ctx.vHead("Procurar no que é seu") { onBack() }, MATCH); put(MField(ctx, "Música, artista ou playlist") { ask2 = it; if (list != null) mine() }, MATCH, 52, l = 18, t = 12, r = 18, b = 6) }.also { box = it }
-        fun f(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase(); val q = f(ask2.trim())
+        fun f(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+        val q = f(ask2.trim())
         val s = MLib.saved; val all = (s.likes + MApi.account.likes + s.lists.flatMap { it.songs } + MLib.downloads.values + MLib.recent).distinctBy { it.id }
         val out = mutableListOf<TItem>(TItem.Block(top)); val songs = all.filter { q.isEmpty() || q in f(it.title + " " + it.artist + " " + it.album.orEmpty()) }.take(if (q.isEmpty()) 30 else 80)
         val cards = if (q.isEmpty()) emptyList() else (MusicLibraryFragment.playlists() + (s.albums + MApi.account.albums).distinctBy { it.id } + MusicLibraryFragment.artists()).filter { q in f(it.title + " " + it.sub) }.take(8)
