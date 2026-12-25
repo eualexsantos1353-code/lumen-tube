@@ -943,7 +943,11 @@ def novo16():
     sh("input tap 711 2213"); time.sleep(4); shot("c1-busca"); tap("Achar pela letra", wait=3); shot("c2-letra"); sh("input keyevent 111"); time.sleep(1)
     def extra(n):
         start("cheio", 8); modo(1); sh("input tap 922 2213"); time.sleep(4)
-        for k in range(14):
+        for k in range(5):
+            if find("Extras"): break
+            swipe(500)
+        tap("Extras", wait=3)
+        for k in range(6):
             if find(n): break
             swipe(500)
         tap(n, wait=4)

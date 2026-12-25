@@ -66,7 +66,7 @@ object VStory {
     fun open(c: Context, w: VWeek.Sum) {
         val d = Dialog(c, android.R.style.Theme_Black_NoTitleBar_Fullscreen); val box = FrameLayout(c)
         fun big(k: String, v: String, s: String, size: Float = 58f, art: String? = null, wide: Boolean = false) = c.col { gravity = Gravity.CENTER_VERTICAL; padDp(28, 70, 28, 60)
-            if (art != null) put(MCover(c, if (wide) 28f else 99f).apply { set(art) }, 214, 214, b = 30); put(c.dText(k, 17f, 800, 0xD9FFFFFF.toInt()), MATCH); put(c.dText(v, size, 900, lines = 4, lineHeight = 1.08f, tracking = -1.2f), MATCH, t = 10); put(c.dText(s, 17f, 700, 0xCCFFFFFF.toInt(), lineHeight = 1.45f), MATCH, t = 14) }
+            if (art != null) put(MCover(c, if (wide) 28f else 107f).apply { set(art) }, 214, 214, b = 30); put(c.dText(k, 17f, 800, 0xD9FFFFFF.toInt()), MATCH); put(c.dText(v, size, 900, lines = 4, lineHeight = 1.08f, tracking = -1.2f), MATCH, t = 10); put(c.dText(s, 17f, 700, 0xCCFFFFFF.toInt(), lineHeight = 1.45f), MATCH, t = 14) }
         val card = card(c, w)
         val pages = listOfNotNull(big(w.name, VWeek.long(w.minutes), w.compared),
             w.best?.let { b -> c.col { gravity = Gravity.CENTER_VERTICAL; padDp(28, 70, 28, 60); val max = maxOf(1, w.bars.maxOf { it.second }); put(c.dText("Quando você ouviu", 17f, 800, 0xD9FFFFFF.toInt()), MATCH)
@@ -84,7 +84,7 @@ object VStory {
         // the last one has a button: the touch goes to it
         val turn = { touch.layoutParams = (touch.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = 0; width = if (at == pages.size - 1) c.dp(70) else MATCH } }
         box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> val want = if (at == pages.size - 1) c.dp(70) else MATCH; if (touch.layoutParams.width != want) touch.post { turn() } }
-        go(0); d.window?.setLayout(MATCH, MATCH); d.show()
+        go(0); d.window?.apply { setLayout(MATCH, MATCH); if (android.os.Build.VERSION.SDK_INT >= 28) attributes = attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES } }; d.show()
     }
     private fun card(c: Context, w: VWeek.Sum): LinearLayout = c.col { background = grad(0xFFE02A1B.toInt(), 0xFF7A1009.toInt(), 0xFF160303.toInt(), r = dp(28).toFloat(), o = GradientDrawable.Orientation.TL_BR); padDp(22, 22, 22, 20)
         put(c.dText(w.short, 15f, 800, 0xE6FFFFFF.toInt(), 1), MATCH); put(c.dText(VWeek.long(w.minutes), 44f, 900, lines = 1, tracking = -1.2f), MATCH, t = 4)

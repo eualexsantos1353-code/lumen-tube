@@ -366,10 +366,10 @@ object Mus {
     val fixing get() = fix?.isActive == true
     /** the server won't give the rest of this sound. There is still some of it here: another way is opened meanwhile and takes its place without a pause */
     fun refused(id: String): Boolean { if (cur?.source != id && ready?.source != id) return false; handler.post { detour(id) }; return true }
-    private var early: Job? = null; private var earlyOf: String? = null
+    private var early: Job? = null; private var earlyOf: String? = null; private var earlyAt = 0L
     private fun detour(id: String) {
         streams.remove(id); if (ready?.source == id) { drop(ready); ready = null; readyFor = null }
-        val s = song ?: return; val old = cur ?: return; if (old.source != id || fixing || early?.isActive == true && earlyOf == id) return
+        val s = song ?: return; val old = cur ?: return; if (old.source != id || fixing || earlyOf == id && (early?.isActive == true || SystemClock.elapsedRealtime() - earlyAt < 8_000)) return
         early?.cancel(); earlyOf = id
         VTrail.add("som recusado, trocando de caminho em ${position / 1000}s")
         early = scope.launch { var d: Deck? = null; var used = false
@@ -380,7 +380,7 @@ object Mus {
                     if (!ok(15_000)) { VTrail.add("caminho ${n + 1} não abriu"); drop(d); d = null; streams.remove(id); continue }
                     if (cur !== old || fixing) return@launch
                     d!!.p.seekTo(position + if (old.p.isPlaying) 80 else 0); if (!ok(6_000) || cur !== old || fixing) return@launch
-                    used = true; swap(d!!, wanted, 0L); VTrail.add("trocou sem parar em ${position / 1000}s"); bump(); return@launch
+                    used = true; earlyAt = SystemClock.elapsedRealtime(); swap(d!!, wanted, 0L); VTrail.add("trocou sem parar em ${position / 1000}s"); bump(); return@launch
                 }
             } finally { if (!used) drop(d) }
         }
