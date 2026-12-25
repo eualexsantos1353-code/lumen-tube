@@ -940,20 +940,20 @@ def deita16():
 @step
 def novo16():
     start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(4); shot("c0-inicio")
-    sh("input tap 359 2213"); time.sleep(4); shot("c1-busca"); tap("Achar pela letra", wait=3); shot("c2-letra"); sh("input keyevent 111"); time.sleep(1)
+    sh("input tap 711 2213"); time.sleep(4); shot("c1-busca"); tap("Achar pela letra", wait=3); shot("c2-letra"); sh("input keyevent 111"); time.sleep(1)
     def extra(n):
         start("cheio", 8); modo(1); sh("input tap 922 2213"); time.sleep(4)
-        for k in range(9):
-            if find("Extras"): break
-            swipe(600)
-        tap("Extras", wait=2)
-        for k in range(5):
+        for k in range(14):
             if find(n): break
-            swipe(600)
+            swipe(500)
         tap(n, wait=4)
     extra("Pedir uma playlist"); shot("d0-pedir"); tap("Funk pra treinar, 45 minutos", wait=5); shot("d1-feita"); tap("Salvar", wait=2); shot("d2-salvar"); back()
     extra("Trazer do Spotify"); shot("e0-spotify"); tap("Colar o link da playlist", wait=9); shot("e1-achou"); swipe(900); shot("e1-achou2")
-    start("cheio", 8); modo(1); sh("input tap 922 2213"); time.sleep(4); tap("Abrir sua retrospectiva", wait=4)
+    start("cheio", 8); modo(1); sh("input tap 535 2213"); time.sleep(4)
+    for k in range(8):
+        if find("Abrir sua retrospectiva"): break
+        swipe(500)
+    tap("Abrir sua retrospectiva", wait=4)
     for n in ("Semana", "Mês", "Ano", "Tudo"): tap(n, wait=2); shot(f"f0-{n[:3]}")
     if find("Ver a retrospectiva em cenas"):
         tap("Ver a retrospectiva em cenas", wait=2)

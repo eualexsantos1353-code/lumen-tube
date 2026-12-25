@@ -199,6 +199,8 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             sideWords.layoutParams = LayoutParams((w * .44f).toInt(), LayoutParams.MATCH_PARENT, Gravity.START).apply { leftMargin = dp(28); topMargin = dp(62); bottomMargin = dp(14) }
             (card.layoutParams as LayoutParams).apply { width = (w * .47f).toInt(); gravity = Gravity.END or Gravity.CENTER_VERTICAL; topMargin = dp(22) }; body.setPadding(dp(8), dp(6), dp(30), dp(4))
         } else { (card.layoutParams as LayoutParams).apply { width = if (land) dp(480) else LayoutParams.MATCH_PARENT; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; topMargin = 0 }; body.setPadding(dp(22), dp(80), dp(22), navInset() + dp(22)) }
+        // lying down it goes beside the options, away from the heart
+        (turn.layoutParams as LayoutParams).apply { topMargin = s + dp(if (lay) 14 else 66); rightMargin = dp(if (lay) 68 else 16) }; turn.requestLayout()
         card.requestLayout()
     }
     private val watch = androidx.lifecycle.Observer<Int> { draw() }
