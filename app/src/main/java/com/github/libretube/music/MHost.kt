@@ -157,7 +157,7 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
             "search" -> { shut(); a.runOnPlayerFragment { minimize(); true }
                 when (mode) { 0 -> { com.github.libretube.ui.fragments.TrendsFragment.focusSearch = true; tab(R.id.trendsFragment) }; 1 -> tab(R.id.musicSearchFragment, true); else -> tab(R.id.podSearchFragment, true) } }
             "down" -> { com.github.libretube.ui.fragments.DownloadsFragment.filter = "Tudo"; go(R.id.downloadsFragment) }
-            "lists" -> page("all:lists"); "alarm" -> page("alarm"); "timer" -> VSleep.sheet(a) {}
+            "lists" -> page("all:lists"); "alarm" -> page("alarm"); "widgets" -> page("widget"); "timer" -> VSleep.sheet(a) {}
             "home" -> home()
             else -> if (k.startsWith("list:")) k.drop(5).toIntOrNull()?.let { VWidget.chosen(it) }?.let { c -> if (mode != 1) toMode(1, 1); open(c) }
         }
