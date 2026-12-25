@@ -157,6 +157,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     // True when the video was closed through the close button on PiP mode
     private var closedVideo = false
+    // the headphones of the little window: only the sound, until the app is opened again
+    private var soundOnly = false
 
     private var autoPlayCountdownEnabled = true
 
@@ -215,12 +217,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 }
 
                 PlayerEvent.Background -> {
-                    switchToAudioMode()
-                    // wait some time in order for the service to get started properly
-                    handler.postDelayed(500) {
-                        pipActivity?.moveTaskToBack(false)
-                        pipActivity = null
-                    }
+                    // VIBE: the same player goes on, only without the picture; opening the app brings the video back at the same point
+                    soundOnly = true
+                    setAutoPlayCountdownEnabled(false)
+                    setVideoTrackTypeDisabled(true)
+                    (pipActivity ?: activity)?.moveTaskToBack(true)
+                    pipActivity = null
                 }
 
                 else -> Unit
@@ -1186,6 +1188,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             closedVideo = false
         }
 
+        soundOnly = false
         // re-enable the autoplay countdown
         setAutoPlayCountdownEnabled(true)
 
@@ -1609,7 +1612,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
             // close button got clicked in PiP mode
             // pause the video and keep the app alive
-            if (lifecycle.currentState == Lifecycle.State.CREATED) {
+            if (lifecycle.currentState == Lifecycle.State.CREATED && !soundOnly) {
                 playerController.pause()
                 closedVideo = true
             }

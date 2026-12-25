@@ -314,7 +314,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         setupSubscriptionsBadge()
 
-        if (fresh) { com.github.libretube.music.VGuard.note("tela refeita"); bringBack() } else loadIntentData()
+        if (fresh) { com.github.libretube.music.VGuard.note("tela refeita"); bringBack(); if (intent?.hasExtra(com.github.libretube.music.VWidget.GO) == true) loadIntentData() } else loadIntentData()
 
         showUserInfoDialogIfNeeded()
     }
@@ -583,6 +583,9 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     private fun loadIntentData() {
+        // a widget, or the alarm; the screen built again later doesn't open it once more
+        intent?.getStringExtra(com.github.libretube.music.VWidget.GO)?.let { g -> intent?.removeExtra(com.github.libretube.music.VWidget.GO)
+            if ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) binding.root.postDelayed({ if (!isDestroyed) music?.goTo(g) }, 80); return }
         intent?.getStringExtra(com.github.libretube.music.VNews.NEWS)?.let { n -> intent?.removeExtra(com.github.libretube.music.VNews.NEWS); binding.root.post { music?.openNews(n) }; return }
         // the notification of the music opens its player
         if (intent?.getBooleanExtra(com.github.libretube.music.MusicService.OPEN, false) == true) { intent?.removeExtra(com.github.libretube.music.MusicService.OPEN); binding.root.post { music?.openPlayer() }; return }

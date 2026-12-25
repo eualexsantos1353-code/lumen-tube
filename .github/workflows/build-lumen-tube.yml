@@ -60,4 +60,4 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
           cp "$APK" "$RUNNER_TEMP/Vibe-celular.apk"
           gh release create "$TAG" "$RUNNER_TEMP/Vibe-celular.apk" \
-            --title "Vibe $VNAME" --notes "${{ github.event.inputs.changelog }}" --latest
+            --title "Vibe $VNAME" --notes-file NOVIDADES.md --latest

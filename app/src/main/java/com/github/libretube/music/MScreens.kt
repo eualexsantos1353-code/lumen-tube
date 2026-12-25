@@ -86,6 +86,7 @@ class MusicHomeFragment : MScreen() {
         chips = TChips(ctx, round = true) { i -> pick(i) }.apply { set(moods.map { it.first }, emptyList(), mood) }
         MLib.changed.observe(viewLifecycleOwner) { draw() }
         TNotices.changed.observe(viewLifecycleOwner) { news() }
+        VUp.changed.observe(viewLifecycleOwner) { draw() }
         PLib.changed.observe(viewLifecycleOwner) { news() }
         off = VOffPage(ctx, viewLifecycleOwner.lifecycleScope, 1) { draw() }
         load(false)
@@ -141,7 +142,7 @@ class MusicHomeFragment : MScreen() {
         if (off.on) { news(); list?.light(null); list?.show(listOf<TItem>(TItem.Block(top)) + off.home()); return }
         news(); (mix.ifEmpty { tops }).let { l -> val k = l.firstOrNull()?.id.orEmpty() + mix.size; if (k != heroOf || hero.childCount == 0) { heroOf = k; drawHero() } }
         val acc = MApi.account
-        val out = mutableListOf<TItem>(TItem.Block(top), TItem.Block(hero))
+        val out = mutableListOf<TItem>(TItem.Block(top)); VUp.card(requireActivity())?.let { out += TItem.Block(it) }; out += TItem.Block(hero)
         VGo.song(cx).let { g -> if (g.isNotEmpty()) out += shelf("go", "Continuar de onde parou", 264, g.size, { TWideCard(cx) }) { v, i -> v.bind(g[i]) } }
         val mine = if (TDemo.on && !TDemo.empty) MDemo.recent else MLib.recent
         val l = acc.recentRow?.second?.takeIf { it.isNotEmpty() && mine.size < 4 || TDemo.on && it.isNotEmpty() } ?: mine

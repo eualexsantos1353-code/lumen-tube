@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -427,7 +431,7 @@
         <receiver
             android:name=".music.VWidget"
             android:exported="false"
-            android:label="Vibe">
+            android:label="Vibe: faixa">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -435,6 +439,49 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/vibe_widget_info" />
         </receiver>
+        <receiver android:name=".music.VWBig" android:exported="false" android:label="Vibe: grande">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_big_info" />
+        </receiver>
+        <receiver android:name=".music.VWCover" android:exported="false" android:label="Vibe: só a capa">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_cover_info" />
+        </receiver>
+        <receiver android:name=".music.VWKeys" android:exported="false" android:label="Vibe: atalhos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_keys_info" />
+        </receiver>
+        <receiver android:name=".music.VWList" android:exported="false" android:label="Vibe: minha playlist">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_list_info" />
+        </receiver>
+        <receiver android:name=".music.VWAlarm" android:exported="false" android:label="Vibe: despertador">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_alarm_info" />
+        </receiver>
+        <receiver android:name=".music.VWVideos" android:exported="false" android:label="Vibe: vídeos novos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_videos_info" />
+        </receiver>
+        <receiver android:name=".music.VWEps" android:exported="false" android:label="Vibe: episódios novos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/vw_eps_info" />
+        </receiver>
+        <activity android:name=".music.VPickActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <!-- VIBE: the alarm clock -->
+        <receiver android:name=".music.VAlarmRx" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".music.VRing" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".music.VRingActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity="" android:screenOrientation="portrait" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Black.NoTitleBar" />
 
         <service
             android:name=".services.DownloadService"

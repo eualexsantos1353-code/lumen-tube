@@ -69,9 +69,10 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         bar.onMode = { dir -> switchMode(dir) }
         bar.setMode(mode, 0)
         TState.scope.launch { while (!a.isDestroyed) { if (mini.visibility == View.VISIBLE) line.scaleX = Now.fraction.coerceIn(0f, 1f); if (started) guard.look(); delay(500) } }
-        PodDl.wake(a)
+        PodDl.wake(a); VAlarm.arm(a); VWidget.refresh()
         content.postDelayed({ if (!a.isDestroyed) { MLib.resume(a); hint() } }, 2500)
         content.postDelayed({ if (!a.isDestroyed && a.hasWindowFocus()) VNotice.opened(a) }, 6000)
+        content.postDelayed({ if (!a.isDestroyed) TState.scope.launch { VUp.look(false) } }, 3500)
     }
 
     /** the screen was built again (theme, language): the place where the user was comes back by itself */
@@ -148,6 +149,19 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         runCatching { a.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(if (r.toFloat() in .42f..2.39f) r else android.util.Rational(16, 9)).build()) }
     }
     fun pip(on: Boolean) { if (full.opened) { full.pip(on); mini.visibility = View.GONE; if (!on) mini() } }
+
+    /** what a widget or the alarm asked to open */
+    fun goTo(k: String) {
+        when (k) {
+            "player" -> if (Now.active) openPlayer() else if (MLib.place.queue.isNotEmpty()) { if (mode != 1) toMode(1, 1) } else home()
+            "search" -> { shut(); a.runOnPlayerFragment { minimize(); true }
+                when (mode) { 0 -> { com.github.libretube.ui.fragments.TrendsFragment.focusSearch = true; tab(R.id.trendsFragment) }; 1 -> tab(R.id.musicSearchFragment, true); else -> tab(R.id.podSearchFragment, true) } }
+            "down" -> { com.github.libretube.ui.fragments.DownloadsFragment.filter = "Tudo"; go(R.id.downloadsFragment) }
+            "lists" -> page("all:lists"); "alarm" -> page("alarm"); "timer" -> VSleep.sheet(a) {}
+            "home" -> home()
+            else -> if (k.startsWith("list:")) k.drop(5).toIntOrNull()?.let { VWidget.chosen(it) }?.let { c -> if (mode != 1) toMode(1, 1); open(c) }
+        }
+    }
 
     fun askNotices() { if (!VNotice.allowed(a)) VNotice.explain(a) }
 

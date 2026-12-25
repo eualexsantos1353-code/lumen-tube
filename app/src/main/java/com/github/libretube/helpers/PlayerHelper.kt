@@ -419,7 +419,7 @@ object PlayerHelper {
         return if (alternativePiPControls) {
             listOf(audioModeAction, playPauseAction, skipNextAction)
         } else {
-            listOf(rewindAction, playPauseAction, forwardAction)
+            listOf(audioModeAction, playPauseAction, forwardAction) // VIBE: the headphones, as on YouTube: the window goes away and the sound stays
         }
     }
 

@@ -66,6 +66,7 @@ class HomeFragment : TScreen() {
         if (subs.subscriptions.value == null) subs.fetchSubscriptions(ctx)
         if (subs.videoFeed.value == null) subs.fetchFeed(ctx, FeedRefresh.Automatically)
         TubioHidden.changed.observe(viewLifecycleOwner) { relearn() }
+        com.github.libretube.music.VUp.changed.observe(viewLifecycleOwner) { draw() }
         TState.refresh()
         off = com.github.libretube.music.VOffPage(ctx, viewLifecycleOwner.lifecycleScope, -1) { draw() }
         load(false)
@@ -144,6 +145,7 @@ class HomeFragment : TScreen() {
         val l = list ?: return
         if (off.on) { l.show(listOf<TItem>(TItem.Block(header)) + off.home()); return }
         val out = mutableListOf<TItem>(TItem.Block(header))
+        com.github.libretube.music.VUp.card(requireActivity())?.let { out += TItem.Block(it) }
         contShown = continuing
         if (continuing.isNotEmpty()) { contRow.show(continuing.size); out += TItem.Block(contSec) }
         out += TItem.Block(title("Pra você"))

@@ -107,7 +107,8 @@ class LibraryFragment : TScreen() {
         val n = TLists.countLists ?: 0; m.vIt("playlists", "Suas playlists", if (n > 0) "$n " + (if (n == 1) "lista" else "listas") else "") { TLists.playlists(a) }
         m.vIt("like", "Vídeos curtidos", TLists.countLiked.orEmpty()) { TLists.liked(a) }
         m.vIt("clock", "Seu tempo de tela", TLists.today() + " hoje") { TLists.screenTime(a) }
-        m.vIt("newForYou", "Extras", "Equalizador, timer, modo carro e mais") { host?.page("extras") }
+        m.vIt("alarm", "Despertador", com.github.libretube.music.VAlarm.soon()?.takeIf { it.on }?.let { "Toca às ${it.clock}" } ?: "Acorda com a sua música ou podcast") { host?.page("alarm") }
+        m.vIt("newForYou", "Extras", "Equalizador, timer, widgets e mais") { host?.page("extras") }
         m.vIt("gear", "Configurações") { host?.page("config") }
     }
 

@@ -219,7 +219,7 @@
     <string name="local_subscriptions">Inscrições locais</string>
     <string name="preferences">Preferências</string>
     <string name="backup_customInstances">Instâncias personalizadas</string>
-    <string name="background_mode">Modo em segundo plano</string>
+    <string name="background_mode">Só o som</string>
     <string name="add_to_queue">Adicionar como último na fila</string>
     <string name="error_occurred">Erro</string>
     <string name="misc">Outros</string>

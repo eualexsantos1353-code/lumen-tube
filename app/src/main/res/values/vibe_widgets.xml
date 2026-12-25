@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vw_d_bar" translatable="false">O que está tocando, com os botões</string>
+    <string name="vw_d_big" translatable="false">O que está tocando e o que ficou pela metade</string>
+    <string name="vw_d_cover" translatable="false">A capa do que está tocando</string>
+    <string name="vw_d_keys" translatable="false">Buscar, baixados, playlists e timer</string>
+    <string name="vw_d_list" translatable="false">Uma playlist sua, pronta pra tocar</string>
+    <string name="vw_d_alarm" translatable="false">O próximo despertador</string>
+    <string name="vw_d_videos" translatable="false">Os últimos dos canais em que você é inscrito</string>
+    <string name="vw_d_eps" translatable="false">Os últimos dos programas que você segue</string>
+</resources>
