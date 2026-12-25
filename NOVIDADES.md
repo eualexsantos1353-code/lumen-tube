@@ -1,8 +1,9 @@
-Fundo do player novo: um trecho calmo do clipe que repete sem corte, ou a capa com movimento
-Que música é essa? O celular ouve e diz o nome
-Achar música escrevendo um pedaço da letra
-Letra do seu jeito: linha, palavra, preenchendo ou parada
-Fones e Bluetooth: continuar ao conectar e um som pra cada
-Playlist pra cada parte do dia, aleatório inteligente e Vem aí
-Podcast: marcar momento, maratona, playlist que se monta sozinha e Neste episódio
-Ao vivo: voltar no tempo e escolher a qualidade
+Toda música com clipe mostra um pedaço dele no fundo, em tela cheia e sem faixa preta
+Capa larga preenche a parte de cima do player, com a pessoa no centro
+Aviso "Preparando o clipe" enquanto o pedaço é feito
+Achar pela letra direto na tela de busca
+Quatro jeitos de mostrar a letra, bem diferentes, com amostra de cada um
+Player deitado na Música
+Retrospectiva nova: semana, mês, ano e tudo, em cenas, com imagem pra compartilhar
+Pedir uma playlist falando ou escrevendo
+Trazer playlist do Spotify pelo link, sem entrar na conta
