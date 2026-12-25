@@ -879,6 +879,47 @@ def pac15():
     tap("Mais opções", wait=2); tap("Qualidade", wait=2); shot("j5-qualidade"); tap("Até 360p", wait=9); shot("j6-360")
     tap("Mais opções", wait=2); tap("Voltar no ao vivo", wait=2); shot("j7-onde"); tap("Ir pro ao vivo", wait=9); shot("j8-ao-vivo"); say(logs("VibeLive", "AndroidRuntime")); sv.kill(); vivo("ao vivo")
 
+@step
+def clipe15():
+    """a pretend 1080p clip with cuts everywhere but in one calm part: which part is chosen, how the file comes out and if the end meets the beginning"""
+    ff = lambda a: subprocess.check_call("ffmpeg -v error -y " + a, shell=True); os.makedirs("/tmp/clip", exist_ok=True)
+    x = "testsrc2=size=1920x1080:rate=30:duration=%d,hue=h='floor(t)*97':s=1+mod(floor(t)\\,3)"
+    ff(f"-f lavfi -i \"{x % 50}\" -f lavfi -i gradients=size=1920x1080:rate=30:duration=20:speed=0.02:c0=0x203a63:c1=0xd98a4a:x0=0:y0=0:x1=1920:y1=1080 -f lavfi -i \"{x % 50}\" -f lavfi -i sine=frequency=330:duration=120 -filter_complex \"[0][1][2]concat=n=3:v=1,format=yuv420p[v]\" -map [v] -map 3 -c:v libx264 -preset ultrafast -crf 24 -g 60 -c:a aac -movflags +faststart /tmp/clip/clip.mp4")
+    ff("-i /tmp/clip/clip.mp4 -vf fps=1/2:round=down,scale=160:90,tile=5x5 -start_number 0 /tmp/clip/sb%d.jpg"); say(os.listdir("/tmp/clip"))
+    open("/tmp/rng.py", "w").write("""import http.server,os,re
+class H(http.server.SimpleHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def do_GET(s):
+        p='/tmp/clip/'+os.path.basename(s.path); n=os.path.getsize(p); m=re.match(r'bytes=(\\d+)-(\\d*)',s.headers.get('Range') or ''); a=int(m[1]) if m else 0; z=int(m[2]) if m and m[2] else n-1
+        s.send_response(206 if m else 200); s.send_header('Accept-Ranges','bytes'); s.send_header('Content-Length',str(z-a+1)); m and s.send_header('Content-Range',f'bytes {a}-{z}/{n}'); s.end_headers()
+        f=open(p,'rb'); f.seek(a); left=z-a+1
+        while left>0:
+            b=f.read(min(65536,left)); left-=len(b); s.wfile.write(b)
+http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
+""")
+    sv = subprocess.Popen(["python3", "/tmp/rng.py"]); start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site http://10.0.2.2:8097/clip.mp4"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3)
+    sh(f"run-as {PKG} rm -rf files/loops"); tap("Tocar Apni Bhi Zindagi", exact=False, wait=5); shot("k0-capa"); time.sleep(40); say("LOOP", subprocess.run(["adb", "logcat", "-d", "-s", "VibeLoop"], capture_output=True, text=True).stdout[-1500:])
+    for i in range(6): shot(f"k1-loop-{i}"); time.sleep(.8)
+    b = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", "files/loops/demom000002.mp4"], capture_output=True).stdout; open("/tmp/loop.mp4", "wb").write(b); say("ARQUIVO", len(b), subprocess.run("ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration -of compact /tmp/loop.mp4", shell=True, capture_output=True, text=True).stdout)
+    if len(b) > 1000:
+        subprocess.run("rm -f /tmp/f*.png; ffmpeg -v error -y -i /tmp/loop.mp4 -vf scale=304:-2 /tmp/f%03d.png", shell=True); from PIL import Image, ImageChops, ImageStat; l = sorted(x for x in os.listdir("/tmp") if re.match(r"f\\d+.png", x)); im = [Image.open("/tmp/" + x).convert("RGB") for x in l]
+        d = lambda a, b: sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3; steps_ = [d(im[k], im[k + 1]) for k in range(len(im) - 1)]; say("QUADROS", len(im), "maior passo", round(max(steps_), 2), "medio", round(sum(steps_) / len(steps_), 2), "EMENDA fim-comeco", round(d(im[-1], im[0]), 2))
+        g = Image.new("RGB", (304 * 6, im[0].height)); [g.paste(im[k * (len(im) - 1) // 5], (304 * k, 0)) for k in range(6)]; g.save(f"{OUT}/k2-quadros.png")
+    sh("input swipe 540 700 540 700 1200"); time.sleep(8); shot("k3-escolher"); back()
+    # filling up
+    tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); tap("Anterior", wait=1); shot("k4-enche-0"); time.sleep(1); shot("k4-enche-1"); time.sleep(1); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
+@step
+def pod15():
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    start("cheio", 10); modo(2); aba(0, 6); tap("Conversa Aberta", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); shot("i0-seguiu"); (find("Agora não") and tap("Agora não", wait=1)); tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=6); shot("i2-tocando")
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); swipe(-1500, y=700); tap("Fechar o player", wait=2); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); swipe(600); shot("i6-inicio-2"); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
+    sh("input keyevent 87"); time.sleep(5); say("PROXIMO", sh("dumpsys media_session | grep -m2 description=")); vivo("podcast")
+    aba(4, 3)
+    for k in range(9):
+        if find("Extras"): break
+        swipe(600)
+    tap("Extras", wait=2); swipe(700); shot("g0-extras"); tap("Que música é essa?", wait=7); shot("f1-achou"); tap("Tocar", wait=5); shot("f2-tocando"); vivo("ouvir")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()

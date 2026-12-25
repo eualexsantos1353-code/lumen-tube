@@ -148,7 +148,7 @@ object VLoop {
         scope.launch { gate.withLock { if (file(id) != null) return@withLock; doing = id; try { make(id, c) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed += id; Log.w(TAG, "não deu: ${e.message?.take(120)}") } finally { doing = null } }; done() }
     }
     private suspend fun make(id: String, c: Clip) {
-        val st = if (TDemo.on) null else Mus.streamsOf(c.id); val mine = chosen(id)
+        val st = if (TDemo.on) TDemo.clip() else Mus.streamsOf(c.id); val mine = chosen(id)
         val l = scenes(st, c.sec)
         val s = when {
             mine >= 0 -> l?.minByOrNull { abs(it.ms - mine) }?.takeIf { abs(it.ms - mine) < 3_000 } ?: Scene(mine, 8_000, 0f, false, .5f, null)

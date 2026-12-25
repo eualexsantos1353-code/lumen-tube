@@ -322,7 +322,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (!VLoop.may()) { a.tToast("Trocar o trecho precisa do Wi-Fi"); return }
         T.vibrate(this, 18); val sh = TSheet(a); sh.title("Escolher o trecho"); val wait = a.tText("Olhando o clipe…", 14.5f, 600, T.MUT).apply { gravity = Gravity.CENTER }; sh.body.put(wait, MATCH, l = 22, t = 24, r = 22, b = 30)
         val job = TState.scope.launch {
-            val l = runCatching { VLoop.scenes(if (TDemo.on) null else Mus.streamsOf(c.id), c.sec) }.getOrNull().orEmpty()
+            val l = runCatching { VLoop.scenes(if (TDemo.on) TDemo.clip() else Mus.streamsOf(c.id), c.sec) }.getOrNull().orEmpty()
             sh.body.removeAllViews()
             if (l.isEmpty()) { sh.body.put(a.tText("Não consegui ver as cenas desse clipe agora.", 14.5f, 600, T.MUT).apply { gravity = Gravity.CENTER }, MATCH, l = 22, t = 24, r = 22, b = 30); return@launch }
             sh.body.put(a.tText("Vale só pra essa música.", 13.5f, 600, T.MUT), MATCH, l = 22, r = 22, b = 12); val mine = VLoop.chosen(s.id)

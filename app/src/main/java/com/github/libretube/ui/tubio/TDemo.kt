@@ -27,6 +27,8 @@ object TDemo {
     /** tests: the music comes from a pretend site that fails on purpose */
     @Volatile var site: String? = null
     val quiet get() = on && site == null
+    /** the small pictures of the pretend clip, for the loop to be chosen */
+    fun clip(): Streams? = site?.takeIf { it.endsWith("clip.mp4") }?.let { u -> streams("demo0000002").copy(previewFrames = listOf(com.github.libretube.api.obj.PreviewFrames((0..2).map { u.replace("clip.mp4", "sb$it.jpg") }, 160, 90, 60, 2000, 5, 5))) }
     private const val H = 3_600_000L
     private const val D = 24 * H
     private val ch = listOf("Play DMF" to 6_200_000L, "Tips Official" to 12_800_000L, "Canal da Maria" to 4_300_000L, "Rito Riba" to 7_100_000L,
