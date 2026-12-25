@@ -321,8 +321,7 @@ class SabrClient private constructor(
                         if (spent == null && backoffTime == null) { delay(500L * turn); if (++empty % 2 == 0) spent = "resposta vazia" }
                     }
                     // the account's way was refused: whoever is playing already looks for another one, before the sound ends
-                    if (spent == "prova" && tubioTv) { com.github.libretube.helpers.TubioAccount.tvRefusedUntil = System.currentTimeMillis() + 60 * 60_000L
-                        if (videoFormat == null && com.github.libretube.music.Mus.refused(videoId)) throw java.io.IOException("prova") }
+                    if (spent == "prova" && tubioTv && videoFormat == null && com.github.libretube.music.Mus.refused(videoId, "prova")) throw java.io.IOException("prova")
                     if (spent != null) renew(turn)
                     // remove segments that where downloaded, but never requested by the player
                     // (e.g. due to seeking), to avoid keeping them around forever and thus leaking memory
@@ -391,6 +390,9 @@ class SabrClient private constructor(
     ): ByteArray {
         backoffTime?.let { backoff ->
             Log.i(TAG, "fetchStreamData: Waiting for ${backoff}ms before making a request")
+            // a long wait is another way of refusing: the sound would end before it
+            if (backoff > 5_000) { com.github.libretube.music.VTrail.add("o site mandou esperar ${backoff / 1000}s, conta ${if (tubioTv) "sim" else "não"}")
+                if (videoFormat == null && com.github.libretube.music.Mus.refused(videoId, "espera")) { backoffTime = null; spent = "espera"; throw java.io.IOException("espera") } }
             delay(backoff.toLong())
             backoffTime = null
         }

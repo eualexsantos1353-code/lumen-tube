@@ -21,10 +21,10 @@ class H(http.server.BaseHTTPRequestHandler):
         for r in g(3, q): r = rd(r); has |= set(range((g(4, r) or [0])[0], g(5, r)[0] + 1))
         n = given.get(x, 0); step = x % 6 if x < 7 else 6
         if time.time() < dead[0]: print("CAIU", x, at, flush=True); self.connection.close(); return
-        if step == 1 and n >= 4: print("PROVA", x, at, flush=True); self.out(part(58, pb((1, 3)))); return
+        if step == 1 and n >= 4: print("ESPERA 60s", x, at, flush=True); self.out(part(35, pb((4, 60000)))); return
         if step == 2 and n >= 3 and empty.get(x, 0) < 3: empty[x] = empty.get(x, 0) + 1; print("VAZIO", x, at, flush=True); self.out(part(35, pb((4, 1500)))); return
         if step == 2 and n >= 6: print("403", x, at, flush=True); self.out(b"", 403); return
-        if step == 3 and n >= 3: print("REINICIA", x, at, flush=True); self.out(part(46, b"")); return
+        if step == 3 and n >= 3: print("SEGURA", x, at, flush=True); time.sleep(90); return
         if step == 4 and n >= 3: dead[0] = time.time() + 40; print("MORTE 40s", x, at, flush=True); self.connection.close(); return
         fid = pb((1, 140), (2, 1)); o = b""; V = re.search(r"v=(\w+)", self.path)[1].encode()
         if step == 1: o += part(58, pb((1, 1)))

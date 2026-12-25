@@ -83,7 +83,7 @@ object Mus {
     val offline: Boolean get() = com.github.libretube.helpers.VOff.none
     val saved: Boolean get() = cur?.saved == true
 
-    private class Deck(val song: Song, val source: String, val p: ExoPlayer, val saved: Boolean, /** real size of the file, when it is one of ours */ val bytes: Long = 0)
+    private class Deck(val song: Song, val source: String, val p: ExoPlayer, val saved: Boolean, /** real size of the file, when it is one of ours */ val bytes: Long = 0, /** the way it came by, see [way] */ val way: Int = -1)
     private var cur: Deck? = null
     private var ready: Deck? = null
     private var readyFor: String? = null
@@ -262,11 +262,10 @@ object Mus {
     private val streams = LinkedHashMap<String, Pair<Long, Streams>>()
     /** three ways to the same sound: 0 the account's TV app, 1 plain links that open to the end, 2 the site without the account */
     private fun way(n: Int) = (if (TubioAccount.tvRefused) listOf(1, 2, 0) else listOf(0, 1, 2))[n % 3]
-    private suspend fun load(id: String, turn: Int = 0): Streams {
+    private suspend fun load(id: String, w: Int = way(0)): Streams {
         streams[id]?.let { (t, s) -> if (SystemClock.elapsedRealtime() - t < 40 * 60_000L) return s }
         val s = withContext(Dispatchers.IO) {
             // the account first: it opens faster than the anonymous way, which YouTube blocks on many networks
-            val w = way(turn)
             val own = if (TubioAccount.isLoggedIn && w < 2) try { TubioAuthStreams.streams(id, null, links = w == 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
             own ?: MediaServiceRepository.instance.getStreams(id)
         }
@@ -312,15 +311,15 @@ object Mus {
 
     private fun meta(s: Song) = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setArtworkUri(MLib.cover(s)?.toUri()).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
 
-    private suspend fun deck(s: Song, source: String, ms: Long, turn: Int = 0): Deck {
+    private suspend fun deck(s: Song, source: String, ms: Long, w: Int = way(0)): Deck {
         val file = if (TDemo.on) null else if (s.local) VLocal.uri(s.id).toString() else MLib.soundFile(source)
-        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source, turn)
+        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source, w)
         val p = build(false)
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
         if (ms > 0) p.seekTo(ms)
         p.prepare()
         val size = if (file != null && !s.local) withContext(Dispatchers.IO) { runCatching { java.io.File(file.toUri().path!!).length() }.getOrDefault(0L) } else 0L
-        return Deck(s, source, p, file != null, size)
+        return Deck(s, source, p, file != null, size, if (file != null) -1 else w)
     }
 
     /** [d] becomes the sound; the old one fades out over [fade] ms (0 = a very short one, so it never clicks) */
@@ -365,29 +364,33 @@ object Mus {
     /** it is trying to put the sound back */
     val fixing get() = fix?.isActive == true
     /** the server won't give the rest of this sound. There is still some of it here: another way is opened meanwhile and takes its place without a pause */
-    fun refused(id: String): Boolean { if (cur?.source != id && ready?.source != id) return false; handler.post { detour(id) }; return true }
+    fun refused(id: String, why: String): Boolean { if (cur?.source != id && ready?.source != id) return false; handler.post { detour(id, why) }; return true }
     private var early: Job? = null; private var earlyOf: String? = null; private var earlyAt = 0L
-    private fun detour(id: String) {
-        streams.remove(id); if (ready?.source == id) { drop(ready); ready = null; readyFor = null }
+    private fun detour(id: String, why: String) {
+        streams.remove(id); if (ready?.source == id) { if (ready?.way == 0) TubioAccount.refuseTv(); drop(ready); ready = null; readyFor = null }
         val s = song ?: return; val old = cur ?: return; if (old.source != id || fixing || earlyOf == id && (early?.isActive == true || SystemClock.elapsedRealtime() - earlyAt < 8_000)) return
         early?.cancel(); earlyOf = id
-        VTrail.add("som recusado, trocando de caminho em ${position / 1000}s")
+        if (old.way == 0 && !offline) TubioAccount.refuseTv()
+        VTrail.add("som recusado ($why) no caminho ${old.way}, trocando em ${position / 1000}s, guardado até ${old.p.bufferedPosition / 1000}s")
         early = scope.launch { var d: Deck? = null; var used = false
             try {
-                for (n in 0..1) {
-                    d = try { deck(s, id, position, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("caminho ${n + 1}: ${e.message.orEmpty()}"); streams.remove(id); continue }
+                for (n in listOf(1, 2, 0).filter { it != old.way }) {
+                    d = try { deck(s, id, position, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("caminho $n: ${e.message.orEmpty()}"); streams.remove(id); continue }
                     suspend fun ok(ms: Long) = withTimeoutOrNull(ms) { while (d!!.p.playbackState != Player.STATE_READY) { if (d!!.p.playerError != null) return@withTimeoutOrNull false; delay(30) }; true } == true
-                    if (!ok(15_000)) { VTrail.add("caminho ${n + 1} não abriu"); drop(d); d = null; streams.remove(id); continue }
+                    if (!ok(15_000)) { VTrail.add("caminho $n não abriu"); drop(d); d = null; streams.remove(id); continue }
                     if (cur !== old || fixing) return@launch
                     d!!.p.seekTo(position + if (old.p.isPlaying) 80 else 0); if (!ok(6_000) || cur !== old || fixing) return@launch
-                    used = true; earlyAt = SystemClock.elapsedRealtime(); swap(d!!, wanted, 0L); VTrail.add("trocou sem parar em ${position / 1000}s"); bump(); return@launch
+                    used = true; earlyAt = SystemClock.elapsedRealtime(); swap(d!!, wanted, 0L); VTrail.add("trocou pelo caminho $n em ${position / 1000}s"); bump(); return@launch
                 }
-            } finally { if (!used) drop(d) }
+            } finally { if (!used) { drop(d); earlyAt = SystemClock.elapsedRealtime(); if (cur === old && old.p.playerError != null) handler.post { early = null; if (cur === old) recover("nenhum caminho abriu") } } }
         }
     }
     private fun recover(why: String) {
         val s = song ?: return; if (fixing) return
+        // another way is already being opened
+        if (early?.isActive == true && earlyOf == cur?.source) return
         val old = cur; val at = position; startMs = at
+        if (old?.way == 0 && !offline) TubioAccount.refuseTv()
         VTrail.add("música parou em ${at / 1000}s de ${duration / 1000}s: $why" + if (offline) " (sem internet)" else "")
         if (!wanted) return
         // so close to the end that there is nothing left to put back: the next one
@@ -405,7 +408,7 @@ object Mus {
                     if (offline || fixes >= TRIES.size) { VTrail.add("desistiu depois de $fixes tentativas"); drop(old); if (cur === old) cur = null; startMs = at; lost(); return@launch }
                     delay(TRIES[fixes++]); if (!wanted || song?.id != s.id || cur !== old) return@launch
                     streams.remove(from)
-                    val d = try { deck(s, from, at, turn = fixes - 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
+                    val d = try { deck(s, from, at, way(fixes - 1)) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
                     val ok = try { withTimeoutOrNull(if (fixes <= 3) 14_000 else 25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
                     if (!ok) { VTrail.add("tentativa $fixes: ${d.p.playerError?.errorCodeName ?: "demorou"} ${d.p.playerError?.cause?.message.orEmpty()}"); drop(d); continue }
                     if (song?.id != s.id || cur !== old) { drop(d); return@launch }
@@ -420,10 +423,15 @@ object Mus {
 
     /** playing in name only: the point of the song doesn't move and nothing new comes. Looked at all the time while it plays */
     private var stuckAt = 0L; private var stuckPos = -1L; private var stuckGot = -1L
+    private var fedAt = 0L; private var fedTo = -1L; private var fedOf: ExoPlayer? = null
     private fun moving(p: ExoPlayer, now: Long) {
+        // the sound still plays, but what is kept is ending and nothing new comes: another way before it ends
+        val c = cur; val got = p.bufferedPosition; val left = got - p.currentPosition
+        if (p !== fedOf || got != fedTo || !wanted || offline || c == null || c.saved || left > 22_000) { fedOf = p; fedTo = got; fedAt = now }
+        else if (now - fedAt > 6_000 && !fixing && early?.isActive != true && p.duration > 0 && got < p.duration - 3_000) { fedAt = now; detour(c.source, "parou de chegar") }
         val still = wanted && !loading && !atEnd && !fixing && p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && p.playbackState != Player.STATE_ENDED && !TDemo.quiet
         if (!still || p.currentPosition != stuckPos || p.playbackState == Player.STATE_BUFFERING && p.bufferedPosition != stuckGot) { stuckAt = now; stuckPos = p.currentPosition; stuckGot = p.bufferedPosition; return }
-        if (now - stuckAt > if (p.playbackState == Player.STATE_READY) 10_000 else 20_000) { stuckAt = now; recover(if (p.playerError != null) "erro calado" else if (p.playbackState == Player.STATE_READY) "som travado" else "esperando sem receber") }
+        if (early?.isActive != true && now - stuckAt > if (p.playbackState == Player.STATE_READY) 10_000 else 20_000) { stuckAt = now; recover(if (p.playerError != null) "erro calado" else if (p.playbackState == Player.STATE_READY) "som travado" else "esperando sem receber") }
     }
 
     private fun ended() {

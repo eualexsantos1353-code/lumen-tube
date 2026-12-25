@@ -610,8 +610,10 @@ object TubioAccount {
      * account). If all fail, the error lists why each one failed.
      */
     /** YouTube is asking the account's TV way for a proof that only its own app makes: until then the other ways come first */
-    @Volatile var tvRefusedUntil = 0L
-    val tvRefused get() = System.currentTimeMillis() < tvRefusedUntil
+    private var tvRefusedKept: Long? = null
+    val tvRefused get() = System.currentTimeMillis() < (tvRefusedKept ?: PreferenceHelper.getLong("vibe_tv_refused", 0L).also { tvRefusedKept = it })
+    /** kept for half a day, also when the app is closed: the songs after this one already begin by the way that plays */
+    fun refuseTv() { if (tvRefused) return; val t = System.currentTimeMillis() + 12 * 3_600_000L; tvRefusedKept = t; PreferenceHelper.putLong("vibe_tv_refused", t) }
 
     /** the sound of an answer really opens up to its end. A link that stops after the first minute doesn't serve */
     private fun opens(videoId: String, res: JSONObject, ua: String): Boolean = runCatching {
