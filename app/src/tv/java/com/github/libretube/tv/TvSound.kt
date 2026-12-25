@@ -23,12 +23,12 @@ import kotlinx.coroutines.withContext
 abstract class TvSound(a: TvActivity) : TvScreen(a), TvLive {
     protected val far = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setColorFilter(0xA6000000.toInt()) }; protected val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(30f); setBackgroundColor(0xFF1B1B1E.toInt()) }
     protected val name = a.dText("", 42f, 900, lines = 2, lineHeight = 1.1f, tracking = -.8f); protected val by = a.dText("", 21f, 600, 0xFFD0D0D6.toInt(), 1); protected val bar = TvBar(a); protected val time = a.dText("0:00", 20f, 800, lines = 1); protected val total = a.dText("", 20f, 700, 0xFFA9A9B1.toInt(), 1)
-    protected val big = TvBtn(a, "pause", "Pausar", 64, 202, base = shape(0x2EFFFFFF, dp(99).toFloat())); protected val low = a.col(); protected val right = FrameLayout(a).apply { clipChildren = true }; protected val info = a.col(); protected val wait = TvWait(a)
+    protected val big = TvBtn(a, "pause", "Pausar", 64, 202, base = shape(0x2EFFFFFF, dp(99).toFloat())); protected val low = a.col(); protected val right = TvTall(a); protected val info = a.col(); protected val wait = TvWait(a)
     private var artOf: String? = null; private var pic: Job? = null; private var jump: Long? = null; private var going: Job? = null
     protected fun round(i: String?, t: String? = null, ten: String? = null) = TvBtn(a, i, t, base = a.ring(), iconSize = 28f).apply { if (ten != null) mark(ten) }
     protected fun base(vararg left: TvBtn, tail: List<TvBtn>) {
         setBackgroundColor(T.K); addView(far, LayoutParams(MATCH, MATCH)); put(cover, 330, 330, l = 72, t = 100); info.put(name, MATCH); info.put(by, MATCH, t = 6); put(info, 560, WRAP, l = 72, t = 452); put(right, 530, 440, l = 690, t = 86); put(wait, 60, 60, Gravity.TOP or Gravity.START, l = 207, t = 235)
-        low.put(bar, MATCH, 40, l = -10, r = -10, b = 2); low.put(a.row { put(big, WRAP, 64); left.forEach { put(it, WRAP, 64, l = 15) }; put(a.row { put(time); put(total, l = 7) }, weight = 1f, l = 21); tail.forEach { put(it, WRAP, 64, l = 15) } }, MATCH); put(low, MATCH, WRAP, Gravity.BOTTOM, l = 72, r = 72, b = 34)
+        clipChildren = false; low.clipChildren = false; low.clipToPadding = false; low.put(bar, MATCH, 40, l = -14, r = -14, b = 2); low.put(a.row { clipChildren = false; put(big, WRAP, 64); left.forEach { put(it, WRAP, 64, l = 15) }; put(a.row { put(time); put(total, l = 7) }, weight = 1f, l = 21); tail.forEach { put(it, WRAP, 64, l = 15) } }, MATCH); put(low, MATCH, WRAP, Gravity.BOTTOM, l = 72, r = 72, b = 34)
         node("bar", bar, { bar.lit(it); if (!it) land() }) { Now.toggle() }; node("b", big) { Now.toggle() }
     }
     protected fun art(u: String?) { if (u == artOf) return; artOf = u; ImageHelper.loadImage(u, cover); pic?.cancel(); pic = a.lifecycleScope.launch { val b = tTry { withContext(Dispatchers.IO) { ImageHelper.getImage(a.applicationContext, u)?.let { TvBack.soft(it) } } }.getOrNull(); if (artOf == u) { if (b != null) far.setImageBitmap(b) else far.setImageDrawable(null) } } }
@@ -50,7 +50,6 @@ class TvMusic(a: TvActivity) : TvSound(a) {
     private val list = a.col(); private var wordsOf: Any? = null; private val rows = ArrayList<TextView>(); private var at = -2; private var hideAt = 0L; private var full = false
     init {
         base(prev, next, tail = listOf(heart, again, queue)); addView(clip, 1, LayoutParams(MATCH, MATCH, Gravity.CENTER)); addView(dim, 2, LayoutParams(MATCH, MATCH)); clip.visibility = GONE; dim.visibility = GONE; right.addView(list, LayoutParams(MATCH, WRAP))
-        right.addView(View(a).apply { background = null }, LayoutParams(0, 0)); right.setLayerType(View.LAYER_TYPE_NONE, null)
         sides.put(one, WRAP, 48); sides.put(two, WRAP, 48); put(sides, WRAP, 58, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 26); val rest = LinkedHashMap(lines); lines.clear(); node("top", one) { side(false) }; node("top", two) { side(true) }; lines.putAll(rest)
         node("b", prev) { Mus.prev() }; node("b", next) { Mus.next() }; node("b", heart) { Mus.song?.let { MLib.toggleLike(a, it) }; beat() }; node("b", again) { Mus.cycleRepeat(); a.say(listOf("Repetir desligado", "Repete a fila", "Repete só esta")[Mus.repeat]) }; node("b", queue) { open() }; focus("b", 0)
     }
@@ -60,7 +59,7 @@ class TvMusic(a: TvActivity) : TvSound(a) {
         val s = Mus.song ?: run { if (Now.pod) { a.pop(this); a.player() } else a.pop(this); return }; val c = Mus.clipMode
         name.text = s.title; by.text = Mus.error ?: s.artist; art(MLib.cover(s)?.replace("=w544-h544", "=w800-h800")); play(Mus.wanted, Mus.loading && !c); heart.icon(if (MLib.liked(s.id)) "vheartFull" else "vheart", MLib.liked(s.id)); again.plain(if (Mus.repeat > 0) shape(0x40FF453A, dp(99).toFloat(), dp(2), RED) else a.ring(), T.W)
         sides.visibility = if (Mus.clip != null) VISIBLE else GONE; one.plain(if (!c) shape(0x2EFFFFFF, dp(99).toFloat()) else null, T.W); two.plain(if (c) shape(0x2EFFFFFF, dp(99).toFloat()) else null, T.W); if (Mus.clip == null && line == "top") focus("b", 0)
-        val show = c && Mus.image.shown; clip.visibility = if (c) VISIBLE else GONE; dim.visibility = if (show) VISIBLE else GONE; clip.alpha = if (show) 1f else 0f; cover.visibility = if (show) GONE else VISIBLE; right.visibility = if (show) GONE else VISIBLE; if (c) { Mus.image.attach(clip); fit() }
+        val show = c && Mus.image.shown; clip.visibility = if (c) VISIBLE else GONE; dim.visibility = if (show) VISIBLE else GONE; clip.alpha = if (show) 1f else .01f; cover.visibility = if (show) GONE else VISIBLE; right.visibility = if (show) GONE else VISIBLE; if (c) { Mus.image.attach(clip); fit() }
         val z = Mus.image.size; if (z.width > 0) fit(); a.awake(show && Mus.wanted); if (!show && full) hide(false); if (show && hideAt == 0L) hideAt = System.currentTimeMillis() + 5000; if (!show) hideAt = 0
         if (wordsOf !== (Mus.lyrics ?: s.id)) words()
     }

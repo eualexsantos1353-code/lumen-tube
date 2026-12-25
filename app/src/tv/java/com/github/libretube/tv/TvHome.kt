@@ -41,6 +41,7 @@ class TvHome(a: TvActivity) : TvScreen(a), TvLive {
     init {
         clipChildren = false; put(back, MATCH, MATCH); put(hero, 660, WRAP, l = 56, t = 148)
         put(rows, MATCH, WRAP, t = 372)
+        put(View(a).apply { background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xB3000000.toInt(), 0x59000000, 0)) }, MATCH, 150)
         // the lines that go up must not cross the top
         val top = FrameLayout(a)
         top.put(a.row { put(ImageView(a).apply { setImageResource(R.drawable.vibe_sphere) }, 42, 42, r = 12); put(a.dText("Vibe", 30f, 900, lines = 1, tracking = -.6f)) }, WRAP, 62, Gravity.START or Gravity.CENTER_VERTICAL)
@@ -51,7 +52,7 @@ class TvHome(a: TvActivity) : TvScreen(a), TvLive {
         val face = FrameLayout(a).apply { put(me, 50, 50, Gravity.CENTER) }
         top.put(a.row { put(clock, r = 15); put(face, 60, 60) }, WRAP, 62, Gravity.END or Gravity.CENTER_VERTICAL)
         node("top", face, { f -> face.background = if (f) oval(T.W) else null; face.contentDescription = "Menu" }) { side() }
-        put(top, MATCH, 62, l = 56, t = 30, r = 56); put(note, 620, WRAP, Gravity.CENTER, t = 40); put(now, WRAP, WRAP, Gravity.BOTTOM or Gravity.END, r = 56, b = 26)
+        put(top, MATCH, 62, l = 56, t = 30, r = 56); put(note, 620, WRAP, Gravity.CENTER, t = 40); put(now, WRAP, WRAP, Gravity.TOP or Gravity.END, r = 56, t = 104)
         face(); paint(); go(0, first = true)
     }
     fun face() { val g = VPeople.all(a).firstOrNull { it.id == VPeople.current(a) }; val p = TubioAccount.avatar.ifEmpty { g?.photo.orEmpty() }; if (p.isNotEmpty()) ImageHelper.loadImage(p, me) else me.setImageDrawable(android.graphics.drawable.LayerDrawable(arrayOf(oval(0xFF2C2C30.toInt()), TIconDrawable(a, "person", 26f, T.W, 1.9f)))) }
@@ -131,7 +132,7 @@ class TvHome(a: TvActivity) : TvScreen(a), TvLive {
     override fun beat() { val on = Now.active && Now.wanted; now.visibility = if (on) VISIBLE else GONE; val k = Now.title.orEmpty(); if (on && k != nowOf) { nowOf = k; now.removeAllViews(); now.put(a.tIcon(if (Now.pod) "podcasts" else "music", 20f, RED, 2f), 20, 20, r = 10); now.put(a.dText(k, 17f, 800, lines = 1).apply { maxWidth = dp(340) }); now.put(a.dText("Menu > Tocando agora", 15f, 600, GREY, 1), l = 12) } }
     init { VUp.changed.observe(a) { up() }; MLib.changed.observe(a) { if (mode == 1 && a.top === this && job?.isActive != true) refresh() }; PLib.changed.observe(a) { if (mode == 2 && a.top === this && job?.isActive != true) refresh() } }
     private var told = ""
-    private fun up() { val n = VUp.new ?: return; if (VUp.card && VUp.percent < 0 && told != n.name && a.top === this) { told = n.name; a.push(TvAsk(a, "sphere", "Vibe ${n.name} chegou", n.notes.firstOrNull() ?: "Tem versão nova do Vibe da TV", "Atualizar", { TvSet.update(a) }, "Depois") { VUp.later() }) } }
+    private fun up() { val n = VUp.new ?: return; if (!TDemo.on && VUp.card && VUp.percent < 0 && told != n.name && a.top === this) { told = n.name; a.push(TvAsk(a, "sphere", "Vibe ${n.name} chegou", n.notes.firstOrNull() ?: "Tem versão nova do Vibe da TV", "Atualizar", { TvSet.update(a) }, "Depois") { VUp.later() }) } }
 }
 
 /** what the settings of the TV keep */
@@ -177,7 +178,7 @@ class TvSide(a: TvActivity, private val h: TvHome) : TvScreen(a) {
 class TvWho(a: TvActivity) : TvScreen(a) {
     init {
         background = android.graphics.drawable.LayerDrawable(arrayOf(shape(T.K, 0f), android.graphics.drawable.GradientDrawable().apply { gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT; colors = intArrayOf(0xFF4A0F0B.toInt(), 0); setGradientCenter(.5f, 1.1f); gradientRadius = dp(640).toFloat() }))
-        val c = a.col { gravity = Gravity.CENTER_HORIZONTAL }; put(c, MATCH, WRAP, t = 104)
+        clipChildren = false; val c = a.col { gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false; clipToPadding = false }; put(c, MATCH, WRAP, t = 104)
         c.put(ImageView(a).apply { setImageResource(R.drawable.vibe_sphere) }, 84, 84, b = 22); c.put(a.dText("Quem está assistindo?", 44f, 900, lines = 1, tracking = -.8f)); val r = a.row { gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP; clipChildren = false }; c.put(r, MATCH, WRAP, t = 62)
         val people = VPeople.all(a); val now = VPeople.current(a)
         fun face(name: String, photo: String?, icon: String, first: Boolean, hold: (() -> Unit)?, act: () -> Unit) { val x = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(83f); setBackgroundColor(0xFF1C1C1F.toInt()) }; if (!photo.isNullOrEmpty()) ImageHelper.loadImage(photo, x) else { x.scaleType = ImageView.ScaleType.CENTER; x.setTIcon(icon, 70f, 0xFFB5B5BC.toInt(), 1.5f) }
@@ -211,7 +212,7 @@ class TvLogin(a: TvActivity) : TvScreen(a) {
     }
     private fun draw(c: TubioAccount.DeviceCode) {
         box.removeAllViews(); val url = c.url.removePrefix("https://").removePrefix("http://").removePrefix("www.")
-        runCatching { VParty.qr("https://www.youtube.com/activate?user_code=" + c.userCode, dp(270)) }.getOrNull()?.let { q -> box.put(ImageView(a).apply { setImageBitmap(q); setBackgroundColor(T.W); round(28f) }, 280, 280, r = 60) }
+        runCatching { VParty.qr(c.url + "?user_code=" + c.userCode, dp(270)) }.getOrNull()?.let { q -> box.put(ImageView(a).apply { setImageBitmap(q); setBackgroundColor(T.W); round(28f) }, 280, 280, r = 60) }
         box.put(a.col { put(a.dText("Entrar com a conta", 44f, 900, lines = 1, tracking = -.8f)); put(a.dText("Aponta a câmera do celular pro código ao lado.\nOu abre $url no celular e digita:", 21f, 600, 0xFFCFCFD6.toInt(), lineHeight = 1.45f), 560, t = 14)
             put(a.dText(c.userCode, 62f, 900, lines = 1, tracking = 3f), t = 22); put(a.row { put(TvWait(a), 26, 26, r = 12); put(a.dText("Esperando você confirmar no celular", 18f, 700, GREY, 1)) }, t = 22)
             put(a.dText("A senha fica só com o Google. O Vibe nunca vê.", 17f, 600, GREY, 1), t = 14) }, WRAP)

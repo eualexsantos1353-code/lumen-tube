@@ -122,6 +122,12 @@ class TvCard(c: Context, val t: Tile) : LinearLayout(c) {
     val shownTitle get() = title.text.toString()
 }
 
+/** holds something taller than itself: without this what is below the edge would be squeezed or cut */
+class TvTall(c: Context) : FrameLayout(c) {
+    init { clipChildren = true }
+    override fun measureChildWithMargins(v: View, pw: Int, wu: Int, ph: Int, hu: Int) { val l = v.layoutParams as MarginLayoutParams; if (l.height > 0) super.measureChildWithMargins(v, pw, wu, ph, hu) else v.measure(getChildMeasureSpec(pw, paddingLeft + paddingRight + l.leftMargin + l.rightMargin + wu, l.width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+}
+
 /** one line of cards that slides under the choice */
 class TvLine(c: Context, val shelf: Shelf, private val left: Int = 56) : LinearLayout(c) {
     val cards = ArrayList<TvCard>(); private val strip = c.row { gravity = Gravity.TOP; clipChildren = false; clipToPadding = false }
@@ -171,7 +177,7 @@ class TvBar(c: Context) : View(c) {
     fun lit(v: Boolean) { on = v; invalidate() }
     fun set(f: Float, r: Float = 0f) { val x = f.coerceIn(0f, 1f); if (x == part && r == ready) return; part = x; ready = r; invalidate() }
     override fun onDraw(cv: Canvas) {
-        val h = dp(7).toFloat(); val y = height / 2f; val e = dp(10).toFloat(); val w = width - e * 2; fun bar(a: Float, b: Float, col: Int, g: Float = 0f) { p.color = col; cv.drawRoundRect(e + w * a - g, y - h / 2 - g, e + w * b + g, y + h / 2 + g, h, h, p) }
+        val h = dp(7).toFloat(); val y = height / 2f; val e = dp(14).toFloat(); val w = width - e * 2; fun bar(a: Float, b: Float, col: Int, g: Float = 0f) { p.color = col; cv.drawRoundRect(e + w * a - g, y - h / 2 - g, e + w * b + g, y + h / 2 + g, h, h, p) }
         if (on) bar(0f, 1f, 0x33FFFFFF, dp(4).toFloat()); bar(0f, 1f, 0x44FFFFFF); if (ready > part) bar(0f, ready.coerceAtMost(1f), 0x44FFFFFF); if (part > 0) bar(0f, part, RED); marks.forEach { (a, b, c) -> bar(a, b.coerceAtLeast(a + .004f).coerceAtMost(1f), c) }
         p.color = RED; cv.drawCircle(e + w * part, y, if (on) dp(13).toFloat() else dp(10).toFloat(), p)
     }
@@ -184,7 +190,7 @@ class TvPanel(a: TvActivity, private val title: String, private val opts: List<O
     private val list = a.col(); private val box: FrameLayout
     init {
         setBackgroundColor(0x59000000)
-        box = FrameLayout(a).apply { clipChildren = true; addView(list, LayoutParams(MATCH, WRAP)) }
+        box = TvTall(a).apply { addView(list, LayoutParams(MATCH, WRAP)) }
         put(a.col { background = shape(0xFF141416.toInt(), dp(32).toFloat(), dp(1), 0xFF2C2C30.toInt()); padDp(16, 24, 16, 18); put(a.dText(title, 26f, 900, lines = 2), MATCH, l = 14, b = 16); put(box, MATCH, 0, weight = 1f) }, 440, MATCH, Gravity.END, t = 20, r = 20, b = 20)
         opts.forEachIndexed { i, o -> val b = a.row { minimumHeight = dp(64); padDp(18, 9, 18, 9) }; val ic = o.icon?.let { a.tIcon(it, 25f, T.W, 1.9f) }; if (ic != null) b.put(ic, 25, 25, r = 16)
             val t1 = a.dText(o.title, 20f, 800, lines = 2, lineHeight = 1.25f); val t2 = a.dText(o.sub, 16f, 600, GREY, 2, 1.3f); b.put(a.col { put(t1, MATCH); if (o.sub.isNotEmpty()) put(t2, MATCH, t = 2) }, weight = 1f)

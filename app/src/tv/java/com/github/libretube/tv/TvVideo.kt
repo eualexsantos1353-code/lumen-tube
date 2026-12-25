@@ -114,20 +114,20 @@ class TvVideo(a: TvActivity, private var item: StreamItem, at: Long, private var
     private val big = TvBtn(a, "pause", "Pausar", 64, 202, base = shape(0x2EFFFFFF, dp(99).toFloat())); private val speed = round(null, "1x"); private val sub = round("cc", null); private val qual = round(null, "Auto")
     private val ctl = a.col(); private val ui = FrameLayout(a); private val skip = a.row { background = shape(0xF2141416.toInt(), dp(99).toFloat(), dp(1), 0x2BFFFFFF); padDp(26, 0, 26, 0); visibility = GONE }; private val skipText = a.dText("", 20f, 800, lines = 1); private val skipMore = a.dText("", 20f, 800, 0xFFFF8279.toInt(), 1)
     private val thumb = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(14f); visibility = GONE }; private val thumbTime = a.dText("", 18f, 900, lines = 1).apply { background = shape(0xCC000000.toInt(), dp(9).toFloat()); padDp(9, 3, 9, 3); visibility = GONE }
-    private val wrong = a.col { gravity = Gravity.CENTER_HORIZONTAL; visibility = GONE }
+    private val row = a.row(); private val wrong = a.col { gravity = Gravity.CENTER_HORIZONTAL; visibility = GONE }
     private fun round(i: String?, t: String?) = TvBtn(a, i, t, base = a.ring())
 
     init {
         setBackgroundColor(T.K); addView(frame, LayoutParams(MATCH, MATCH, Gravity.CENTER)); addView(words, LayoutParams(MATCH, MATCH)); addView(still, LayoutParams(MATCH, MATCH)); put(wait, 72, 72, Gravity.CENTER); ui.addView(shade, LayoutParams(MATCH, MATCH))
         badge.put(a.dIcon("tag", 17f, 0xFFFF6B61.toInt(), 2f), 17, 17, r = 7); badge.put(tagText)
-        ctl.put(title, MATCH, r = 120); ctl.put(a.row { put(face, 38, 38, r = 13); put(who); put(badge, WRAP, 32, l = 13) }, MATCH, 38, t = 10); ctl.put(bar, MATCH, 40, l = -10, t = 10, r = -10, b = 6)
+        ctl.put(title, MATCH, r = 120); ctl.put(a.row { put(face, 38, 38, r = 13); put(who); put(badge, WRAP, 32, l = 13) }, MATCH, 38, t = 10); ctl.put(bar, MATCH, 40, l = -14, t = 10, r = -14, b = 6)
         val b10 = TvBtn(a, "back10", null, base = a.ring(), iconSize = 30f).apply { mark("10") }; val f10 = TvBtn(a, "fwd10", null, base = a.ring(), iconSize = 30f).apply { mark("10") }; val nx = round("vnext", null); val up = round("upnext", "A seguir")
-        val row = a.row { put(big, WRAP, 64); listOf(b10, f10, nx).forEach { put(it, WRAP, 64, l = 15) }; put(a.row { put(time); put(total, l = 7) }, weight = 1f, l = 21); listOf(speed, sub, qual, up).forEach { put(it, WRAP, 64, l = 15) } }; ctl.put(row, MATCH)
+        row.apply { put(big, WRAP, 64); listOf(b10, f10, nx).forEach { put(it, WRAP, 64, l = 15) }; put(a.row { put(time); put(total, l = 7) }, weight = 1f, l = 21); listOf(speed, sub, qual, up).forEach { put(it, WRAP, 64, l = 15) } }; ctl.put(row, MATCH)
         ui.put(ctl, MATCH, WRAP, Gravity.BOTTOM, l = 56, r = 56, b = 44); addView(ui, LayoutParams(MATCH, MATCH)); put(thumb, 256, 144, l = 0, t = 0); put(thumbTime)
         skip.put(skipText); skip.put(View(a).apply { setBackgroundColor(0x44FFFFFF) }, 1, 26, l = 15, r = 15); skip.put(skipMore); put(skip, WRAP, 62, Gravity.END, t = 44, r = 56); put(wrong, 700, WRAP, Gravity.CENTER)
         node("bar", bar, { bar.lit(it); if (!it) seekEnd() }) { toggle() }
         node("b", big) { toggle() }; node("b", b10) { by(-10) }; node("b", f10) { by(10) }; node("b", nx) { next(false) }; node("b", speed) { speeds() }; node("b", sub, act = { captions() }); node("b", qual) { quality() }; node("b", up) { upNext() }
-        focus("b", 0); asleep = { pause() }; build(); open(item, at, after)
+        focus("b", 0);
     }
 
     // ---------------- the player ----------------
@@ -266,13 +266,15 @@ class TvVideo(a: TvActivity, private var item: StreamItem, at: Long, private var
     override fun hidden() { if (!a.front) p?.pause() }
     override fun gone() { leave(); job?.cancel(); fixing?.cancel(); going?.cancel(); VLive.end(); VLiveLoad.on = false; a.awake(false); session?.release(); session = null; p?.release(); p = null; if (asleep != null) asleep = null }
     val nowId get() = id; val pos get() = (p?.currentPosition ?: 0) / 1000; val length get() = (p?.duration ?: 0).coerceAtLeast(0) / 1000; val playing get() = p?.isPlaying == true
+    // only now everything above exists
+    init { clipChildren = false; ctl.clipChildren = false; ctl.clipToPadding = false; row.clipChildren = false; ui.clipChildren = false; asleep = { pause() }; build(); open(item, at, after) }
     companion object { /** the timer pauses the video wherever the screen is */ var asleep: (() -> Unit)? = null }
 }
 
 /** what comes after, with the pictures, at the right side */
 class TvQueue(a: TvActivity, title: String, l: List<Item>, at: Int = 0) : TvScreen(a) {
     class Item(val title: String, val sub: String, val art: String?, val square: Boolean, val now: Boolean, val act: () -> Unit)
-    override val over = true; private val list = a.col(); private val box = FrameLayout(a).apply { addView(list, LayoutParams(MATCH, WRAP)) }; private val pics = ArrayList<Pair<ImageView, String?>>()
+    override val over = true; private val list = a.col(); private val box = TvTall(a).apply { addView(list, LayoutParams(MATCH, WRAP)) }; private val pics = ArrayList<Pair<ImageView, String?>>()
     init {
         setBackgroundColor(0x59000000); put(a.col { background = shape(0xFF141416.toInt(), dp(32).toFloat(), dp(1), 0xFF2C2C30.toInt()); padDp(16, 24, 16, 18); put(a.dText(title, 26f, 900, lines = 1), MATCH, l = 14, b = 16); put(box, MATCH, 0, weight = 1f) }, 540, MATCH, Gravity.END, t = 20, r = 20, b = 20)
         l.forEachIndexed { i, x -> val p = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(13f); setBackgroundColor(0xFF1B1B1E.toInt()) }; pics += p to x.art; val t1 = a.dText(x.title, 18f, 800, if (x.now) RED else T.W, 2, 1.22f); val t2 = a.dText(x.sub, 15f, 600, GREY, 1)

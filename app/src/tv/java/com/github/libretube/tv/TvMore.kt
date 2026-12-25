@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 /** the keyboard at the left, what was found at the right */
 @SuppressLint("ViewConstructor")
 class TvSearch(a: TvActivity) : TvScreen(a) {
-    private var q = ""; private var job: Job? = null; private val text = a.dText("", 24f, 800, lines = 1).apply { ellipsize = android.text.TextUtils.TruncateAt.START }; private val out = a.col { clipChildren = false }; private val side = FrameLayout(a); private var lists = ArrayList<TvLine>(); private val find = VFind(a) { draw() }
+    private var q = ""; private var job: Job? = null; private val text = a.dText("", 24f, 800, lines = 1).apply { ellipsize = android.text.TextUtils.TruncateAt.START }; private val out = a.col { clipChildren = false }; private val side = TvTall(a); private var lists = ArrayList<TvLine>(); private val find = VFind(a) { draw() }
     init {
         setBackgroundColor(T.K); val left = a.col(); left.put(a.row { background = shape(0xFF1A1A1D.toInt(), dp(99).toFloat()); padDp(26, 0, 26, 0); put(a.tIcon("search", 26f, T.W, 1.9f), 26, 26, r = 16); put(text, weight = 1f) }, MATCH, 70, b = 22)
         "abcdefghijklmnopqrstuvwxyz1234567890".chunked(6).forEachIndexed { r, s -> left.put(a.row { s.forEachIndexed { i, c -> val b = TvBtn(a, null, c.uppercase(), 60, 0, 23f, 800, 0, base = shape(0xFF1A1A1D.toInt(), dp(16).toFloat()), grow = 1f, radius = 16); put(b, h = 60, weight = 1f, l = if (i == 0) 0 else 8); node("k$r", b) { type(c.toString()) } } }, MATCH, b = 8) }
@@ -64,7 +64,7 @@ class TvSearch(a: TvActivity) : TvScreen(a) {
 /** Configurações */
 @SuppressLint("ViewConstructor")
 class TvConfig(a: TvActivity) : TvScreen(a) {
-    private val body = a.col(); private val box = FrameLayout(a).apply { clipChildren = true }
+    private val body = a.col(); private val box = TvTall(a)
     init { setBackgroundColor(T.K); put(a.dText("Configurações", 44f, 900, lines = 1, tracking = -.8f), l = 56, t = 52); box.addView(body, LayoutParams(MATCH, WRAP)); put(box, 760, MATCH, l = 56, t = 132); put(a.dText("Vibe da TV ${BuildConfig.VERSION_NAME}", 17f, 700, 0xFF77777F.toInt(), 1), g = Gravity.END or Gravity.BOTTOM, r = 56, b = 40); draw() }
     private fun draw() {
         val at = line; body.removeAllViews(); lines.clear(); var n = 0
