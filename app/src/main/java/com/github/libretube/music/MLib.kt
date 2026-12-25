@@ -68,6 +68,7 @@ object MLib {
         saved = saved.run { copy(lists = lists + l) }
         return l
     }
+    fun addList(name: String, songs: List<Song>): MList { val l = MList("l" + System.currentTimeMillis(), name.trim().ifEmpty { "Minha playlist" }, songs.distinctBy { it.id }); saved = saved.run { copy(lists = lists + l) }; return l }
     fun renameList(id: String, name: String) { saved = saved.run { copy(lists = lists.map { if (it.id == id) it.copy(name = name.trim()) else it }) } }
     fun deleteList(id: String) { saved = saved.run { copy(lists = lists.filter { it.id != id }) } }
     fun toggleIn(id: String, s: Song): Boolean {

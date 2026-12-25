@@ -928,6 +928,38 @@ def pod15():
         swipe(600)
     tap("Extras", wait=2); swipe(700); shot("g0-extras"); tap("Que música é essa?", wait=7); shot("f1-achou"); tap("Tocar", wait=5); shot("f2-tocando"); vivo("ouvir")
 
+@step
+def letra16():
+    start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(3); tap("Tocar Apni Bhi Zindagi", exact=False, wait=4); tap("Letra", wait=2); shot("a0-linha"); tap("Jeito de mostrar a letra", wait=2); shot("a1-jeitos")
+    for i, n in enumerate(("Palavra por palavra", "Preenchendo", "Texto parado")):
+        tap(n, exact=False, wait=2.5); shot(f"a2-jeito-{i}"); time.sleep(.7); shot(f"a2-jeito-{i}b"); tap("Jeito de mostrar a letra", wait=2)
+    vivo("letra")
+@step
+def deita16():
+    start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(3); tap("Tocar Apni Bhi Zindagi", exact=False, wait=5); tap("Deitar o player", wait=4); shot("b0-deitado"); tap("Letra", wait=2); shot("b1-letra"); tap("Voltar em pé", wait=4); shot("b2-em-pe"); vivo("deitado")
+@step
+def novo16():
+    start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(4); shot("c0-inicio")
+    sh("input tap 359 2213"); time.sleep(4); shot("c1-busca"); tap("Achar pela letra", wait=3); shot("c2-letra"); sh("input keyevent 111"); time.sleep(1)
+    def extra(n):
+        start("cheio", 8); modo(1); sh("input tap 922 2213"); time.sleep(4)
+        for k in range(9):
+            if find("Extras"): break
+            swipe(600)
+        tap("Extras", wait=2)
+        for k in range(5):
+            if find(n): break
+            swipe(600)
+        tap(n, wait=4)
+    extra("Pedir uma playlist"); shot("d0-pedir"); tap("Funk pra treinar, 45 minutos", wait=5); shot("d1-feita"); tap("Salvar", wait=2); shot("d2-salvar"); back()
+    extra("Trazer do Spotify"); shot("e0-spotify"); tap("Colar o link da playlist", wait=9); shot("e1-achou"); swipe(900); shot("e1-achou2")
+    start("cheio", 8); modo(1); sh("input tap 922 2213"); time.sleep(4); tap("Abrir sua retrospectiva", wait=4)
+    for n in ("Semana", "Mês", "Ano", "Tudo"): tap(n, wait=2); shot(f"f0-{n[:3]}")
+    if find("Ver a retrospectiva em cenas"):
+        tap("Ver a retrospectiva em cenas", wait=2)
+        for i in range(6): shot(f"f1-cena-{i}"); (find("Compartilhar a imagem") and tap("Compartilhar a imagem", wait=4) and None) if find("Compartilhar a imagem") else sh("input tap 800 1500"); time.sleep(1.5)
+    vivo("novo")
+
 subprocess.run("true")
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):

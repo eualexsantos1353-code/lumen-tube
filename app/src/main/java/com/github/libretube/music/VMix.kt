@@ -49,9 +49,16 @@ object VMix {
 
     // ---------------- this time of the day ----------------
     private var logCache: List<VPlay>? = null
-    private val log: List<VPlay> get() = logCache ?: runCatching { json.decodeFromString<List<VPlay>>(prefs.getString("log", "[]")!!) }.getOrDefault(emptyList()).also { logCache = it }
-    private fun saveLog(l: List<VPlay>) { logCache = l; prefs.edit().putString("log", json.encodeToString(l)).apply() }
-    fun played(s: Song) { if (V.histMusic && !s.local && !uncounted(s.id)) saveLog((listOf(VPlay(s, System.currentTimeMillis())) + log).take(700)) }
+    /** each song is written once, and the times it was heard apart: thousands of them fit */
+    @Serializable private class Book(val songs: List<Song> = emptyList(), val of: List<Int> = emptyList(), val at: List<Long> = emptyList())
+    private val shelf by lazy { java.io.File(LibreTubeApp.instance.filesDir, "vibe_log.json") }
+    private val pen = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val log: List<VPlay> get() = logCache ?: (runCatching { json.decodeFromString<Book>(shelf.readText()).let { b -> b.of.indices.mapNotNull { i -> b.songs.getOrNull(b.of[i])?.let { VPlay(it, b.at[i]) } } } }.getOrNull()
+        ?: runCatching { json.decodeFromString<List<VPlay>>(prefs.getString("log", "[]")!!) }.getOrDefault(emptyList())).also { logCache = it }
+    private fun saveLog(l: List<VPlay>) { logCache = l; pen.execute { runCatching {
+        val n = LinkedHashMap<String, Int>(); val songs = ArrayList<Song>(); val of = l.map { p -> n.getOrPut(p.song.id) { songs += p.song; songs.size - 1 } }
+        val t = java.io.File(shelf.path + ".tmp"); t.writeText(json.encodeToString(Book(songs, of, l.map { it.at }))); if (t.renameTo(shelf)) prefs.edit().remove("log").apply() } } }
+    fun played(s: Song) { if (V.histMusic && !s.local && !uncounted(s.id)) saveLog((listOf(VPlay(s, System.currentTimeMillis())) + log).take(6000)) }
     fun clear() = saveLog(emptyList())
 
     /** 0 dawn, 1 morning, 2 afternoon, 3 night */

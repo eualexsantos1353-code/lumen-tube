@@ -191,6 +191,10 @@ object VStats {
     /** this week against the best one */
     val weekPct get() = weeks().let { w -> val b = w.values.maxOrNull() ?: 0; if (b == 0) 0 else (w[monday(LocalDate.now())] ?: 0) * 100 / b }
     fun week(): List<Int> { val m = monday(LocalDate.now()); return List(7) { (data.days[m.plusDays(it.toLong()).toString()] ?: 0) / 60 } }
+    /** seconds heard from [from] to [to], both included */
+    fun between(from: LocalDate, to: LocalDate): Int { var n = 0; for ((k, v) in data.days) { val d = LocalDate.parse(k); if (d >= from && d <= to) n += v }; return n }
+    fun minutesOn(d: LocalDate) = (data.days[d.toString()] ?: 0) / 60
+    val since: LocalDate? get() = data.days.keys.minOrNull()?.let { LocalDate.parse(it) }
     val streak: Int get() {
         var d = LocalDate.now(); val on = data.days.filter { it.value >= 60 }.keys
         if (d.toString() !in on) d = d.minusDays(1)

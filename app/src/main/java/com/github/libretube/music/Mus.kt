@@ -604,6 +604,7 @@ object Mus {
         /** the loop of the song: plays from the phone; one that isn't there yet is made while the cover shows */
         private fun loop(s: Song, c: Clip?) {
             val f = VLoop.file(s.id)
+            VLoop.watch = { bump() }
             if (f == null) { if (p != null) release(); if (c != null) VLoop.want(s.id, c) { if (song?.id == s.id && VLoop.file(s.id) != null) { follow(); bump() } }; ahead(c == null && s.id !in clips); return }
             if (id != "l:" + s.id) {
                 release0(); val n = build(true)

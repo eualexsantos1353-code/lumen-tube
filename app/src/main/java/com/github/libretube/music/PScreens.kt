@@ -255,7 +255,7 @@ class VibePageFragment : MScreen() {
     private fun draw() {
         if (list == null) return
         when {
-            kind == "config" -> config(); kind == "skip" -> skips(); kind == "del" -> cleaning(); kind == "opml" -> opml(); kind == "alarm" -> alarms(); kind == "update" -> update(); kind == "eq" || kind == "extras" -> extras(); kind == "notices" -> notices(); kind == "hist" -> history(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "blue" -> blue(); kind == "soon" -> soon(); kind == "mix" -> auto(); kind == "moments" -> moments(); kind == "mine" -> mine(); kind == "car" -> car(); kind == "party" -> party()
+            kind == "config" -> config(); kind == "skip" -> skips(); kind == "del" -> cleaning(); kind == "opml" -> opml(); kind == "alarm" -> alarms(); kind == "update" -> update(); kind == "eq" || kind == "extras" -> extras(); kind == "notices" -> notices(); kind == "hist" -> history(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "blue" -> blue(); kind == "soon" -> soon(); kind == "mix" -> auto(); kind == "moments" -> moments(); kind == "mine" -> mine(); kind == "ask" -> wishes(); kind == "spot" -> spot(); kind == "car" -> car(); kind == "party" -> party()
             kind.startsWith("cat:") -> category(); kind.startsWith("all:") -> all(kind.drop(4))
         }
     }
@@ -318,7 +318,7 @@ class VibePageFragment : MScreen() {
             tile("widget", "Widgets", "Oito pra tela inicial") { host?.page("widget") }, tile("road", "Android Auto", "Música e podcast no painel") { host?.page("car") },
             tile("party", "Modo festa", "Todo mundo põe música na fila") { host?.page("party") }, tile("tv", "Continuar na TV", "Do celular pra televisão") { com.github.libretube.helpers.TubioCast.openMenu(a) },
             tile("shuffle", "Uma entra na outra", if (V.crossfade > 0) "Ligado" else "Sem silêncio entre as músicas", V.crossfade > 0) { V.crossfade = if (V.crossfade > 0) 0 else 4; ctx.tToast(if (V.crossfade > 0) "Transição ligada" else "Transição desligada"); draw() },
-            tile("newForYou", "Retrospectiva", "Seu ano em música") { host?.page("retro") }, tile("dlSimple", "Atualização", "Vê se saiu versão nova") { host?.page("update") })
+            tile("newForYou", "Retrospectiva", "Semana, mês, ano e tudo") { host?.page("retro") }, tile("dlSimple", "Atualização", "Vê se saiu versão nova") { host?.page("update") })
         page(keep("xh") { ctx.vHead("Extras") { onBack() } }, pad(box, 12, 12), ctx.col { padDp(18, 0, 18, 0)
             tiles.chunked(2).forEach { two -> put(ctx.row { gravity = Gravity.FILL_VERTICAL; put(two[0], h = MATCH, weight = 1f); put(two[1], h = MATCH, weight = 1f, l = 12) }, MATCH, b = 12) } })
     }
@@ -525,7 +525,7 @@ class VibePageFragment : MScreen() {
             vSwitch("Fila inteligente", "Continuar com parecidas quando a fila acabar", V.smart) { Mus.setSmart(it) }
             vSwitch("Aleatório inteligente", "Não repete artista em seguida e deixa pro fim o que tocou há pouco", V.mixWell) { V.mixWell = it }
             vChoices("Fundo do player", "O trecho do clipe é feito no Wi-Fi e fica guardado. Segura o dedo na arte pra trocar", V.backs, V.back) { V.back = it; Mus.image.follow() }
-            vChoices("Jeito da letra", "Palavra por palavra só quando a letra traz o tempo delas", V.wordKinds, V.words) { V.words = it }
+            vChoices("Jeito da letra", "Quando a letra não traz o tempo das palavras, o ritmo é aproximado", V.wordKinds, V.words) { V.words = it }
             vLink("Fones e Bluetooth", "Continuar ao conectar e o som de cada um") { host?.page("blue") }
             if (VLoop.bytes() > 0) vLink("Apagar os trechos guardados", V.size(VLoop.bytes())) { VLoop.wipe(); Mus.image.release(); ctx.tToast("Trechos apagados"); draw() }
             vLink("Equalizador", V.preset) { host?.page("extras") }
@@ -533,18 +533,75 @@ class VibePageFragment : MScreen() {
                 (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Vibe", VTrail.text())); ctx.tToast("Copiado. É só colar na conversa") }
         }, MATCH) })
 
+    // ---- Retrospectiva e resumo da semana
     private fun retro() {
-        val d = VStats.data; val art = d.artists.maxByOrNull { it.value }; val song = d.songs.firstOrNull(); val w = VStats.week(); val max = maxOf(1, w.max()); val days = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom"); val m = VStats.minutes
-        fun tile(k: String, v: String, s: String, pic: String? = null, big: Boolean = false) = ctx.col { background = shape(T.PANEL, dp(22).toFloat(), dp(1), T.LINE); padDp(16, 16, 16, 16)
-            if (pic != null) put(MCover(ctx, 14f).apply { set(pic) }, 52, 52, b = 12); put(ctx.tText(k.uppercase(), 11f, 800, T.MUT2, 2, tracking = .7f), MATCH); put(ctx.tText(v, if (big) 34f else 17f, 900, lines = 3, lineHeight = 1.2f), MATCH, t = 4); put(ctx.tText(s, 12.5f, 600, T.MUT, 3, 1.45f), MATCH, t = 3) }
-        fun two(a: View, b: View) = ctx.row { gravity = Gravity.FILL_VERTICAL; padDp(18, 12, 18, 0); put(a, h = MATCH, weight = 1f); put(b, h = MATCH, weight = 1f, l = 12) }
-        show(title("Sua retrospectiva", "Contado só do que você ouviu no Vibe, neste celular."),
-            pad(ctx.col { background = statsGrad(dp(26).toFloat()); padDp(22, 22, 22, 22); put(ctx.dText("MINUTOS OUVIDOS", 11f, 800, 0xFFFFD9D4.toInt(), 1, tracking = 1f)); put(ctx.dText("%,d".format(m).replace(",", "."), 52f, 900, lines = 1, tracking = -1.5f), t = 8); put(ctx.dText(if (m >= 60) "São ${m / 60} ${if (m / 60 == 1) "hora" else "horas"} de música e podcast." else "Começa a ouvir e o número cresce.", 14f, 700, 0xFFFFE9E5.toInt()), t = 8) }, 16),
-            if (art != null && song != null) two(tile("Artista mais ouvido", art.key, "${art.value} reproduções", d.songs.firstOrNull { it.song.artist.startsWith(art.key) }?.song?.art ?: ""), tile("Música mais ouvida", song.song.title, "${song.song.artist} • ${song.n} ${if (song.n == 1) "vez" else "vezes"}", song.song.art ?: "")) else null,
-            two(tile("Dias seguidos", VStats.streak.let { if (it == 1) "1 dia" else "$it dias" }, "Ouvindo todo dia, sem falhar", big = true), tile("Reproduções", "${d.plays}", "Músicas e episódios", big = true)),
-            pad(ctx.col { background = shape(T.PANEL, dp(20).toFloat(), dp(1), T.LINE); padDp(17, 17, 17, 17); put(ctx.tText("Sua semana", 15.5f, 800))
-                put(ctx.row { gravity = Gravity.BOTTOM; w.forEachIndexed { i, v -> put(ctx.col { gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM; put(View(ctx).apply { background = grad(0xFFFF5A4E.toInt(), 0xFFD81E10.toInt(), r = dp(6).toFloat()); contentDescription = "${days[i]}: $v minutos" }, 30, maxOf(4, v * 84 / max)); put(ctx.tText(days[i], 11.5f, 800, T.MUT, 1), t = 7) }, h = 112, weight = 1f) } }, MATCH, t = 8)
-                val best = w.indices.maxByOrNull { w[it] }!!; put(ctx.tText(if (w[best] == 0) "Nada ouvido nesta semana ainda." else listOf("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")[best] + " foi seu dia mais musical, com ${w[best]} min.", 13.5f, 500, T.MUT), MATCH, t = 10) }, 14))
+        val w = VWeek.of(VWeek.open); val names = listOf("Semana", "Passada", "Mês", "Ano", "Tudo"); val a = requireActivity() as com.github.libretube.ui.base.BaseActivity
+        fun box(f: LinearLayout.() -> Unit) = pad(ctx.col { background = shape(T.V1, dp(24).toFloat()); padDp(17, 16, 17, 16); f() }, 12)
+        val out = mutableListOf<TItem>(TItem.Block(keep("rh") { ctx.vHead("Sua retrospectiva") { onBack() } }), TItem.Block(pad(ctx.vSeg(names, VWeek.open) { VWeek.open = it; draw() }, 12)),
+            TItem.Block(pad(ctx.col { background = statsGrad(dp(26).toFloat()); padDp(22, 20, 22, 20); put(ctx.dText(w.name, 13f, 800, 0xFFFFD9D4.toInt(), 1)); put(ctx.dText(VWeek.long(w.minutes), 44f, 900, lines = 1, tracking = -1.4f), t = 5)
+                put(ctx.dText(w.compared, 14f, 700, 0xFFFFE9E5.toInt()), MATCH, t = 6)
+                if (w.minutes > 0) put(ctx.row { background = shape(T.W, dp(99).toFloat()); gravity = Gravity.CENTER; padDp(18, 0, 20, 0); put(ctx.dIcon("play", 17f, T.K), 17, 17, r = 9); put(ctx.dText("Ver em cenas", 14.5f, 900, T.K, 1)); contentDescription = "Ver a retrospectiva em cenas"; tap { VStory.open(a, w) } }, WRAP, 46, t = 15) }, 12)))
+        if (w.bars.isNotEmpty()) { val max = maxOf(1, w.bars.maxOf { it.second }); out += TItem.Block(box { put(ctx.tText("Quando você ouviu", 15.5f, 900), MATCH)
+            put(ctx.row { gravity = Gravity.BOTTOM; w.bars.forEach { (n, v) -> put(ctx.col { gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM; put(View(ctx).apply { background = grad(0xFFFF5A4E.toInt(), 0xFFD81E10.toInt(), r = dp(6).toFloat()); contentDescription = "$n: $v minutos" }, if (w.bars.size > 8) 14 else 28, maxOf(4, v * 84 / max)); put(ctx.tText(n, 11f, 800, T.MUT, 1), t = 7) }, h = 112, weight = 1f) } }, MATCH, t = 8)
+            w.best?.let { put(ctx.tText(it, 13.5f, 600, T.MUT, lineHeight = 1.45f), MATCH, t = 10) } }) }
+        if (w.artists.isNotEmpty()) out += TItem.Block(box { put(ctx.tText("Artistas mais ouvidos", 15.5f, 900), MATCH, b = 8); w.artists.take(5).forEachIndexed { i, (n, c, art) -> put(ctx.row { padDp(0, 6, 0, 6); put(ctx.tText("${i + 1}", 15f, 900, if (i == 0) T.ACC else T.MUT, 1), 24); put(MCover(ctx, 24f).apply { set(art) }, 48, 48, r = 12); put(ctx.tText(n, 15f, 800, lines = 1), weight = 1f); put(ctx.tText(if (c == 1) "1 vez" else "$c vezes", 12.5f, 700, T.MUT, 1)) }, MATCH) } })
+        if (w.songs.isNotEmpty()) { out += head("Músicas mais ouvidas"); val l = w.songs.map { it.first }; w.songs.take(10).forEachIndexed { i, (s, c) -> out += TItem.Track(s, sub = s.artist + " · " + if (c == 1) "1 vez" else "$c vezes") { host?.play(l, i, "Sua retrospectiva") } } }
+        if (w.plays > 0) out += TItem.Block(box { listOfNotNull("Reproduções" to "${w.plays}", if (w.songs.isNotEmpty()) "Músicas diferentes" to "${w.different}" else null, w.part?.let { "Você ouve mais" to it }, "Dias seguidos ouvindo" to "${VStats.streak}").forEachIndexed { i, (k, v) -> put(ctx.row { put(ctx.tText(k, 14.5f, 700, T.MUT, 1), weight = 1f); put(ctx.tText(v, 14.5f, 900, lines = 1)) }, MATCH, t = if (i > 0) 13 else 0) } })
+        out += TItem.Block(note(if (w.minutes == 0) "Nada ouvido nesse tempo ainda." else "Contado só do que você ouviu no Vibe, neste celular. " + (w.warn ?: ""))); list?.show(out)
+    }
+
+    // ---- Pedir uma playlist
+    private var wished = ""; private var wish: VAsk.Made? = null; private var wishTurn = 0; private var wishing = false; private var wishBad = false; private var wishTop: View? = null; private var wishField: MField? = null
+    private val speak = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { wishField?.input?.setText(it); wished = it; wishTurn = 0; ask(it) } }
+    private fun ask(t: String) { if (t.length < 3) { ctx.tToast("Fala ou escreve o que você quer ouvir"); return }; wishField?.hideKeys(); wishing = true; wishBad = false; wish = null; draw(); job?.cancel()
+        job = viewLifecycleOwner.lifecycleScope.launch { val r = tTry { VAsk.make(t, wishTurn) }; wishing = false; wish = r.getOrNull(); wishBad = r.isFailure; draw() } }
+    private fun wishes() {
+        val top = wishTop ?: ctx.col { put(ctx.vHead("Pedir uma playlist") { onBack() }, MATCH); put(say("Diz o que você quer ouvir. Pode falar o clima, o estilo, o artista, a duração e o que não quer."), MATCH)
+            put(ctx.row { wishField = MField(ctx, "Ex.: pagode anos 90, 1 hora") { wished = it }; wishField!!.input.setOnEditorActionListener { _, _, _ -> wishTurn = 0; ask(wished); true }; put(wishField!!, h = 52, weight = 1f)
+                put(ctx.vRb("podcasts", "Falar o pedido") { runCatching { speak.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR").putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "O que você quer ouvir?")) }.onFailure { ctx.tToast("Esse celular não tem o reconhecimento de voz do Google. Escreve o pedido") } }, 52, 52, l = 10) }, MATCH, l = 18, t = 6, r = 18)
+            put(pad(MSheets.white(ctx, "Montar") { wishTurn = 0; ask(wished) }, 12), MATCH) }.also { wishTop = it }
+        val out = mutableListOf<TItem>(TItem.Block(top)); val m = wish
+        when {
+            wishing -> out += TItem.Block(keep("w") { TSkeleton(ctx) })
+            m != null -> { out += TItem.Block(pad(ctx.col { put(ctx.tText(m.title, 21f, 900, lines = 2, lineHeight = 1.2f), MATCH); val min = m.songs.sumOf { it.sec } / 60; put(ctx.tText("${m.songs.size} músicas" + (if (min > 0) " · ${VWeek.long(min)}" else "") + "\n" + m.said, 13f, 600, T.MUT, lineHeight = 1.5f), MATCH, t = 4)
+                    put(ctx.row { put(ctx.vRed("play", "Tocar") { host?.play(m.songs, 0, m.title) }, h = 50, weight = 1f); put(ctx.vLine("plus", "Salvar") { MSheets.name(ctx, "Salvar a playlist", m.title) { MLib.addList(it, m.songs); ctx.tToast("Salva na sua biblioteca") } }, h = 50, weight = 1f, l = 9) }, MATCH, t = 14)
+                    put(ctx.vLine("vshuffle", "Montar outra versão") { wishTurn++; ask(wished) }, MATCH, 48, t = 9) }, 18))
+                m.songs.forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(m.songs, i, m.title) } } }
+            wished.isNotEmpty() && (wishBad || wishTurn > 0 || job != null) && !wishing && job?.isCompleted == true -> out += TItem.Block(pad(ctx.vEmpty("search", if (wishBad) "Não carregou agora" else "Não achei nada pra esse pedido", if (wishBad) "Confere a internet e tenta de novo." else "Tenta com menos palavras, tipo o estilo ou o clima."), 16))
+            else -> { out += head("Pra começar"); out += TItem.Block(TFlow(ctx, 9).apply { padDp(18, 0, 18, 0); listOf("Pagode anos 90", "Funk pra treinar, 45 minutos", "Sertanejo sem sofrência", "Rap nacional", "Louvor pra orar", "Piseiro pra faxina", "MPB calma pra dormir").forEach { n -> addView(ctx.vChip(n, false) { wishField?.input?.setText(n); wished = n; wishTurn = 0; ask(n) }) } })
+                out += TItem.Block(note("O Vibe entende o pedido e procura no YouTube Music. Pra falar, usa o reconhecimento de voz do Google do seu celular.")) }
+        }
+        list?.show(out)
+    }
+
+    // ---- Trazer do Spotify
+    private class Come(val line: VSpot.Line, var song: Song? = null, var state: Int = 0)
+    private var spotName = ""; private var coming2: List<Come>? = null; private var spotBusy = false
+    private val spotFile = registerForActivityResult(ActivityResultContracts.GetContent()) { u -> val c = ctx.applicationContext; if (u != null) viewLifecycleOwner.lifecycleScope.launch {
+        val t = withContext(Dispatchers.IO) { runCatching { c.contentResolver.openInputStream(u)!!.use { i -> i.readNBytesUpTo(3_000_000).toString(Charsets.UTF_8) } }.getOrNull() }?.takeIf { '\u0000' !in it }.orEmpty(); val l = VSpot.read(t); if (l.isEmpty()) c.tToast("Não achei músicas nesse arquivo") else fetch("Do Spotify", l) } }
+    private fun fetch(name: String, l: List<VSpot.Line>) {
+        spotName = name; val all = l.map { Come(it) }; coming2 = all; draw(); list?.scrollToPosition(0); job?.cancel()
+        job = viewLifecycleOwner.lifecycleScope.launch { val gate = kotlinx.coroutines.sync.Semaphore(3)
+            all.map { c -> launch { gate.acquire(); try { val r = tTry { VSpot.match(c.line) }; c.song = r.getOrNull(); c.state = if (r.isFailure) 3 else if (c.song == null) 2 else 1 } finally { gate.release() }; if (all.indexOf(c) % 4 == 0 || all.none { it.state == 0 }) draw() } }.forEach { it.join() }; draw() } }
+    private fun spot() {
+        val l = coming2
+        if (l == null) { val clip = { (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty() }
+            page(keep("sph") { ctx.vHead("Trazer do Spotify") { onBack() } }, say("Sua playlist do Spotify vira uma playlist do Vibe. Não precisa entrar na conta."),
+                if (spotBusy) keep("w") { TSkeleton(ctx) } else ctx.vList {
+                    vIt("share", "Colar o link da playlist", "No Spotify: Compartilhar > Copiar link. Depois toca aqui") { val t = clip(); if (com.github.libretube.helpers.VOff.on) ctx.tToast("Desliga o modo sem internet primeiro") else if (!VSpot.isLink(t) && !TDemo.on) ctx.tToast("Copia primeiro o link da playlist no Spotify") else { spotBusy = true; draw(); viewLifecycleOwner.lifecycleScope.launch {
+                        val r = tTry { VSpot.open(t) }; spotBusy = false; val b = r.getOrNull(); if (b == null || b.lines.isEmpty()) { draw(); ctx.tToast("O Spotify não abriu essa playlist. Ela precisa ser pública") } else { if (b.lines.size >= 100) ctx.tToast("O link mostra só as 100 primeiras"); fetch(b.name, b.lines) } } } }
+                    vIt("list", "Colar uma lista de músicas", "Uma por linha: Artista - Música") { val t = clip(); val n = if (VSpot.isLink(t)) emptyList() else VSpot.read(t); if (n.isEmpty()) ctx.tToast("Copia primeiro a lista com as músicas") else MSheets.ask(ctx, if (n.size == 1) "Procurar 1 música?" else "Procurar ${n.size} músicas?", "A primeira é ${n[0].title}.", "Procurar") { fetch("Do Spotify", n) } }
+                    vIt("navDown", "Escolher um arquivo", "O .csv do site Exportify, bom pra playlist com mais de 100") { runCatching { spotFile.launch("*/*") }.onFailure { ctx.tToast("O celular não abriu a escolha de arquivo") } } },
+                note("A playlist precisa ser pública no Spotify. Pelo link vêm só as 100 primeiras, porque a página deles não mostra mais. As curtidas não têm link: passa elas pra uma playlist antes."))
+            return }
+        val wait = l.count { it.state == 0 }; val yes = l.filter { it.state == 1 }; val no = l.count { it.state == 2 }; val mute = l.count { it.state == 3 }
+        val out = mutableListOf(TItem.Block(keep("sph2") { ctx.vHead("Playlist encontrada") { coming2 = null; job?.cancel(); draw() } }), TItem.Block(say("$spotName: ${l.size} músicas." + (if (wait > 0) " Procurando, faltam $wait…" else " Achei ${yes.size}.") + (if (no > 0) " $no não achei." else "") + if (mute > 0) " $mute não responderam." else "")),
+            TItem.Block(pad(MSheets.white(ctx, if (wait > 0) "Procurando…" else if (yes.isEmpty()) "Voltar" else "Salvar com ${yes.size} músicas") { if (wait > 0) ctx.tToast("Espera terminar de procurar") else if (yes.isEmpty()) { coming2 = null; draw() } else MSheets.name(ctx, "Salvar a playlist", spotName) { MLib.addList(it, yes.mapNotNull { x -> x.song }); ctx.tToast("Playlist salva na sua biblioteca"); coming2 = null; host?.pop() } }, 8)))
+        if (wait == 0 && mute > 0) out += TItem.Block(pad(ctx.vLine("loop", "Tentar as que não responderam") { val again = l.filter { it.state == 3 }; again.forEach { it.state = 0 }; draw(); job = viewLifecycleOwner.lifecycleScope.launch { again.forEach { c -> val r = tTry { VSpot.match(c.line) }; c.song = r.getOrNull(); c.state = if (r.isFailure) 3 else if (c.song == null) 2 else 1; draw() } } }, 4))
+        // what wasn't found first, because it is what matters to see
+        l.filter { it.state >= 2 }.let { x -> if (wait == 0 && x.isNotEmpty()) { out += head("Ficaram de fora"); x.forEach { c -> out += TItem.Block(ctx.row { padDp(18, 7, 18, 7); put(ctx.tIcon("close", 17f, T.MUT2), 17, 17, r = 14); put(ctx.col { put(ctx.tText(c.line.title, 14.5f, 700, lines = 1), MATCH); put(ctx.tText(c.line.artist, 12.5f, 600, T.MUT, 1), MATCH, t = 1) }, weight = 1f) }) } } }
+        val s = yes.mapNotNull { it.song }; if (s.isNotEmpty()) { out += head("Vão entrar"); s.forEachIndexed { i, x -> out += TItem.Track(x) { host?.play(s, i, spotName) } } }
+        list?.show(out)
     }
 
     private fun local() {

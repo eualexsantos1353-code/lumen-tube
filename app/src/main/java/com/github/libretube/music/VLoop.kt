@@ -66,11 +66,11 @@ object VLoop {
     fun file(id: String): File? = at(id).takeIf { it.length() > 10_000 }?.also { it.setLastModified(System.currentTimeMillis()) }
     fun bytes() = dir.listFiles().orEmpty().sumOf { it.length() }
     fun wipe() { dir.listFiles().orEmpty().forEach { it.delete() }; prefs.edit().clear().apply() }
-    /** looked at and there is nothing calm in it */
-    fun none(id: String) = prefs.getBoolean("n:$id", false)
+    /** called when one starts or ends being made */
+    var watch: (() -> Unit)? = null
     /** the part the user chose for this song, in ms */
     fun chosen(id: String) = prefs.getLong("c:$id", -1L)
-    fun choose(id: String, ms: Long) { prefs.edit().putLong("c:$id", ms).remove("n:$id").apply(); at(id).delete() }
+    fun choose(id: String, ms: Long) { prefs.edit().putLong("c:$id", ms).apply(); failed -= id; at(id).delete() }
     private fun trim() { val l = dir.listFiles().orEmpty().sortedBy { it.lastModified() }; var n = l.sumOf { it.length() }; for (f in l) { if (n <= MAX) break; n -= f.length(); f.delete() } }
 
     // ---------------------------------------------------------------------------------------------------------------- choosing
@@ -92,6 +92,14 @@ object VLoop {
         }
         return Look(p, h, l, eyes, x)
     }
+    /** where the people of a picture are, 0..1, the closest one first; null = nobody */
+    fun faces(b: Bitmap): List<Float>? = runCatching {
+        val w = 480; val h = (w * b.height / b.width.coerceAtLeast(1)) and 1.inv(); val f = (if (b.width == w && b.height == h) b else Bitmap.createScaledBitmap(b, w, h, true)).let { if (it.config == Bitmap.Config.RGB_565) it else it.copy(Bitmap.Config.RGB_565, false) }
+        val a = arrayOfNulls<FaceDetector.Face>(4); val n = FaceDetector(w, h, 4).findFaces(f, a); val m = android.graphics.PointF()
+        a.take(n).filterNotNull().filter { it.confidence() > .45f && it.eyesDistance() > w * .018f }.sortedByDescending { it.eyesDistance() }.let { l -> l.filter { it.eyesDistance() > l[0].eyesDistance() * .55f } }.map { it.getMidPoint(m); m.x / w }.ifEmpty { null }
+    }.getOrNull()
+    /** the middle of all of them when they fit in [part] of the picture; if not, the closest one */
+    fun between(x: List<Float>, part: Float) = if (x.max() - x.min() < part * .62f) (x.max() + x.min()) / 2 else x[0]
     private fun far(a: Look, b: Look): Float {
         var d = 0f; for (i in a.pix.indices) { val p = a.pix[i]; val q = b.pix[i]; d += abs((p shr 16 and 255) - (q shr 16 and 255)) + abs((p shr 8 and 255) - (q shr 8 and 255)) + abs((p and 255) - (q and 255)) }
         var h = 0f; for (i in a.hist.indices) h += abs(a.hist[i] - b.hist[i])
@@ -112,30 +120,32 @@ object VLoop {
                 val b = Bitmap.createBitmap(page, x, y, f.frameWidth, f.frameHeight); pics[i] = b; looks[i] = look(b) }
         }
         if (looks.count { it != null } < 7) return@withContext null
-        // black bars: rows that are dark in every picture
-        val seen = looks.filterNotNull()
-        fun dark(row: Int) = seen.count { l -> (0 until W).all { val c = l.pix[row * W + it]; (c shr 16 and 255) + (c shr 8 and 255) + (c and 255) < 60 } } > seen.size * .92f
-        val top = (0 until H / 3).takeWhile { dark(it) }.size / H.toFloat(); val end = (0 until H / 3).takeWhile { dark(H - 1 - it) }.size / H.toFloat()
-        val n = maxOf(1, (8_000 / step).toInt()); val long = if (sec > 0) sec * 1000L else total * step; val len = minOf(8_000L, maxOf(5_000L, n * step))
-        val out = ArrayList<Scene>()
-        for (i in 0 until total - n) {
-            val ms = i * step; if (ms < maxOf(5_000L, long * 6 / 100) || ms + len > long - maxOf(6_000L, long / 10)) continue
-            val w = (i..i + n).mapNotNull { looks[it] }; if (w.size <= n) continue
-            var worst = 0f; var all = 0f; for (k in 0 until n) { val d = far(w[k], w[k + 1]); worst = maxOf(worst, d); all += d / n }
-            val light = w.map { it.light }.average().toFloat(); val eyes = w.maxOf { it.eyes }
-            var s = worst + all * .5f
-            if (light < 28 || light > 225) s += .5f
-            // a picture that doesn't move at all, and somebody close to the camera, probably singing
-            if (all < .008f) s += .25f
-            if (eyes > .085f) s += .45f else if (eyes > .045f) s += .15f
-            val who = w.filter { it.eyes > .03f }; out += Scene(ms, len, s, eyes > .045f, if (who.isEmpty()) .5f else who.map { it.x }.average().toFloat(), pics[i + n / 2], top, end)
-        }
+        // black bars: rows that stay dark in nearly every picture, looked at line by line
+        val some = pics.filterNotNull().let { l -> l.filterIndexed { i, _ -> i % maxOf(1, l.size / 30) == 0 } }; val ph = f.frameHeight; val row = IntArray(f.frameWidth)
+        val black = IntArray(ph); for (p in some) for (y in 0 until ph) { if (y in ph * 3 / 10..ph * 7 / 10) continue; p.getPixels(row, 0, p.width, 0, y, p.width, 1); if (row.count { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) > 84 } <= row.size / 50) black[y]++ }
+        fun dark(y: Int) = black[y] > some.size * .9f
+        // one line more, because the last one is a mix of the bar and the picture
+        fun part(n: Int) = if (n == 0) 0f else ((n + 1.5f) / ph).coerceAtMost(.3f)
+        val top = part((0 until ph * 3 / 10).takeWhile { dark(it) }.size); val end = part((0 until ph * 3 / 10).takeWhile { dark(ph - 1 - it) }.size)
+        val long = if (sec > 0) sec * 1000L else total * step; val out = ArrayList<Scene>()
+        // 8 seconds when there are that many without a cut; in a clip full of cuts, a shorter part
+        for (n in listOf(8_000, 6_000, 4_000).map { maxOf(1, (it / step).toInt()) }.distinct()) { val len = (n * step).coerceIn(4_000L, 8_000L); val short = (8_000 - len) / 1000f * .035f
+            for (i in 0 until total - n) {
+                val ms = i * step; if (ms < maxOf(4_000L, long * 5 / 100) || ms + len > long - maxOf(5_000L, long * 8 / 100)) continue
+                val w = (i..i + n).mapNotNull { looks[it] }; if (w.size <= n) continue
+                var worst = 0f; var all = 0f; for (k in 0 until n) { val d = far(w[k], w[k + 1]); worst = maxOf(worst, d); all += d / n }
+                val light = w.map { it.light }.average().toFloat(); val eyes = w.maxOf { it.eyes }
+                var s = worst + all * .5f + short
+                if (light < 28 || light > 225) s += .5f
+                // a picture that doesn't move at all, and somebody close to the camera, probably singing: only when there is nothing better
+                if (all < .008f) s += .25f
+                if (eyes > .085f) s += .2f else if (eyes > .045f) s += .08f
+                val who = w.filter { it.eyes > .03f }; out += Scene(ms, len, s, eyes > .045f, if (who.isEmpty()) .5f else who.map { it.x }.average().toFloat(), pics[i + n / 2], top, end)
+            } }
         val best = ArrayList<Scene>()
-        for (s in out.sortedBy { it.score }) { if (best.none { abs(it.ms - s.ms) < 12_000 }) best += s; if (best.size >= 6) break }
+        for (s in out.sortedBy { it.score }) { if (best.none { abs(it.ms - s.ms) < 9_000 }) best += s; if (best.size >= 6) break }
         best
     }
-    /** more than this has cuts or runs too much */
-    private const val GOOD = .62f
 
     // ---------------------------------------------------------------------------------------------------------------- asking for one
     private val gate = Mutex(); @Volatile private var doing: String? = null
@@ -144,28 +154,40 @@ object VLoop {
     /** may this phone make one now? Only on Wi-Fi */
     fun may() = V.back < 2 && !com.github.libretube.helpers.VOff.none && (TDemo.on || !NetworkHelper.isNetworkMetered(app))
     fun want(id: String, c: Clip, done: () -> Unit) {
-        if (file(id) != null || none(id) || id in failed || doing == id || !may()) return
-        scope.launch { gate.withLock { if (file(id) != null) return@withLock; doing = id; try { make(id, c) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed += id; Log.w(TAG, "não deu: ${e.message?.take(120)}") } finally { doing = null } }; done() }
+        if (file(id) != null || id in failed || doing == id || !may()) return
+        scope.launch { gate.withLock { if (file(id) != null) return@withLock; doing = id; watch?.invoke(); try { make(id, c) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed += id; Log.w(TAG, "não deu: ${e.message?.take(120)}") } finally { doing = null } }; watch?.invoke(); done() }
     }
     private suspend fun make(id: String, c: Clip) {
         val st = if (TDemo.on) TDemo.clip() else Mus.streamsOf(c.id); val mine = chosen(id)
         val l = scenes(st, c.sec)
-        val s = when {
-            mine >= 0 -> l?.minByOrNull { abs(it.ms - mine) }?.takeIf { abs(it.ms - mine) < 3_000 } ?: Scene(mine, 8_000, 0f, false, .5f, null)
-            l == null -> Scene(if (TDemo.on) 0 else (c.sec * 500L - 4_000).coerceAtLeast(0), 8_000, 0f, false, .5f, null)
-            else -> l.firstOrNull()?.takeIf { it.score < GOOD } ?: run { Log.i(TAG, "sem cena calma (${l.firstOrNull()?.score})"); prefs.edit().putBoolean("n:$id", true).apply(); return }
+        val blind = Scene(if (TDemo.on) 0 else (c.sec * 500L - 4_000).coerceAtLeast(0), 8_000, 0f, false, .5f, null)
+        // there is always one: the calm parts first, and after them the least agitated
+        val tries = if (mine >= 0) listOf(l?.minByOrNull { abs(it.ms - mine) }?.takeIf { abs(it.ms - mine) < 3_000 } ?: Scene(mine, 8_000, 0f, false, .5f, null)) else l?.take(3)?.ifEmpty { null } ?: listOf(blind)
+        val tmp = File(dir, "tmp"); val spare = File(dir, "spare"); spare.delete(); var ok = false; var last = tries[0]
+        for ((k, s) in tries.withIndex()) {
+            last = s; Log.i(TAG, "trecho em ${s.ms / 1000}s de ${s.len / 1000}s, nota ${s.score}, pessoa ${s.face} em ${s.x}, faixas ${s.top}/${s.end}")
+            var t = take(c.id, s, tmp) ?: break
+            // the small pictures are seconds apart: only the video itself shows a quick cut. Then the longest piece without one is used
+            val at = listOf(0f) + t.cuts + s.len / 1000f; val piece = at.zipWithNext().maxByOrNull { it.second - it.first }!!; val clean = piece.second - piece.first
+            if (t.cuts.isEmpty()) { ok = true; break }
+            Log.i(TAG, "cortes em ${t.cuts}, maior pedaço ${clean}s")
+            if (clean >= 3.1f) { val x = Scene(s.ms + (piece.first * 1000).toLong() + 90, (clean * 1000).toLong() - 170, s.score, s.face, s.x, null, s.top, s.end); t = take(c.id, x, tmp) ?: break; ok = true; break }
+            if (k == 0) { spare.delete(); tmp.renameTo(spare) }
         }
-        Log.i(TAG, "trecho em ${s.ms / 1000}s, nota ${s.score}, pessoa ${s.face} em ${s.x}, faixas ${s.top}/${s.end}")
-        val tmp = File(dir, "tmp"); tmp.delete()
-        // at the normal pace first; a phone that loses pictures on the way does it again, slower
-        val want = s.len / 1000 * 20; var n = withTimeoutOrNull(45_000) { record(c.id, s, tmp, 1f) } ?: 0
-        if (n < want) { Log.i(TAG, "só $n quadros, de novo mais devagar"); n = withTimeoutOrNull(75_000) { record(c.id, s, tmp, .35f) } ?: 0 }
-        val ok = n >= s.len / 1000 * (if (TDemo.on) 4 else 12)
-        if (ok && tmp.length() > 10_000) { val f = at(id); f.delete(); tmp.renameTo(f); trim(); Log.i(TAG, "pronto: ${f.length() / 1000} kB") } else { tmp.delete(); failed += id; Log.w(TAG, "gravação falhou") }
+        if (!ok && spare.length() > 10_000) { tmp.delete(); spare.renameTo(tmp); ok = true }
+        spare.delete()
+        if (ok && tmp.length() > 10_000) { val f = at(id); f.delete(); tmp.renameTo(f); trim(); Log.i(TAG, "pronto: ${f.length() / 1000} kB, de ${last.ms / 1000}s") } else { tmp.delete(); failed += id; Log.w(TAG, "gravação falhou") }
+    }
+    private class Took(val n: Int, val cuts: List<Float>)
+    /** at the normal pace first; a phone that loses pictures on the way does it again, slower. null = it didn't work */
+    private suspend fun take(id: String, s: Scene, out: File): Took? {
+        val sec = s.len / 1000f; var t = withTimeoutOrNull(45_000) { record(id, s, out, 1f) }
+        if (t == null || t.n < sec * 20) { Log.i(TAG, "só ${t?.n ?: 0} quadros, de novo mais devagar"); t = withTimeoutOrNull(75_000) { record(id, s, out, .35f) } }
+        return t?.takeIf { it.n >= sec * (if (TDemo.on) 4 else 12) && out.length() > 10_000 }
     }
 
     @OptIn(UnstableApi::class)
-    private suspend fun record(id: String, s: Scene, out: File, pace: Float): Int {
+    private suspend fun record(id: String, s: Scene, out: File, pace: Float): Took {
         out.delete()
         val p = Mus.silent(id); val end = CompletableDeferred<Boolean>(); var r: Recorder? = null
         try {
@@ -178,19 +200,19 @@ object VLoop {
             // some decoder must exist for the size to be told: a surface that nobody sees
             val blind = SurfaceTexture(false); val b = Surface(blind)
             p.setVideoSurface(b); p.setPlaybackSpeed(pace); p.seekTo(s.ms); p.prepare(); p.play()
-            return end.await().also { b.release(); blind.release() }.let { if (it) r?.frames ?: 0 else 0 }
+            return end.await().also { b.release(); blind.release() }.let { Took(if (it) r?.frames ?: 0 else 0, r?.cuts.orEmpty()) }
         } finally { p.release(); r?.close() }
     }
     private val handler = Handler(android.os.Looper.getMainLooper())
 
     // ---------------------------------------------------------------------------------------------------------------- recording
     /** draws what the video shows, cropped to the shape of the phone, into an encoder; the last [MIX] seconds melt into the first ones */
-    private class Recorder(vw: Int, vh: Int, private val s: Scene, private val out: File, private val done: (Boolean) -> Unit) {
+    private class Recorder(private val vw: Int, private val vh: Int, private val s: Scene, private val out: File, private val done: (Boolean) -> Unit) {
         val times = ConcurrentHashMap<Long, Long>()
-        private val MIX = 1.5f
+        private val MIX = if (s.len < 5_500) 1f else 1.5f; val cuts = java.util.concurrent.CopyOnWriteArrayList<Float>()
         private val thread = HandlerThread("vibe-loop").apply { start() }; private val h = Handler(thread.looper)
         // the crop, in parts of the picture
-        private val cy = s.top; private val ch = 1f - s.top - s.end; private val cw: Float; private val cx: Float
+        private val cy = s.top; private val ch = 1f - s.top - s.end; private val cw: Float; private var cx: Float
         private val w: Int; private val hgt: Int
         init {
             val ph = vh * ch; val pw = minOf(vw.toFloat(), ph * 9 / 16); cw = pw / vw; cx = (s.x - cw / 2).coerceIn(0f, 1f - cw)
@@ -205,7 +227,7 @@ object VLoop {
         private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
         fun open(give: (Surface) -> Unit) { h.post { try { setup(); give(face!!) } catch (e: Exception) { Log.w(TAG, "abrir: ${e.message}"); end(false) } } }
-        fun finish() { h.post { if (!over) end(last > MIX + 2f) } }
+        fun finish() { h.post { if (!over) end(last > MIX + 1.5f) } }
         fun close() { h.post { drop(); thread.quitSafely() } }
 
         private fun setup() {
@@ -230,12 +252,32 @@ object VLoop {
             fun sh(k: Int, c: String): Int { val i = GLES20.glCreateShader(k); GLES20.glShaderSource(i, c); GLES20.glCompileShader(i); val ok = IntArray(1); GLES20.glGetShaderiv(i, GLES20.GL_COMPILE_STATUS, ok, 0); if (ok[0] == 0) error("desenho: " + GLES20.glGetShaderInfoLog(i)); return i }
             val p = GLES20.glCreateProgram(); GLES20.glAttachShader(p, sh(GLES20.GL_VERTEX_SHADER, v)); GLES20.glAttachShader(p, sh(GLES20.GL_FRAGMENT_SHADER, f)); GLES20.glBindAttribLocation(p, 0, "p"); GLES20.glLinkProgram(p); return p
         }
-        private fun draw(k: Kept?, a: Float) {
-            val p = if (k == null) pOes else pMix; GLES20.glViewport(0, 0, w, hgt); GLES20.glUseProgram(p)
+        private fun draw(k: Kept?, a: Float, pw: Int = 0, ph: Int = 0) {
+            val p = if (k == null) pOes else pMix; GLES20.glViewport(0, 0, if (pw > 0) pw else w, if (pw > 0) ph else hgt); GLES20.glUseProgram(p)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oes); GLES20.glUniform1i(GLES20.glGetUniformLocation(p, "t"), 0)
             if (k != null) { GLES20.glActiveTexture(GLES20.GL_TEXTURE1); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, k.tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(p, "h"), 1); GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "a"), a) }
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(p, "m"), 1, false, m, 0); GLES20.glUniform4f(GLES20.glGetUniformLocation(p, "c"), cx, 1f - cy - ch, cw, ch)
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(p, "m"), 1, false, m, 0); if (pw > 0) GLES20.glUniform4f(GLES20.glGetUniformLocation(p, "c"), 0f, 1f, 1f, -1f) else GLES20.glUniform4f(GLES20.glGetUniformLocation(p, "c"), cx, 1f - cy - ch, cw, ch)
             GLES20.glEnableVertexAttribArray(0); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, quad); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        }
+        /** what the video shows now, small, to be looked at: the whole picture, first line on top */
+        private var eye: Kept? = null; private var eyeW = 0; private var eyeH = 0
+        private fun peek(pw: Int, ph: Int): ByteBuffer {
+            if (eye == null || eyeW != pw) { eye?.let { GLES20.glDeleteTextures(1, intArrayOf(it.tex), 0); GLES20.glDeleteFramebuffers(1, intArrayOf(it.fbo), 0) }
+                val x = IntArray(2); GLES20.glGenTextures(1, x, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, x[0]); smooth(GLES20.GL_TEXTURE_2D); GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, pw, ph, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+                GLES20.glGenFramebuffers(1, x, 1); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, x[1]); GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, x[0], 0); eye = Kept(0f, x[0], x[1]); eyeW = pw; eyeH = ph }
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, eye!!.fbo); draw(null, 0f, pw, ph)
+            val b = ByteBuffer.allocateDirect(pw * ph * 4).order(ByteOrder.nativeOrder()); GLES20.glReadPixels(0, 0, pw, ph, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b); GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); b.rewind(); return b
+        }
+        /** the crop follows who is in the picture; two people that fit together stay together */
+        private fun center() = runCatching {
+            val pw = 480; val ph = (480 * vh / vw) and 1.inv(); val b = peek(pw, ph); val p = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(b) }.copy(Bitmap.Config.RGB_565, false)
+            val x = faces(p) ?: return@runCatching; cx = (between(x, cw) - cw / 2).coerceIn(0f, 1f - cw)
+        }
+        private var before: ByteArray? = null; private var calm = .02f
+        private fun cut(t: Float) {
+            val b = peek(32, 18); val now = ByteArray(32 * 18 * 4); b.get(now); val o = before; before = now; if (o == null) return
+            var d = 0; for (i in now.indices) if (i % 4 != 3) d += abs((now[i].toInt() and 255) - (o[i].toInt() and 255)); val x = d / (32 * 18 * 3 * 255f)
+            if (x > .1f && x > calm * 5) cuts += t else calm = calm * .85f + x * .15f
         }
         private fun keep(t: Float) {
             val x = IntArray(2); GLES20.glGenTextures(1, x, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, x[0]); smooth(GLES20.GL_TEXTURE_2D)
@@ -249,11 +291,12 @@ object VLoop {
             x.getTransformMatrix(m)
             val ns = x.timestamp; val us = times[ns] ?: times.keys.minByOrNull { abs(it - ns) }?.takeIf { abs(it - ns) < 60_000_000 }?.let { times[it] } ?: return
             times.keys.filter { it < ns }.forEach { times.remove(it) }
-            if (base < 0) base = us
+            if (base < 0) { base = us; center() }
             val t = (us - base) / 1e6f; val len = s.len / 1000f
             if (t < 0 || last >= 0 && t - last < .028f) return
             last = t; frames++
             if (t >= len) { end(true); return }
+            cut(t)
             if (t < MIX) { keep(t); return }
             val a = ((t - (len - MIX)) / MIX).coerceIn(0f, 1f)
             val k = if (a > 0) head.minByOrNull { abs(it.t - (t - (len - MIX))) } else null

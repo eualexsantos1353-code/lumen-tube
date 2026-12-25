@@ -150,6 +150,9 @@ class MusicHomeFragment : MScreen() {
         val mine = if (TDemo.on && !TDemo.empty) MDemo.recent else MLib.recent
         val l = acc.recentRow?.second?.takeIf { it.isNotEmpty() && mine.size < 4 || TDemo.on && it.isNotEmpty() } ?: mine
         if (l.isNotEmpty()) { out += head("Recentes"); val x = l.take(4); x.forEachIndexed { i, s -> out += TItem.Track(s) { host?.play(l, i, "Recentes") } } }
+        // the first days of the week tell how the last one was
+        if (java.time.LocalDate.now().dayOfWeek.value <= 2) VWeek.last()?.let { w -> if (w.minutes >= 10) out += TItem.Block(keep("wk${w.minutes}") { pad(ctx.row { background = statsGrad(dp(24).toFloat()); padDp(18, 15, 16, 15)
+            put(ctx.col { put(ctx.dText("Sua semana em música", 16.5f, 900, lines = 1), MATCH); put(ctx.dText("${VWeek.long(w.minutes)} ouvindo" + (w.artists.firstOrNull()?.let { ", mais ${it.first}" } ?: ""), 13f, 600, 0xFFFFE9E5.toInt(), 2), MATCH, t = 3) }, weight = 1f, r = 10); put(ctx.dIcon("chev", 20f, stroke = 2.4f), 20, 20); contentDescription = "Abrir o resumo da semana"; tap { VWeek.open = 1; host?.page("retro") } }, 24) }) }
         part?.let { m -> out += TItem.Block(keep("part${m.title}${m.songs.size}") { pad(ctx.row { background = shape(T.V1, dp(24).toFloat()); padDp(12, 12, 14, 12)
             put(FrameLayout(ctx).apply { m.songs.take(3).reversed().forEachIndexed { i, s -> put(MCover(ctx, 14f).apply { set(MLib.cover(s)); alpha = .55f + i * .225f }, 58, 58, l = (2 - i) * 13) } }, 86, 58, r = 14)
             put(ctx.col { put(ctx.tText(m.title, 17f, 900, lines = 1), MATCH); put(ctx.tText(m.said, 12.5f, 600, T.MUT, 2, 1.35f), MATCH, t = 3) }, weight = 1f, r = 10)
@@ -213,9 +216,13 @@ class MusicSearchFragment : MScreen() {
     private fun draw() {
         if (off.on) { chips.visibility = View.GONE; list?.show(listOf<TItem>(TItem.Block(header)) + off.search(q)); return }
         val out = mutableListOf<TItem>(TItem.Block(header)); val f = found; val whole = cat == "Tudo"
-        chips.visibility = if (q.length < 2) View.GONE else View.VISIBLE
+        chips.visibility = if (q.length < 2 && cat != "Letra") View.GONE else View.VISIBLE
         when {
+            q.length < 2 && cat == "Letra" -> out += TItem.Block(pad(ctx.vEmpty("words", "Achar pela letra", "Escreve ali em cima um pedaço que você lembra, do jeito que é cantado. Umas quatro ou cinco palavras seguidas ajudam."), 16))
             q.length < 2 -> {
+                out += TItem.Block(keep("bywords") { ctx.row { padDp(18, 12, 18, 0)
+                    fun tile(icon: String, t: String, s: String, act: () -> Unit) = ctx.row { background = shape(T.V1, dp(20).toFloat()); padDp(13, 12, 10, 12); put(ctx.tIcon(icon, 21f, T.ACC, 2f), 21, 21, r = 10); put(ctx.col { put(ctx.tText(t, 14f, 800, lines = 1), MATCH); put(ctx.tText(s, 12f, 600, T.MUT, 1), MATCH, t = 1) }, weight = 1f); contentDescription = t; tap { act() } }
+                    put(tile("words", "Achar pela letra", "Um pedaço dela") { cat = "Letra"; chips.select(cats.indexOf(cat)); draw(); field.showKeys() }, weight = 1f); put(tile("playlist", "Pedir playlist", "Fala ou escreve") { field.hideKeys(); host?.page("ask") }, weight = 1f, l = 10) } })
                 val rec = PLib.searches(false)
                 out += head("Buscas recentes")
                 out += TItem.Block(if (rec.isEmpty()) keep("norec") { pad(ctx.vEmpty("clock", "Sem buscas recentes", "Quando você pesquisar, suas buscas aparecem aqui pra repetir com um toque.")) } else recents(ctx, rec, false) { field.input.setText(it) })
@@ -260,7 +267,7 @@ class MusicLibraryFragment : MScreen() {
         stats = ctx.col { background = statsGrad(dp(26).toFloat()); padDp(20, 20, 20, 18); contentDescription = "Abrir sua retrospectiva"; tap { host?.page("retro") } }
         rows = ctx.col { padDp(18, 10, 18, 0)
             put(ctx.vRow("dlSimple", "Downloads") { DownloadsFragment.filter = "Tudo"; host?.go(R.id.downloadsFragment) }, MATCH)
-            put(ctx.vRow("folder", "Música local") { host?.page("local") }, MATCH); put(ctx.vRow("search", "Procurar no que é seu") { host?.page("mine") }, MATCH); put(ctx.vRow("disc", "Vem aí") { host?.page("soon") }, MATCH) }
+            put(ctx.vRow("folder", "Música local") { host?.page("local") }, MATCH); put(ctx.vRow("search", "Procurar no que é seu") { host?.page("mine") }, MATCH); put(ctx.vRow("disc", "Vem aí") { host?.page("soon") }, MATCH); put(ctx.vRow("playlist", "Pedir uma playlist") { host?.page("ask") }, MATCH); put(ctx.vRow("navDown", "Trazer do Spotify") { host?.page("spot") }, MATCH) }
         MLib.changed.observe(viewLifecycleOwner) { draw() }
         VStats.changed.observe(viewLifecycleOwner) { drawStats() }
         load(false)
