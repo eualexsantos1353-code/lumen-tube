@@ -157,12 +157,16 @@ object VLoop {
         }
         Log.i(TAG, "trecho em ${s.ms / 1000}s, nota ${s.score}, pessoa ${s.face} em ${s.x}, faixas ${s.top}/${s.end}")
         val tmp = File(dir, "tmp"); tmp.delete()
-        val ok = withTimeoutOrNull(60_000) { record(c.id, s, tmp) } == true
+        // at the normal pace first; a phone that loses pictures on the way does it again, slower
+        val want = s.len / 1000 * 20; var n = withTimeoutOrNull(45_000) { record(c.id, s, tmp, 1f) } ?: 0
+        if (n < want) { Log.i(TAG, "só $n quadros, de novo mais devagar"); n = withTimeoutOrNull(75_000) { record(c.id, s, tmp, .35f) } ?: 0 }
+        val ok = n >= s.len / 1000 * (if (TDemo.on) 4 else 12)
         if (ok && tmp.length() > 10_000) { val f = at(id); f.delete(); tmp.renameTo(f); trim(); Log.i(TAG, "pronto: ${f.length() / 1000} kB") } else { tmp.delete(); failed += id; Log.w(TAG, "gravação falhou") }
     }
 
     @OptIn(UnstableApi::class)
-    private suspend fun record(id: String, s: Scene, out: File): Boolean {
+    private suspend fun record(id: String, s: Scene, out: File, pace: Float): Int {
+        out.delete()
         val p = Mus.silent(id); val end = CompletableDeferred<Boolean>(); var r: Recorder? = null
         try {
             p.addListener(object : Player.Listener {
@@ -173,8 +177,8 @@ object VLoop {
             })
             // some decoder must exist for the size to be told: a surface that nobody sees
             val blind = SurfaceTexture(false); val b = Surface(blind)
-            p.setVideoSurface(b); p.seekTo(s.ms); p.prepare(); p.play()
-            return end.await().also { b.release(); blind.release() }
+            p.setVideoSurface(b); p.setPlaybackSpeed(pace); p.seekTo(s.ms); p.prepare(); p.play()
+            return end.await().also { b.release(); blind.release() }.let { if (it) r?.frames ?: 0 else 0 }
         } finally { p.release(); r?.close() }
     }
     private val handler = Handler(android.os.Looper.getMainLooper())
@@ -195,7 +199,7 @@ object VLoop {
         private var dsp = EGL14.EGL_NO_DISPLAY; private var ctx = EGL14.EGL_NO_CONTEXT; private var srf = EGL14.EGL_NO_SURFACE
         private var codec: MediaCodec? = null; private var input: Surface? = null; private var mux: MediaMuxer? = null; private var track = -1
         private var st: SurfaceTexture? = null; private var face: Surface? = null; private var oes = 0; private var pOes = 0; private var pMix = 0
-        private val m = FloatArray(16); private var base = -1L; private var last = -1f; private var over = false; private var count = 0; private var frames = 0
+        private val m = FloatArray(16); private var base = -1L; private var last = -1f; private var over = false; private var count = 0; @Volatile var frames = 0; private set
         private class Kept(val t: Float, val tex: Int, val fbo: Int)
         private val head = ArrayList<Kept>()
         private val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
@@ -272,7 +276,7 @@ object VLoop {
         private fun end(ok: Boolean) {
             if (over) return; over = true
             var good = ok
-            if (ok) good = runCatching { codec!!.signalEndOfInputStream(); drain(true); mux!!.stop(); count > 30 }.onFailure { Log.w(TAG, "fechar: ${it.message}") }.getOrDefault(false)
+            if (ok) good = runCatching { codec!!.signalEndOfInputStream(); drain(true); mux!!.stop(); count >= 15 }.onFailure { Log.w(TAG, "fechar: ${it.message}") }.getOrDefault(false)
             Log.i(TAG, "$frames quadros lidos, $count gravados, ${w}x$hgt"); done(good)
         }
         private fun drop() {

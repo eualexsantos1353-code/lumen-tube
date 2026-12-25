@@ -115,7 +115,7 @@ object VLinks {
         html.replace(Regex("<a\\s.*?</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), " ").replace(Regex("<[^>]+>"), "\n").lines().forEach { l -> Regex("https?://[^\\s<>\"]+").findAll(l).forEach { m -> add(m.value, l.substring(0, m.range.first).substringAfterLast("http").trim(' ', '-', ':', '–', '|', '•', '(')) } }
         return out.values.take(15)
     }
-    fun rows(b: LinearLayout, l: List<PLink>) = l.forEach { x -> b.put(b.context.row { padDp(8, 10, 8, 10); minimumHeight = dp(50); put(context.tIcon("share", 19f, T.ACC, 2f), 19, 19, r = 13)
+    fun rows(b: LinearLayout, l: List<PLink>) = l.forEach { x -> b.put(b.context.row { padDp(8, 10, 8, 10); minimumHeight = dp(50); put(context.tIcon("globe", 19f, T.ACC, 2f), 19, 19, r = 13)
         put(context.col { put(context.tText(x.name, 14.5f, 700, lines = 2, lineHeight = 1.3f), MATCH); val h = runCatching { java.net.URI(x.url).host.orEmpty().removePrefix("www.") }.getOrDefault(""); if (h.isNotEmpty() && h != x.name) put(context.tText(h, 12.5f, 600, T.MUT, 1), MATCH, t = 2) }, weight = 1f)
         contentDescription = "Abrir ${x.name}"; tap { open(context, x.url) } }, MATCH) }
     private fun open(c: Context, u: String) { val a = generateSequence(c) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is BaseActivity } as? BaseActivity; if (a != null) com.github.libretube.helpers.IntentHelper.openLinkFromHref(a, a.supportFragmentManager, u) }

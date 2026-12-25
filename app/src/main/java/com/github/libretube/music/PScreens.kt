@@ -255,7 +255,7 @@ class VibePageFragment : MScreen() {
     private fun draw() {
         if (list == null) return
         when {
-            kind == "config" -> config(); kind == "skip" -> skips(); kind == "del" -> cleaning(); kind == "opml" -> opml(); kind == "alarm" -> alarms(); kind == "update" -> update(); kind == "eq" || kind == "extras" -> extras(); kind == "notices" -> notices(); kind == "hist" -> history(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "blue" -> blue(); kind == "soon" -> soon(); kind == "mix" -> auto(); kind == "moments" -> moments(); kind == "car" -> car(); kind == "party" -> party()
+            kind == "config" -> config(); kind == "skip" -> skips(); kind == "del" -> cleaning(); kind == "opml" -> opml(); kind == "alarm" -> alarms(); kind == "update" -> update(); kind == "eq" || kind == "extras" -> extras(); kind == "notices" -> notices(); kind == "hist" -> history(); kind == "player" -> player(); kind == "retro" -> retro(); kind == "local" -> local(); kind == "widget" -> widget(); kind == "blue" -> blue(); kind == "soon" -> soon(); kind == "mix" -> auto(); kind == "moments" -> moments(); kind == "mine" -> mine(); kind == "car" -> car(); kind == "party" -> party()
             kind.startsWith("cat:") -> category(); kind.startsWith("all:") -> all(kind.drop(4))
         }
     }
@@ -565,6 +565,20 @@ class VibePageFragment : MScreen() {
             .forEachIndexed { i, (icon, t, sub) -> vIt(icon, t, sub, context.tIcon("plus", 20f, T.MUT, 2f).apply { minimumWidth = dp(20); minimumHeight = dp(20) }) { val m = android.appwidget.AppWidgetManager.getInstance(ctx)
                 if (m.isRequestPinAppWidgetSupported && runCatching { m.requestPinAppWidget(android.content.ComponentName(ctx, VWidget.all[i]), null, null) }.getOrDefault(false)) ctx.tToast("Confirma na janela do celular") else ctx.tToast("Segura a tela inicial, toca em Widgets e procura Vibe") } } },
         note("Se a janela não aparecer (acontece em alguns Xiaomi), segura um espaço vazio da tela inicial, toca em Widgets e procura Vibe. A letra dos widgets é a do celular, porque o Android não deixa usar a do app."))
+
+    // ---- Procurar só no que é seu
+    private var ask2 = ""; private var box: View? = null
+    private fun mine() {
+        val top = box ?: ctx.col { put(ctx.vHead("Procurar no que é seu") { onBack() }, MATCH); put(MField(ctx, "Música, artista ou playlist") { ask2 = it; if (list != null) mine() }, MATCH, 52, l = 18, t = 12, r = 18, b = 6) }.also { box = it }
+        fun f(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase(); val q = f(ask2.trim())
+        val s = MLib.saved; val all = (s.likes + MApi.account.likes + s.lists.flatMap { it.songs } + MLib.downloads.values + MLib.recent).distinctBy { it.id }
+        val out = mutableListOf<TItem>(TItem.Block(top)); val songs = all.filter { q.isEmpty() || q in f(it.title + " " + it.artist + " " + it.album.orEmpty()) }.take(if (q.isEmpty()) 30 else 80)
+        val cards = if (q.isEmpty()) emptyList() else (MusicLibraryFragment.playlists() + (s.albums + MApi.account.albums).distinctBy { it.id } + MusicLibraryFragment.artists()).filter { q in f(it.title + " " + it.sub) }.take(8)
+        cards.forEach { c -> out += TItem.Lib(c.title, c.sub, c.art, c.kind == "artist") { open(c) } }
+        if (songs.isNotEmpty()) { out += head(if (q.isEmpty()) "Curtidas, playlists, baixadas e recentes" else "Músicas"); songs.forEachIndexed { i, x -> out += TItem.Track(x) { host?.play(songs, i, "Sua biblioteca") } } }
+        if (songs.isEmpty() && cards.isEmpty()) out += TItem.Block(pad(ctx.vEmpty("search", if (q.isEmpty()) "Sua biblioteca está vazia" else "Nada seu com \"${ask2.trim()}\"", "Aqui só entra o que você curtiu, salvou, baixou ou ouviu."), 20))
+        list?.show(out)
+    }
 
     // ---- Seus momentos
     private fun moments() {

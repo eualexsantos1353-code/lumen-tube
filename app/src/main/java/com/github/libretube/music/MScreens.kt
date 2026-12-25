@@ -260,7 +260,7 @@ class MusicLibraryFragment : MScreen() {
         stats = ctx.col { background = statsGrad(dp(26).toFloat()); padDp(20, 20, 20, 18); contentDescription = "Abrir sua retrospectiva"; tap { host?.page("retro") } }
         rows = ctx.col { padDp(18, 10, 18, 0)
             put(ctx.vRow("dlSimple", "Downloads") { DownloadsFragment.filter = "Tudo"; host?.go(R.id.downloadsFragment) }, MATCH)
-            put(ctx.vRow("folder", "Música local") { host?.page("local") }, MATCH); put(ctx.vRow("disc", "Vem aí") { host?.page("soon") }, MATCH) }
+            put(ctx.vRow("folder", "Música local") { host?.page("local") }, MATCH); put(ctx.vRow("search", "Procurar no que é seu") { host?.page("mine") }, MATCH); put(ctx.vRow("disc", "Vem aí") { host?.page("soon") }, MATCH) }
         MLib.changed.observe(viewLifecycleOwner) { draw() }
         VStats.changed.observe(viewLifecycleOwner) { drawStats() }
         load(false)
