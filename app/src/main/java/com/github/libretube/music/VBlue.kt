@@ -74,7 +74,7 @@ object VBlue {
         if (o?.id == now?.id) return
         now = o?.let { n -> val old = known.firstOrNull { it.id == n.id }
             known = listOf((old ?: n).copy(name = n.name, at = System.currentTimeMillis())) + known.filter { it.id != n.id }.take(19); known.first() }
-        Sound.apply(); bump()
+        if (Now.active) Sound.apply(); bump()
     }
     /** its own five sliders, when each one keeps its own; null = the general ones */
     fun eq(band: Int): Int? = if (!each) null else now?.let { n -> known.firstOrNull { it.id == n.id }?.eq?.getOrNull(band) }
@@ -125,16 +125,20 @@ object VBlue {
         when { Now.wanted -> Unit; Now.active -> Now.toggle(); last() == true -> Pod.resume(); last() == false -> Mus.resumePlace() }
     }
     private var acted = 0L
-    fun connected(c: Context, name: String) {
+    fun connected(c: Context, name: String, done: () -> Unit) {
+        if (!act(c, name, done)) done()
+    }
+    private fun act(c: Context, name: String, done: () -> Unit): Boolean {
         val o = known.firstOrNull { it.id == "b:$name" }; val m = (o?.mode ?: -1).let { if (it < 0) general else it }
-        val t = SystemClock.elapsedRealtime(); if (m == 0 || Now.wanted || last() == null || t - acted < 8_000 && acted != 0L) return
+        val t = SystemClock.elapsedRealtime(); if (m == 0 || Now.wanted || last() == null || t - acted < 8_000 && acted != 0L) return false
         acted = t
-        if (m == 1) { ask(c, name); return }
+        if (m == 1) { ask(c, name); return false }
         // the sound takes a moment to move to it: starting before would come out of the phone itself
         TState.scope.launch {
             var n = 0; while (n++ < 24 && am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).none { it.type in blues }) delay(250)
-            delay(500); if (!Now.wanted && !am.isMusicActive) goOn()
+            delay(500); try { if (!Now.wanted && !am.isMusicActive) goOn(); delay(800) } finally { done() }
         }
+        return true
     }
     private fun ask(c: Context, name: String) {
         if (!VNotice.allowed(c)) return
@@ -152,7 +156,7 @@ class VBlueRx : BroadcastReceiver() {
         if (!VBlue.allowed(c)) return
         @Suppress("DEPRECATION") val d = i.getParcelableExtra<android.bluetooth.BluetoothDevice>(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
         val name = try { (if (Build.VERSION.SDK_INT >= 30) d?.alias else null) ?: d?.name } catch (e: SecurityException) { null }
-        VBlue.connected(c, name ?: "Bluetooth")
+        val r = goAsync(); VBlue.connected(c, name ?: "Bluetooth") { runCatching { r.finish() } }
     }
 }
 
