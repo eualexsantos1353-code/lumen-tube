@@ -846,6 +846,39 @@ def play14():
     for k in range(3): say("SOM widget", sh("dumpsys media_session | grep -A14 'app.lumen.tube.debug/vibe' | grep -E 'active=|state=PlaybackState' | head -3").replace("\n", " ")[:260], "| servico", sh(f"dumpsys activity services {PKG} | grep -E 'isForeground=' | head -3").replace("\n", " ")[:200]); time.sleep(8)
     say(subprocess.run(["adb", "logcat", "-d", "-s", "Vibe", "LumenMusic", "ActivityManager:W"], capture_output=True, text=True).stdout[-1500:]); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("y3-aviso"); sh("cmd statusbar collapse"); time.sleep(1); sh("input swipe 130 700 950 700 250"); time.sleep(2); shot("y2-outra")
 
+@step
+def pac15():
+    """everything new of 1.0.42: loop, lyrics, search by words, what song is this, headphones, podcast extras and going back in a live"""
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    def logs(*t): return subprocess.run(["adb", "logcat", "-d", "-s", *t], capture_output=True, text=True).stdout[-2500:]
+    def ate(x, n=12, exact=True):
+        for k in range(n):
+            b = find(x, exact)
+            if b and b[3] < 2000: return True
+            swipe(700)
+    def go(k, w=3): sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_go {k}"); time.sleep(w)
+    # player
+    start("cheio", 12); modo(1); aba(0, 6); shot("a0-inicio"); swipe(900); shot("a1-momento"); swipe(900); shot("a1-vem-ai"); aba(0)
+    swipe(-2500, y=400); swipe(600); tap("Tocar Rito Riba", exact=False, wait=4) or tap("Rito Riba", exact=False, wait=4); shot("b0-capa"); time.sleep(16); shot("b1-loop"); time.sleep(3); shot("b1-loop-2"); say("LOOP", logs("VibeLoop", "AndroidRuntime"), sh(f"run-as {PKG} ls -la files/loops"))
+    tap("Letra", wait=2); shot("c0-linha")
+    for i, n in enumerate(("Palavra por palavra", "Preenchendo", "Texto parado", "Linha inteira")):
+        tap("Jeito de mostrar a letra", wait=1.5); (i == 0) and shot("c1-jeitos"); tap(n, wait=2.2); shot(f"c2-{i}")
+    tap("Letra", wait=1); tap("Mais opções do player", wait=1.5); shot("d0-menu"); tap("Fundo", wait=1.5); shot("d1-fundo"); tap("Só a capa com movimento", wait=2); shot("d2-capa"); time.sleep(8); shot("d2-capa-2"); back(); time.sleep(1); vivo("player")
+    # search
+    aba(3); tap("Letra", wait=1); sh("input tap 400 420"); sh("input text 'atravessa%sa%sjanela'"); time.sleep(3); shot("e0-letra"); tap("Letra", wait=4); shot("e1-letra"); sh("input keyevent 111"); time.sleep(1); shot("e1-letra-2")
+    tap("Que música é essa?", wait=2); shot("f0-ouvir"); time.sleep(6); shot("f1-achou"); say("OUVIR", logs("VibeHear", "AndroidRuntime")); back()
+    aba(4); ate("Extras"); tap("Extras", wait=2); shot("g0-extras"); ate("Fones e Bluetooth"); tap("Fones e Bluetooth", wait=2); shot("g1-fones"); tap("Continuar", wait=1); shot("g2-fones"); back(); back()
+    # podcast
+    modo(2); aba(0, 6); shot("h0-inicio"); swipe(700); shot("h0-inicio-2"); aba(3); shot("h1-biblioteca"); tap("Sua playlist", wait=4); shot("h2-playlist"); tap("1 semana", wait=3); shot("h2-playlist-2"); back()
+    aba(0, 4); ate("Circuito", 6); tap("Circuito", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); back() if find("Agora não") else None; tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=5); shot("i2-tocando")
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); swipe(-1500, y=700); tap("Fechar o player", wait=2); shot("i5-programa"); aba(0, 4); shot("i6-inicio"); aba(3); tap("Seus momentos", wait=3); shot("i7-momentos"); back(); vivo("podcast")
+    # live
+    lg = open("/tmp/live.txt", "w"); sv = subprocess.Popen(["python3", "tools/live.py"], stdout=lg, stderr=lg); time.sleep(75)
+    sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://youtu.be/demo0000098' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(20); shot("j0-vivo")
+    tap("Ajustes do vídeo", wait=2); shot("j1-ajustes"); ate("Voltar no ao vivo", 3); tap("Voltar no ao vivo", wait=2); shot("j2-voltar"); tap("Voltar 1 min", wait=1); shot("j3-voltando"); time.sleep(8); shot("j4-antes")
+    tap("Ajustes do vídeo", wait=2); ate("Qualidade deste vídeo", 3); tap("Qualidade deste vídeo", wait=2); shot("j5-qualidade"); tap("Até 360p", wait=9); shot("j6-360")
+    tap("Ajustes do vídeo", wait=2); ate("Voltar no ao vivo", 3); tap("Voltar no ao vivo", wait=2); shot("j7-onde"); tap("Ir pro ao vivo", wait=9); shot("j8-ao-vivo"); say(logs("VibeLive", "AndroidRuntime")); sv.kill(); vivo("ao vivo")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
