@@ -87,7 +87,14 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private val lines = List(5) { a.tText("", 17f, 800, G.faint, lines = 2, lineHeight = 1.3f).apply { padDp(0, 5, 0, 5) } }
     private val trans = a.tText("Traduzir", 12.5f, 800, G.text, 1).apply { gravity = Gravity.CENTER; padDp(13, 0, 13, 0); visibility = GONE; tap { V.translate = !V.translate; if (V.translate) translate(true) else { said.visibility = GONE; draw() }; stay() } }
     private val said = a.tText("", 11.5f, 700, G.faint, 2, 1.4f).apply { visibility = GONE }
-    private val words = a.col { background = shape(G.inner, dp(18).toFloat()); padDp(17, 10, 17, 12); put(a.row { put(a.tText("Letra", 14f, 800, G.text), weight = 1f); put(trans, h = 36) }, MATCH); put(said, MATCH, t = 2, b = 3); lines.forEach { put(it, MATCH) }; visibility = GONE }
+    private val wordsName = a.tText("Letra", 14f, 800, G.text, 1)
+    /** "Texto parado": all of it, scrolled by hand */
+    private val stillText = a.tText("", 16f, 700, G.text, lineHeight = 1.55f).apply { padDp(0, 4, 0, 16) }; private var stillOf: String? = null
+    private val still = android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(26)); addView(stillText); visibility = GONE }
+    private val words = a.col { background = shape(G.inner, dp(18).toFloat()); padDp(17, 10, 17, 12); put(a.row { put(wordsName, weight = 1f); put(trans, h = 36); put(a.tText("Aa", 15f, 900, G.text, 1).apply { gravity = Gravity.CENTER; contentDescription = "Jeito de mostrar a letra"; tap { kinds(); stay() } }, 44, 36, l = 4, r = -8) }, MATCH); put(said, MATCH, t = 2, b = 3); lines.forEach { put(it, MATCH) }; put(still, MATCH, 250); visibility = GONE }
+    private fun kinds() { val s = TSheet(a); s.title("Jeito da letra"); val g = MSheets.group(s); val w = Mus.lyrics?.lines?.any { it.words.isNotEmpty() } == true
+        with(MSheets) { listOf("A linha de agora fica branca", if (w) "A palavra de agora acende" else "Essa música não traz o tempo das palavras: vai por linha", if (w) "Enche junto com a voz, como karaokê" else "Enche como karaokê, com o ritmo aproximado", "A letra inteira, pra você rolar").forEachIndexed { i, t -> g.item("words", V.wordKinds[i], t, V.words == i) { s.dismiss(); V.words = i; stillOf = null; draw() } } }
+        s.show() }
     // the lyrics in Portuguese, below each line
     private var transOf: Lyrics? = null; private var tag: String? = null; private var pt: List<String>? = null; private var transJob: Job? = null
     private fun translate(asked: Boolean) {
@@ -155,7 +162,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         translationY = resources.displayMetrics.heightPixels.toFloat(); animate().translationY(0f).setDuration(if (T.reduceMotion(context)) 0L else 300L).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         TToast.push(this, card)
         Mus.image.attach(clip); Mus.changed.observe(a, watch); MLib.changed.observe(a, watch)
-        ticks = TState.scope.launch { while (true) { time(); delay(160) } }
+        ticks = TState.scope.launch { while (true) { time(); delay(if (wordsOn && V.words in 1..2) 60 else 160) } }
         if (!PreferenceHelper.getBoolean("vibe_swipe_hint", false)) { hint.visibility = VISIBLE; hint.alpha = 1f; hint.postDelayed({ noHint() }, 6000) }
     }
     /** in Claro the clock of the phone is dark, and over the picture it has to be white */
@@ -171,7 +178,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     fun close() {
         if (!opened) return
         opened = false; clock(true); closeMenu(); if (land) rotate(); closeQueue(); if (Mus.clipMode) Mus.setClip(false)
-        ticks?.cancel(); removeCallbacks(hide); Mus.changed.removeObserver(watch); MLib.changed.removeObserver(watch); TToast.pop(this)
+        ticks?.cancel(); drift.cancel(); removeCallbacks(hide); removeCallbacks(hold); Mus.changed.removeObserver(watch); MLib.changed.removeObserver(watch); TToast.pop(this)
         Mus.image.detach(clip); clip.alpha = 0f
         animate().translationY(height.toFloat()).setDuration(if (T.reduceMotion(context)) 0L else 240L).withEndAction { if (!opened) visibility = GONE }.start()
         onClose()
@@ -220,7 +227,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         loopOk = false
         if (iw > 0 && ih > 0) {
             if (Mus.clipMode) { loopOk = true; kind = WHOLE; move(if (pipOn || full || land) whole(iw, ih, 0f, height.toFloat()) else whole(iw, ih, (statusInset() + dp(72)).toFloat(), bottom() - dp(14)), true) }
-            else { val x = room(iw, ih); if (x.first != WHOLE) { loopOk = true; kind = x.first; move(x.second, false) } }
+            else if (!land) { loopOk = true; kind = FULL; move(mid(iw, ih, maxOf(width / iw, height / ih), height / 2f), false) }
         }
         pic.end = if (kind == TOP) (bottom() + dp(44)).coerceAtMost(height.toFloat()) else 0f
     }
@@ -253,7 +260,7 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         picture(s); val c = Mus.clipMode; val has = Mus.clip != null && !Mus.offline
         switch.visibility = if (has) VISIBLE else GONE; turn.visibility = if (c && has) VISIBLE else GONE; turn.setTIcon(if (land) "shrink" else "expand", 19f, G.text, 2.2f)
         listOf(swMusic to !c, swClip to c).forEach { (v, on) -> v.background = if (on) shape(T.W, dp(99).toFloat()) else null; v.isSelected = on; (v.getChildAt(0) as TextView).setTextColor(if (on) T.K else T.W) }
-        fit(); val seen = Mus.image.shown && has && loopOk; clip.animate().alpha(if (seen) 1f else 0f).setDuration(350).withEndAction { cover.alpha = if (seen) 0f else 1f }.start()
+        fit(); val seen = Mus.image.shown && (has || !c) && loopOk; drifting(opened && !c && !seen && (V.back == 0 || V.back == 2) && Mus.wanted); clip.animate().alpha(if (seen) 1f else 0f).setDuration(350).withEndAction { cover.alpha = if (seen) 0f else 1f }.start()
         if (!seen) cover.alpha = 1f
         title.text = s.title; artist.text = s.artist; artist.contentDescription = "Ir pro artista: ${s.artist}"
         val liked = MLib.liked(s.id); heart.setTIcon(if (liked) "vheartFull" else "vheart", 28f, if (liked) T.RED else G.text, 1.9f)
@@ -273,12 +280,62 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (d > 0) { seek.fraction = p.toFloat() / d; remain.text = "-" + TFmt.time((d - p).coerceAtLeast(0) / 1000) }
         gone.text = TFmt.time(p / 1000); val l = Mus.lyrics
         if (wordsOn && l != null) {
+            val kind = V.words; val timed = l.lines.any { it.words.isNotEmpty() }
+            wordsName.text = "Letra" + if (timed || kind == 0 || kind == 3) "" else if (kind == 1) " · por linha" else " · ritmo aproximado"
+            still.visibility = if (kind == 3) VISIBLE else GONE
+            if (kind == 3) { lines.forEach { it.visibility = GONE }; val p2 = if (V.translate) pt else null; val k = "${Mus.song?.id}|${l.source}|${p2 != null}"
+                if (stillOf != k) { stillOf = k; stillText.text = l.lines.withIndex().joinToString("\n") { (i, x) -> x.text.ifEmpty { "" } + (p2?.getOrNull(i)?.takeIf { it.isNotBlank() && !it.equals(x.text, true) }?.let { "\n   $it" } ?: "") } + "\n\n" + l.source; still.scrollTo(0, 0) }
+                return }
             val at = l.lines.indexOfLast { it.ms <= p + 150 }; val from = (at - 1).coerceAtLeast(0)
             val p2 = if (V.translate) pt else null
             lines.forEachIndexed { i, v -> val k = from + i; val t = l.lines.getOrNull(k)?.text?.takeIf { p2 == null || i < 4 }; v.visibility = if (t == null) GONE else VISIBLE; val o = t?.ifEmpty { "♪" }.orEmpty(); val y = p2?.getOrNull(k)?.takeIf { it.isNotBlank() && !it.equals(o, true) }; val x = if (y == null) o else "$o\n$y"
-                if (v.text.toString() != x) { v.maxLines = if (y == null) 2 else 4; v.text = if (y == null) x else android.text.SpannableString(x).apply { setSpan(android.text.style.RelativeSizeSpan(.8f), o.length, x.length, 0); setSpan(android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), o.length, x.length, 0) } }; v.setTextColor(if (k == at) G.text else G.faint) }
+                if (v.text.toString() != x) { v.maxLines = if (y == null) 2 else 4; v.text = if (y == null) x else android.text.SpannableString(x).apply { setSpan(android.text.style.RelativeSizeSpan(.8f), o.length, x.length, 0); setSpan(android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), o.length, x.length, 0) } }; val sung = if (k == at && kind > 0 && o != "♪") sung(l, k, p) else -1
+                if (sung < 0) { if (v.tag != null) { v.tag = null; (v.text as? android.text.Spannable)?.let { s -> s.getSpans(0, s.length, android.text.style.ForegroundColorSpan::class.java).forEach { s.removeSpan(it) } }; v.text = v.text.toString().let { t -> if (y == null) t else v.text } }; v.setTextColor(if (k == at) G.text else G.faint) }
+                else { v.setTextColor(G.faint); if (v.tag != sung) { v.tag = sung; val s = android.text.SpannableString(v.text); s.getSpans(0, s.length, android.text.style.ForegroundColorSpan::class.java).forEach { s.removeSpan(it) }; s.setSpan(android.text.style.ForegroundColorSpan(G.text), 0, sung.coerceAtMost(s.length), 0); v.text = s } } }
         }
     }
+    /** how many letters of line [k] were already sung; -1 = the whole line at once */
+    private fun sung(l: Lyrics, k: Int, p: Long): Int {
+        val x = l.lines[k]; val now = p + 100; val end = l.lines.getOrNull(k + 1)?.ms ?: (x.ms + 5000)
+        if (x.words.isNotEmpty()) { val i = x.words.indexOfLast { it.ms <= now }; if (i < 0) return 0; val w = x.words[i]; if (V.words == 1) return w.end
+            val a0 = if (i == 0) 0 else x.words[i - 1].end; val next = x.words.getOrNull(i + 1)?.ms ?: minOf(end, w.ms + 900); return a0 + ((w.end - a0) * ((now - w.ms).toFloat() / (next - w.ms).coerceAtLeast(1)).coerceIn(0f, 1f)).toInt() }
+        if (V.words != 2) return -1
+        // nobody timed the words: it fills up at the pace of the line
+        val long = minOf((end - x.ms - 150).coerceAtLeast(300), maxOf(1200L, x.text.length * 95L)); return (x.text.length * ((now - x.ms).toFloat() / long).coerceIn(0f, 1f)).toInt()
+    }
+
+    // ---------------- what is behind: the cover that moves, and the part of the clip ----------------
+    private val drift = android.animation.ValueAnimator.ofFloat(0f, 6.2832f).apply { duration = 34_000; repeatCount = -1; interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener { v -> val t = v.animatedValue as Float; val s = 1.075f - kotlin.math.cos(t) * .045f; cover.scaleX = s; cover.scaleY = s; cover.translationX = kotlin.math.sin(t) * cover.width * .018f; cover.translationY = kotlin.math.sin(t * 2) * cover.height * .009f } }
+    private fun drifting(on: Boolean) {
+        if (on && !T.reduceMotion(context)) { if (!drift.isStarted) drift.start() else if (drift.isPaused) drift.resume() }
+        else if (V.back == 3 || V.back == 1 || Mus.clipMode) { if (drift.isStarted) drift.cancel(); if (cover.scaleX != 1f) { cover.scaleX = 1f; cover.scaleY = 1f; cover.translationX = 0f; cover.translationY = 0f } }
+        else if (drift.isRunning && !drift.isPaused) drift.pause()
+    }
+    private fun behind() { val s = TSheet(a); s.title("Fundo do player"); val g = MSheets.group(s)
+        with(MSheets) { listOf("O trecho do clipe. Sem clipe, a capa com movimento", "Um trecho calmo, sem som. Sem clipe, a capa parada", "Nada de clipe, só a capa andando devagar", "A capa, sem mexer").forEachIndexed { i, t -> g.item(listOf("loop", "clip", "disc", "pause")[i], V.backs[i], t, V.back == i) { s.dismiss(); V.back = i; Mus.image.follow(); draw() } } }
+        s.body.put(a.tText("O trecho é feito no Wi-Fi e fica guardado no celular (até 300 MB). Depois roda em qualquer lugar.", 12.5f, 600, T.MUT, lineHeight = 1.5f), MATCH, l = 24, t = 8, r = 24); s.show() }
+    /** the parts of the clip that may be used, to choose by hand */
+    private fun excerpt() {
+        val s = Mus.song ?: return; val c = Mus.clip ?: run { a.tToast("Essa música não tem clipe oficial"); return }
+        if (V.back > 1) { a.tToast("O fundo está sem o clipe. Muda em ⋮ > Fundo do player"); return }
+        if (!VLoop.may()) { a.tToast("Trocar o trecho precisa do Wi-Fi"); return }
+        T.vibrate(this, 18); val sh = TSheet(a); sh.title("Escolher o trecho"); val wait = a.tText("Olhando o clipe…", 14.5f, 600, T.MUT).apply { gravity = Gravity.CENTER }; sh.body.put(wait, MATCH, l = 22, t = 24, r = 22, b = 30)
+        val job = TState.scope.launch {
+            val l = runCatching { VLoop.scenes(if (TDemo.on) null else Mus.streamsOf(c.id), c.sec) }.getOrNull().orEmpty()
+            sh.body.removeAllViews()
+            if (l.isEmpty()) { sh.body.put(a.tText("Não consegui ver as cenas desse clipe agora.", 14.5f, 600, T.MUT).apply { gravity = Gravity.CENTER }, MATCH, l = 22, t = 24, r = 22, b = 30); return@launch }
+            sh.body.put(a.tText("Vale só pra essa música.", 13.5f, 600, T.MUT), MATCH, l = 22, r = 22, b = 12); val mine = VLoop.chosen(s.id)
+            l.withIndex().chunked(2).forEach { two -> sh.body.put(a.row { padDp(20, 0, 20, 0); gravity = Gravity.TOP; two.forEachIndexed { n, (i, x) -> put(a.col {
+                put(ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(x.thumb); round(16f); if (kotlin.math.abs(x.ms - mine) < 1500) foreground = shape(0, dp(16).toFloat(), dp(3), T.RED) }, MATCH, 96)
+                put(a.tText(TFmt.time(x.ms / 1000) + if (i == 0) " · Vibe escolheu" else "", 13f, 800, lines = 1), MATCH, t = 7, b = 14); contentDescription = "Trecho de " + TFmt.time(x.ms / 1000)
+                tap { sh.dismiss(); VLoop.choose(s.id, x.ms); Mus.image.release(); Mus.image.follow(); a.tToast("Preparando o trecho. Aparece em uns 15 segundos") } }, weight = 1f, l = if (n == 1) 12 else 0) }; if (two.size == 1) put(View(a), h = 1, weight = 1f, l = 12) }, MATCH) }
+        }
+        sh.setOnDismissListener { job.cancel() }; sh.show()
+    }
+    private var held = false
+    private val hold = Runnable { if (opened && way == 0 && !Mus.clipMode && pop == null && queue == null && !land) { held = true; excerpt() } }
+
     private fun goArtist() { val s = Mus.song ?: return; val id = s.artistId ?: run { a.tToast("Essa música não diz qual é o artista no YouTube Music"); return }; close(); MHost.of(a)?.open(MCard(id, "artist", s.artist.substringBefore(","))) }
 
     // ---------------- one touch hides everything ----------------
@@ -296,23 +353,25 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         if (pop != null) return e.actionMasked == MotionEvent.ACTION_DOWN && !inside(pop!!, e).also { x0 = e.rawX; y0 = e.rawY; way = 0 }
         if (queue != null) return false
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { x0 = e.rawX; y0 = e.rawY; way = 0 }
-        if (e.actionMasked == MotionEvent.ACTION_MOVE && !inside(seek, e) && abs(e.rawY - y0) > slop * 2 && abs(e.rawY - y0) > abs(e.rawX - x0) * 1.4f) return true
+        if (e.actionMasked == MotionEvent.ACTION_MOVE && !inside(seek, e) && !(still.isShown && inside(still, e)) && abs(e.rawY - y0) > slop * 2 && abs(e.rawY - y0) > abs(e.rawX - x0) * 1.4f) return true
         return false
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val dx = e.rawX - x0; val dy = e.rawY - y0
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; way = 0 }
-            MotionEvent.ACTION_MOVE -> { if (way == 0 && (abs(dx) > slop || abs(dy) > slop)) way = if (abs(dx) > abs(dy)) 1 else 2
+            MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; way = 0; held = false; removeCallbacks(hold); postDelayed(hold, 600) }
+            MotionEvent.ACTION_MOVE -> { if (way == 0 && (abs(dx) > slop || abs(dy) > slop)) { way = if (abs(dx) > abs(dy)) 1 else 2; removeCallbacks(hold) }
                 if (way == 1) art.translationX = dx * .35f else if (way == 2 && !land) translationY = dy.coerceAtLeast(0f) }
             MotionEvent.ACTION_UP -> {
-                if (pop != null) closeMenu()
+                removeCallbacks(hold)
+                if (held) held = false
+                else if (pop != null) closeMenu()
                 else if (way == 0) { if (queue != null) closeQueue() else { full = !full; bars(!full) } }
                 else if (way == 1) { if (abs(dx) >= dp(56) && queue == null) { noHint(); val d = if (dx < 0) -1 else 1; art.animate().translationX(d * width * .4f).alpha(.2f).setDuration(140).withEndAction { if (d < 0) Mus.next() else Mus.prev(); art.translationX = -d * width * .25f; art.animate().translationX(0f).alpha(1f).setDuration(220).start() }.start() } else art.animate().translationX(0f).setDuration(180).start() }
                 else if (dy < -dp(60)) { if (queue == null && !land) openQueue() } else if (dy > height * .14f && !land) close()
                 if (opened) animate().translationY(0f).setDuration(200).start()
             }
-            MotionEvent.ACTION_CANCEL -> { art.translationX = 0f; translationY = 0f }
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); art.translationX = 0f; translationY = 0f }
         }
         return true
     }
@@ -326,7 +385,9 @@ class MPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         fun item(icon: String, t: String, st: String = "", on: Boolean = false, act: () -> Unit) = box.put(a.row { padDp(14, 12, 14, 12); minimumHeight = dp(50); put(a.tIcon(icon, 22f, T.RED, 2f), 22, 22, r = 12); put(a.tText(t, 15f, 800, if (on) T.ACC else T.TXT, 1), weight = 1f); if (st.isNotEmpty()) put(a.tText(st, 12.5f, 800, T.ACC, 1), l = 8); contentDescription = t; tap { closeMenu(); act() } }, MATCH)
         item("eq", "Equalizador", if (V.preset == "Normal") "" else V.preset) { close(); MHost.of(a)?.page("extras") }
         item("moon", "Dormir", if (Mus.sleepAt == 0L) "" else Mus.sleepLabel(), Mus.sleepAt != 0L) { MSheets.sleep(a) }
-        item("loop", "Loop na arte", if (V.loop) "Ligado" else "Desligado", V.loop) { V.loop = !V.loop; Mus.image.follow(); a.tToast(if (V.loop) "Loop ligado (só no Wi-Fi)" else "Loop desligado: capa parada") }
+        item("loop", "Fundo", V.backs[V.back].substringBefore(" com")) { behind() }
+        if (V.back < 2 && Mus.clip != null && !Mus.clipMode) item("clip", "Trocar o trecho do clipe") { excerpt() }
+        item("words", "Jeito da letra") { kinds() }
         if (!s.local) item("tv", "Continuar na TV") { com.github.libretube.helpers.TubioCast.send(a, s.id, Mus.position / 1000, Mus.queue.drop(Mus.index + 1).filter { !it.local }.map { it.id }) { Mus.pause() } }
         item("party", "Modo festa", if (VParty.on) "Ligado" else "", VParty.on) { close(); MHost.of(a)?.page("party") }
         item("car", "Modo carro") { close(); MHost.of(a)?.car() }
@@ -439,6 +500,9 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
     private val cutText = a.tText("", 12.5f, 600, T.SOFT, 1); private val cut = a.row { gravity = Gravity.CENTER; put(a.tIcon("clock", 15f, T.MUT), 15, 15, r = 8); put(cutText); visibility = GONE }
     private val sleep = a.tText("", 12.5f, 800, T.ACC, 1).apply { gravity = Gravity.CENTER; visibility = GONE }
     private val chaps = a.col { background = shape(T.FLAT, dp(20).toFloat()); padDp(10, 16, 10, 10); visibility = GONE }
+    private val mine = a.col { background = shape(T.FLAT, dp(20).toFloat()); padDp(10, 16, 10, 10); visibility = GONE }
+    private val links = a.col { background = shape(T.FLAT, dp(20).toFloat()); padDp(10, 16, 10, 10); visibility = GONE }; private var linkOn = false
+    private val linkKey: View = a.vLine("info", "Neste episódio") { linkOn = !linkOn; draw(); if (linkOn) scroll.post { scroll.smoothScrollTo(0, links.top - dp(80)) } }
     private var chapOn = false; private var ticks: Job? = null; var opened = false; private set
     private val page = a.col {
         padDp(20, 10, 20, 30); clipToPadding = false; clipChildren = false
@@ -446,7 +510,8 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         put(object : FrameLayout(a) { override fun onMeasure(w: Int, h: Int) { val s = minOf(MeasureSpec.getSize(w) * 78 / 100, dp(300)); super.onMeasure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY)) } }.apply { put(cover, MATCH, MATCH) }, MATCH, t = 14, g = Gravity.CENTER_HORIZONTAL)
         put(title, MATCH, t = 20); put(show, MATCH, t = 5); put(seek, MATCH, 44, l = -8, t = 8, r = -8); put(a.row { put(gone, weight = 1f); put(rest) }, MATCH, t = -6)
         put(a.row { gravity = Gravity.CENTER; put(skip("back15", "Voltar 15 segundos", -15), 60, 60); put(main, 76, 76, l = 24, r = 24); put(skip("fwd15", "Avançar 15 segundos", 15), 60, 60) }, MATCH, t = 14)
-        put(a.row { listOf(speed, voice, chap, moon, down).forEach { put(it.view, weight = 1f) } }, MATCH, t = 20); put(cut, MATCH, t = 6); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 14)
+        put(a.row { listOf(speed, voice, chap, moon, down).forEach { put(it.view, weight = 1f) } }, MATCH, t = 20); put(a.row { put(a.vLine("bookmark", "Marcar momento") { VMoments.mark(a) }, h = 48, weight = 1f); put(linkKey, h = 48, weight = 1f, l = 10) }, MATCH, t = 14)
+        put(cut, MATCH, t = 6); put(sleep, MATCH, t = 8); put(chaps, MATCH, t = 14); put(mine, MATCH, t = 14); put(links, MATCH, t = 14)
     }
     private val scroll = object : android.widget.ScrollView(a) {
         private var y0 = 0f
@@ -473,11 +538,11 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
         val q = Pod.cutSay(); cutText.text = q.orEmpty(); cut.visibility = if (q == null) GONE else VISIBLE; moon.set("moon", Pod.sleepAt != 0L, Pod.sleepShort() ?: "Timer")
         val s = Pod.sleepLabel(); sleep.text = s.orEmpty(); sleep.visibility = if (s == null) GONE else VISIBLE; mark() }
     private fun mark() { if (!chapOn) return; val now = Pod.marks.indexOfLast { it.sec * 1000L <= Pod.position + 300 }; for (i in 1 until chaps.childCount) { val on = i - 1 == now; chaps.getChildAt(i).background = if (on) shape(T.red(0x29), dp(14).toFloat()) else null } }
-    private var sig = ""
+    private var sig = ""; private var sig2 = ""
     private fun draw() {
         val e = Pod.ep ?: run { close(); return }
         if (cover.tag != e.id) { cover.tag = e.id; cover.set((e.art ?: e.showArt)) }
-        title.text = e.title; show.text = e.showTitle
+        title.text = e.title; show.text = e.showTitle + (VMarathon.of(e.showId)?.takeIf { r -> r.eps.firstOrNull()?.id == e.id }?.let { " · Maratona ${it.done + 1} de ${it.total}" } ?: "")
         main.setTIcon(if (Pod.wanted) "pause" else "play", 36f, T.W); main.alpha = if (Pod.loading) .6f else 1f
         val k = "${e.id}|${Pod.marks.size}|$chapOn"
         if (k != sig) { sig = k
@@ -485,6 +550,12 @@ class PPlayerView(private val a: BaseActivity, private val onClose: () -> Unit) 
             if (Pod.marks.isEmpty()) chaps.put(a.tText("Este episódio não trouxe capítulos.", 13.5f, 500, T.MUT), MATCH, l = 8, b = 8)
             Pod.marks.forEach { m -> chaps.put(a.row { padDp(8, 11, 8, 11); put(a.tText(TFmt.time(m.sec.toLong()), 12.5f, 800, T.ACC, 1), 58); put(a.tText(m.title, 14f, 700, lines = 2), weight = 1f); contentDescription = "Ir para ${m.title}"; tap { Pod.seek(m.sec * 1000L); if (!Pod.wanted) Pod.resume() } }, MATCH) }
         }
+        val k2 = "${e.id}|$linkOn|${VMoments.of(e.id)}"
+        if (k2 != sig2) { sig2 = k2; val m = VMoments.of(e.id); linkKey.visibility = if (e.links.isEmpty()) GONE else VISIBLE
+            links.visibility = if (linkOn && e.links.isNotEmpty()) VISIBLE else GONE; links.removeAllViews(); links.put(a.tText("Neste episódio", 14f, 800), l = 8, b = 4); links.put(a.tText("O que o programa deixou na descrição.", 12.5f, 600, T.MUT), l = 8, b = 6); VLinks.rows(links, e.links)
+            mine.visibility = if (m.isEmpty()) GONE else VISIBLE; mine.removeAllViews(); mine.put(a.tText("Seus momentos", 14f, 800), l = 8, b = 6)
+            m.forEach { x -> mine.put(a.row { padDp(8, 4, 0, 4); put(a.row { minimumHeight = dp(44); put(a.tText(TFmt.time(x.ms / 1000), 12.5f, 800, T.ACC, 1), 58); put(a.tText(x.note.ifEmpty { "Sem nome" }, 14f, 700, if (x.note.isEmpty()) T.MUT else T.TXT, 2), weight = 1f); contentDescription = "Ir pro momento " + x.note; tap { VMoments.go(a, x) } }, weight = 1f)
+                put(a.tIcon("dots", 19f, T.MUT2).apply { contentDescription = "Opções do momento"; tap { VMoments.menu(a, x) } }, 44, 44) }, MATCH) } }
         (speed.mark as TextView).text = (if (Pod.speed % 1 == 0f) "${Pod.speed.toInt()}" else "${Pod.speed}".replace(".", ",")) + "x"; speed.view.contentDescription = "Velocidade ${(speed.mark as TextView).text}"
         chap.set("list", chapOn); voice.set("eq", V.voice || V.cutOf(e.showId) > 0); fetched(); time()
     }

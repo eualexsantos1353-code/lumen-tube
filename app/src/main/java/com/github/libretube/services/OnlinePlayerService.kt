@@ -290,11 +290,13 @@ open class OnlinePlayerService : AbstractPlayerService() {
      */
     private fun setStreamSource() {
         val streams = streams ?: return
+        if (!com.github.libretube.player.VLive.can(streams)) com.github.libretube.player.VLive.end()
 
         when {
             // a live stream without a list: piece by piece
             com.github.libretube.player.VLive.can(streams) -> {
-                val limit = PlayerHelper.getDefaultResolution(this, false) ?: if (com.github.libretube.helpers.NetworkHelper.isNetworkMetered(this)) 720 else 1080
+                com.github.libretube.player.VLive.begin(videoId, streams); com.github.libretube.player.VLive.reload = { setStreamSource(); exoPlayer?.apply { prepare(); play() } }; com.github.libretube.player.VLive.where = { exoPlayer?.currentPosition ?: 0L }
+                val limit = com.github.libretube.player.VLive.lines.takeIf { it > 0 } ?: PlayerHelper.getDefaultResolution(this, false) ?: if (com.github.libretube.helpers.NetworkHelper.isNetworkMetered(this)) 720 else 1080
                 // it kept stopping: a lighter picture before giving up
                 val top = when { liveTries >= 3 -> minOf(limit, 360); liveTries == 2 -> minOf(limit, 480); else -> limit }
                 exoPlayer?.setMediaSource(com.github.libretube.player.VLive.source(videoId, streams, createMediaItem("vibe-live://$videoId".toUri(), "video/mp4", streams), top))
@@ -434,7 +436,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
             .apply { if (streams.isLive && uri.scheme != "vibe-live") setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(22_000).build()) }
             .build()
 
-    override fun onDestroy() { liveJob?.cancel(); handler.removeCallbacks(liveTick); liveRetrying = false; super.onDestroy() }
+    override fun onDestroy() { com.github.libretube.player.VLive.end(); liveJob?.cancel(); handler.removeCallbacks(liveTick); liveRetrying = false; super.onDestroy() }
 
     companion object {
         /** the live is being put back on its feet: the screen shows that it is loading, not an error */

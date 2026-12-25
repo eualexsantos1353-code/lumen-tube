@@ -42,6 +42,7 @@ object MLib {
     private val local by lazy { LibreTubeApp.instance.getSharedPreferences("lumen_music", Context.MODE_PRIVATE) }
     val changed = MutableLiveData(0)
     private fun bump() = changed.postValue((changed.value ?: 0) + 1)
+    fun touch() = bump()
 
     @Volatile private var cache: Pair<String, MSaved>? = null
     var saved: MSaved

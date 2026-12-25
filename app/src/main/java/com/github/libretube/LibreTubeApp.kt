@@ -27,6 +27,7 @@ class LibreTubeApp : Application() {
          */
         PreferenceHelper.initialize(applicationContext)
         com.github.libretube.ui.tubio.T.load()
+        com.github.libretube.music.VBlue.start()
         PreferenceHelper.migrate()
 
         /**

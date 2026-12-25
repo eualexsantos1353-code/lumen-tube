@@ -117,7 +117,7 @@ object Mus {
         similarJob = scope.launch {
             val more = try { MApi.radio(s) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (song?.id != s.id || index < queue.size - 1 || !V.smart) return@launch
-            val new = more.filter { m -> queue.none { it.id == m.id } }.take(25)
+            val new = more.filter { m -> queue.none { it.id == m.id } && !VMix.resting(m.id) }.take(25)
             if (new.isEmpty()) return@launch
             similar = similar + new.map { it.id }; queue = queue + new; if (!shuffle) plain = queue; save(); bump()
             if (atEnd) next()
@@ -135,7 +135,7 @@ object Mus {
         if (songs.isEmpty()) return
         if (offline && songs.none { MLib.downloaded(it.id) || it.local }) { app.tToast("Sem internet: essa música não está baixada"); return }
         similar = emptySet(); similarJob?.cancel(); similarJob = null; plain = songs; origin = from; inOrder = ordered && !shuffled; shuffle = shuffled
-        queue = if (shuffled) songs.shuffled() else songs
+        queue = if (shuffled) VMix.shuffle(songs) else songs
         go(if (shuffled) 0 else at.coerceIn(songs.indices), ms)
     }
 
@@ -202,7 +202,7 @@ object Mus {
     fun toggleShuffle() {
         shuffle = !shuffle; inOrder = false
         val now = song ?: return
-        queue = if (shuffle) listOf(now) + plain.filter { it.id != now.id }.shuffled() else plain
+        queue = if (shuffle) listOf(now) + VMix.shuffle(plain.filter { it.id != now.id }, now) else plain
         index = queue.indexOfFirst { it.id == now.id }.coerceAtLeast(0)
         drop(ready); ready = null; readyFor = null; save(); bump()
     }
@@ -285,6 +285,10 @@ object Mus {
         return ExoPlayer.Builder(app).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app))).setTrackSelector(sel).setLoadControl(load)
             .setHandleAudioBecomingNoisy(!video).setWakeMode(if (video) C.WAKE_MODE_NONE else C.WAKE_MODE_NETWORK).build().apply { setAudioAttributes(attrs(), false); if (video) volume = 0f else if (Sound.session != 0) setAudioSessionId(Sound.session) }
     }
+
+    internal suspend fun streamsOf(id: String): Streams = load(id)
+    /** the picture of a video, without sound, for the loop to be made */
+    internal suspend fun silent(id: String): ExoPlayer { val st = if (TDemo.on) null else load(id); val p = build(true); try { p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSize(2560, 1440).setForceHighestSupportedBitrate(true).build(); p.source(id, st, null, MediaMetadata.EMPTY); p.repeatMode = Player.REPEAT_MODE_OFF } catch (e: Exception) { p.release(); throw e }; return p }
 
     /** the sound of a video for the podcast player */
     internal suspend fun sourceOf(p: ExoPlayer, id: String, meta: MediaMetadata) { val f = MLib.soundFile(id); p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build(); p.source(id, if (f != null) null else load(id), f, meta) }
@@ -473,7 +477,7 @@ object Mus {
             val pos = c.p.currentPosition; val dur = c.p.duration
             if (c.p.isPlaying) {
                 VStats.tick()
-                if (countedFor != c.song.id && pos > 20_000) { countedFor = c.song.id; MLib.played(c.song); VStats.played(c.song) }
+                if (countedFor != c.song.id && pos > 20_000) { countedFor = c.song.id; MLib.played(c.song); if (!VMix.uncounted(c.song.id)) { VStats.played(c.song); VMix.played(c.song) } }
                 if (pos > 30_000 && dur > 0 && !TDemo.on && !c.song.local) TubioAccount.reportWatched(c.song.id, pos / 1000, dur / 1000, MLib.history)
                 if (dur > 0 && !TDemo.on) {
                     val left = dur - pos; val fade = fadeFor()
@@ -537,7 +541,6 @@ object Mus {
         private var id: String? = null
         private var view: TextureView? = null
         private var job: Job? = null
-        private var loopAt = 0L
         /** the first frame is on the screen */
         var shown = false; private set
         var size = VideoSize.UNKNOWN; private set
@@ -549,17 +552,19 @@ object Mus {
 
         /** the loop is short and fills the screen: the best there is. The whole clip is shown small: 1080p, or 720p outside the Wi-Fi */
         private fun quality(v: ExoPlayer) {
-            val (w, h) = if (!clipMode) 3840 to 2160 else if (NetworkHelper.isNetworkMetered(app)) 1280 to 720 else 1920 to 1080
+            val (w, h) = if (NetworkHelper.isNetworkMetered(app)) 1280 to 720 else 1920 to 1080
             v.trackSelectionParameters = v.trackSelectionParameters.buildUpon().setMaxVideoSize(w, h).clearViewportSizeConstraints().setForceHighestSupportedBitrate(true).build()
         }
 
-        private fun allowed(): Boolean = clip != null && view != null && !offline && (clipMode || V.loop && !NetworkHelper.isNetworkMetered(app))
+        private fun allowed(): Boolean = view != null && if (clipMode) clip != null && !offline else V.back < 2
 
         /** brings the picture to where it should be; called whenever the song, the side, the point or play/pause change */
         fun follow() {
             job?.cancel()
-            val c = clip
-            if (c == null || !allowed()) { if (p != null) release(); return }
+            val c = clip; val now = song
+            if (now == null || !allowed()) { if (p != null) release(); return }
+            if (!clipMode) { loop(now, c); return }
+            c ?: return
             job = scope.launch {
                 if (id != c.id) {
                     release0()
@@ -571,19 +576,10 @@ object Mus {
                         override fun onVideoSizeChanged(s: VideoSize) { size = s; bump() }
                     })
                     view?.let { n.setVideoTextureView(it) }
-                    loopAt = if (TDemo.on) 0 else (c.sec * 1000L / 2 - 5000).coerceAtLeast(0)
-                    n.seekTo(if (clipMode) Mus.position else loopAt); n.prepare()
+                    n.seekTo(Mus.position); n.prepare()
                     p = n; id = c.id
                 }
                 val v = p ?: return@launch; quality(v)
-                if (!clipMode) {
-                    if (v.currentPosition !in (loopAt - 500)..(loopAt + 10_500)) v.seekTo(loopAt)
-                    while (true) {
-                        v.playWhenReady = wanted
-                        if (v.currentPosition > loopAt + 10_000) v.seekTo(loopAt)
-                        delay(150)
-                    }
-                }
                 // same point as the sound: aim a little ahead, wait there and start together
                 var ahead = 1200L
                 while (clipMode) {
@@ -603,6 +599,34 @@ object Mus {
                     if (playing) v.play()
                     delay(900)
                 }
+            }
+        }
+        /** the loop of the song: plays from the phone; one that isn't there yet is made while the cover shows */
+        private fun loop(s: Song, c: Clip?) {
+            val f = VLoop.file(s.id)
+            if (f == null) { if (p != null) release(); if (c != null) VLoop.want(s.id, c) { if (song?.id == s.id && VLoop.file(s.id) != null) { follow(); bump() } }; ahead(c == null && s.id !in clips); return }
+            if (id != "l:" + s.id) {
+                release0(); val n = build(true)
+                n.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() { if (!shown) { shown = true; bump() } }
+                    override fun onVideoSizeChanged(s: VideoSize) { size = s; bump() }
+                    // a broken file is made again the next time
+                    override fun onPlayerError(e: PlaybackException) { f.delete(); release() }
+                })
+                view?.let { n.setVideoTextureView(it) }
+                n.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(f))); n.repeatMode = Player.REPEAT_MODE_ONE; n.prepare(); p = n; id = "l:" + s.id
+            }
+            p?.playWhenReady = wanted; ahead(false)
+        }
+        /** the loop of the next song is made before it comes */
+        private var aheadOf: String? = null
+        private fun ahead(wait: Boolean) {
+            val n = upcoming() ?: return; if (wait || n.local || aheadOf == n.id || !VLoop.may() || TDemo.on) return
+            aheadOf = n.id; val now = song?.id
+            scope.launch {
+                delay(6_000); if (song?.id != now || view == null) { if (aheadOf == n.id) aheadOf = null; return@launch }
+                val c = clips[n.id] ?: try { Box(MApi.clip(n)).also { clips[n.id] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+                c.v?.let { VLoop.want(n.id, it) { if (song?.id == n.id) { follow(); bump() } } }
             }
         }
         private fun release0() { p?.release(); p = null; id = null; if (shown) { shown = false; bump() } }

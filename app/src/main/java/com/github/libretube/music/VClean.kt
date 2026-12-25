@@ -57,7 +57,7 @@ object VClean {
             .reversed().drop(V.keepVideos).filter { it.download.videoId in s && it.download.videoId != playing }
         val app = LibreTubeApp.instance
         val eps = PLib.downloads.values.filter { PLib.progress(app, it.ep.id) == 100 }.reversed().drop(V.keepEps)
-            .filter { it.ep.id in s && it.ep.id != Pod.ep?.id && PLib.at(it.ep.id).let { h -> h == null || h.done || h.ms < 15_000 } }
+            .filter { it.ep.id in s && it.ep.id != Pod.ep?.id && !VMoments.has(it.ep.id) && !VMarathon.has(it.ep.id) && PLib.at(it.ep.id).let { h -> h == null || h.done || h.ms < 15_000 } }
         if (videos.isEmpty() && eps.isEmpty()) return@withLock
         save(bin + videos.map { Bin(it.download.videoId, false, now) } + eps.map { Bin(it.ep.id, true, now, it, MLib.downloads[it.ep.id]) })
         eps.forEach { PLib.take(it.ep.id); if (it.ep.yt) MLib.take(it.ep.id) }
