@@ -1,0 +1,85 @@
+== home
+Starting: Intent { cmp=app.lumen.tube.tv.debug/com.github.libretube.tv.TvActivity (has extras) }
+print a0-abriu vivo
+print a1-continuar vivo
+print a2-direita vivo
+print a3-pravoce vivo
+print a4-pravoce-longe vivo
+print a5-embaixo vivo
+print a6-topo vivo
+print b0-musica vivo
+print b1-musica-linha2 vivo
+print b2-podcast vivo
+print b3-podcast vivo
+print c0-menu vivo
+print c1-menu vivo
+== video
+Starting: Intent { cmp=app.lumen.tube.tv.debug/com.github.libretube.tv.TvActivity (has extras) }
+print d0-video vivo
+print d1-linha vivo
+print d2-andou vivo
+print d3-escondido vivo
+print d4-pausou vivo
+print d5-botoes vivo
+print d6-velocidade vivo
+print d7-qualidade vivo
+print d8-aseguir vivo
+print d9-outro vivo
+print d10-voltou vivo
+== som
+Starting: Intent { cmp=app.lumen.tube.tv.debug/com.github.libretube.tv.TvActivity (has extras) }
+print e0-musica vivo
+print e1-musica-letra vivo
+print e2-topo vivo
+print e3-clipe vivo
+print e4-clipe-limpo vivo
+print e5-fila vivo
+print e6-tocando-fundo vivo
+print e7-programa vivo
+print e7-podcast vivo
+print e8-timer vivo
+== resto
+Starting: Intent { cmp=app.lumen.tube.tv.debug/com.github.libretube.tv.TvActivity (has extras) }
+print f0-buscar vivo
+print f1-digitou vivo
+print f2-menu-fim vivo
+print f3-config vivo
+print f4-config vivo
+print f5-motivo vivo
+print f6-quem vivo
+print f7-quem vivo
+print f8-inscricoes vivo
+print f9-inscricoes vivo
+print g0-segurar vivo
+print g1-canal vivo
+== novo
+Starting: Intent { cmp=app.lumen.tube.tv.debug/com.github.libretube.tv.TvActivity }
+print h0-primeira vivo
+print h1-codigo vivo
+print h2-convidado vivo
+== pronto
+Starting: Intent { cmp=app.lumen.tube.tv/com.github.libretube.tv.TvActivity }
+print i0-pronto vivo
+PRONTO ok
+print i1-pronto vivo
+print i1-ligar vivo
+LINK 
+print i1-musica vivo
+print i1-podcast vivo
+PRONTO ok
+g: -s
+  bash arg: 9
+  bash arg: --pct-syskeys
+  bash arg: 0
+  bash arg: --pct-nav
+  bash arg: 60
+  bash arg: --pct-majornav
+  bash arg: 40
+  bash arg: --throttle
+  bash arg: 120
+  bash arg: 400
+Events injected: 400
+## Network stats: elapsed time=26904ms (0ms mobile, 0ms wifi, 26904ms not connected)
+
+print i2-macaco vivo
+MACACO ok
