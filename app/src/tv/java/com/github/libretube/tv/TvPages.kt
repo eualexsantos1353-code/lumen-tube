@@ -45,7 +45,7 @@ object TvData {
         i.uploaderUrl?.let { u -> Opt("person", "Ver o canal", TFmt.channel(i)) { TvPages.channel(a, u.toID(), TFmt.channel(i)) } }, Opt("clock", if (id in TState.saved) "Tirar do Assistir mais tarde" else "Assistir mais tarde") { TState.toggleSaved(a, i) },
         Opt("eyeOff", "Não tenho interesse", "Some daqui e avisa o YouTube") { TubioHidden.hideVideo(i); TubioAccount.sendFeedback(id, false); a.say("Certo. Esse não aparece mais"); a.home?.let { h -> h.go(h.mode) } },
         Opt("ban", "Não recomendar o canal", TFmt.channel(i)) { TubioHidden.hideChannel(i); TubioAccount.sendFeedback(id, true); a.say("Certo. Esse canal não aparece mais"); a.home?.let { h -> h.go(h.mode) } })) }
-    fun hold(a: TvActivity, s: Song) = a.panel(s.title, listOfNotNull(Opt("vheart", if (MLib.liked(s.id)) "Tirar das curtidas" else "Curtir") { MLib.toggleLike(a, s) }, if (Mus.song != null) Opt("queue", "Pôr na fila", "Toca depois da que está tocando") { Mus.addToQueue(s) } else null,
+    fun hold(a: TvActivity, s: Song): Unit = a.panel(s.title, listOfNotNull(Opt("vheart", if (MLib.liked(s.id)) "Tirar das curtidas" else "Curtir") { MLib.toggleLike(a, s) }, if (Mus.song != null) Opt("queue", "Pôr na fila", "Toca depois da que está tocando") { Mus.addToQueue(s) } else null,
         s.artistId?.let { id -> Opt("person", "Ver o artista", s.artist) { TvPages.open(a, MCard(id, "artist", s.artist.substringBefore(","))) } }, s.albumId?.let { id -> Opt("disc", "Ver o álbum", s.album.orEmpty()) { TvPages.open(a, MCard(id, "album", s.album.orEmpty(), s.artist, s.art)) } }, Opt("newForYou", "Tocar parecidas") { a.lifecycleScope.launch { val l = tTry { MApi.radio(s) }.getOrDefault(emptyList()); if (l.isEmpty()) a.say("Não achei parecidas agora") else a.songs(l, 0, "Parecidas com ${s.title}") } }))
 
     /** what was left in the middle, of each mode; null = that mode has none of its own */
@@ -115,39 +115,39 @@ class TvGrid(a: TvActivity, private val title: String, private val sub: String =
 object TvPages {
     private fun who(id: String): ChannelIdentifier = if (id.startsWith("@")) ChannelIdentifier.Handle(id.drop(1)) else ChannelIdentifier.Id(id)
     private suspend fun hist() = withContext(Dispatchers.IO) { UserDataRepositoryHelper.userDataRepository.getWatchHistory(100, null, WatchHistoryStatus.ALL).first.map { it.video } }
-    fun history(a: TvActivity, m: Int) = when (m) {
+    fun history(a: TvActivity, m: Int): Unit = when (m) {
         0 -> a.push(TvGrid(a, "Histórico", "O que você viu aqui na TV") { listOf(Shelf("", "", false, TvData.videos(a, hist()))) })
         1 -> a.push(TvGrid(a, "Histórico", "O que você ouviu aqui na TV") { listOf(Shelf("", "", true, TvData.songs(a, if (TDemo.on) MDemo.recent else MLib.recent, "Histórico"))) })
         else -> a.push(TvGrid(a, "Histórico", "Episódios que você ouviu aqui na TV") { listOf(Shelf("", "", true, PLib.heard.map { TvData.episode(a, it.ep, "Histórico") })) })
     }
-    fun follows(a: TvActivity, m: Int) = when (m) {
+    fun follows(a: TvActivity, m: Int): Unit = when (m) {
         0 -> a.push(TvGrid(a, "Inscrições", "Os vídeos dos seus canais, do mais novo pro mais antigo", empty = "Entra com a conta pra ver os vídeos dos seus canais") {
             if (TubioAccount.isLoggedIn && SubscriptionHelper.getSubscriptionChannelIds().isEmpty()) tTry { TubioAccount.saveChannels(TubioAccount.subscribedChannels()) }
             acts = listOf(TvGrid.Act("person", "Canais") { channels(a) }, TvGrid.Act("loop", "Atualizar") { a.lifecycleScope.launch { a.say("Procurando vídeos novos…"); tTry { TvData.feed(true) }; again() } }); listOf(Shelf("", "", false, TvData.videos(a, TvData.feed().take(120)))) })
         1 -> a.push(TvGrid(a, "Seus artistas") { tTry { MApi.loadAccount(full = true) }; listOf(Shelf("", "", true, (MLib.saved.artists + MApi.account.artists).distinctBy { it.id }.map { TvData.card(a, it) })) })
         else -> a.push(TvGrid(a, "Seus programas", empty = "Busca um podcast e escolhe Seguir") { listOf(Shelf("", "", true, PLib.follows.map { TvData.show(a, it) })) })
     }
-    private fun channels(a: TvActivity) = a.push(TvGrid(a, "Canais") { listOf(Shelf("", "", true, withContext(Dispatchers.IO) { SubscriptionHelper.getSubscriptions() }.sortedBy { it.name.lowercase() }.map { s -> Tile(s.url, s.name, "", s.avatar, square = true, round = true) { channel(a, s.url.toID(), s.name) } })) })
-    fun lists(a: TvActivity, m: Int) = when (m) {
+    private fun channels(a: TvActivity): Unit = a.push(TvGrid(a, "Canais") { listOf(Shelf("", "", true, withContext(Dispatchers.IO) { SubscriptionHelper.getSubscriptions() }.sortedBy { it.name.lowercase() }.map { s -> Tile(s.url, s.name, "", s.avatar, square = true, round = true) { channel(a, s.url.toID(), s.name) } })) })
+    fun lists(a: TvActivity, m: Int): Unit = when (m) {
         0 -> a.push(TvGrid(a, "Suas playlists", if (TubioAccount.isLoggedIn) "da sua conta" else "", empty = "Entra com a conta pra ver suas playlists") { val l = if (TubioAccount.isLoggedIn) TubioAccount.accountPlaylists() else emptyList()
             listOf(Shelf("", "", false, (if (TubioAccount.isLoggedIn) listOf(Tile("LL", "Vídeos curtidos", "da sua conta", null) { videos(a, "Vídeos curtidos") { TubioAccount.likedVideos() } }) else emptyList()) + l.map { p -> Tile(p.browseId, p.title, p.sub, p.thumb) { videos(a, p.title) { TubioAccount.playlistVideos(p.browseId) } } })) })
         1 -> a.push(TvGrid(a, "Suas playlists") { tTry { MApi.loadAccount(full = true) }; val liked = MLib.saved.likes; listOf(Shelf("", "", true, (if (liked.isNotEmpty()) listOf(Tile("likes", "Curtidas", "${liked.size} músicas", liked[0].art, square = true) { songs(a, "Curtidas", liked) }) else emptyList()) + MLib.saved.lists.filter { it.songs.isNotEmpty() }.map { l -> Tile("l" + l.id, l.name, "${l.songs.size} músicas", l.songs[0].art, square = true) { songs(a, l.name, l.songs) } } + MApi.account.lists.map { TvData.card(a, it) } + MApi.account.albums.map { TvData.card(a, it) })) })
         else -> a.push(TvGrid(a, "Suas playlists") { listOf(Shelf("Sua playlist, ${VAuto.rule()}", "", true, tTry { VAuto.build() }.getOrDefault(emptyList()).map { TvData.episode(a, it, "Sua playlist") }), Shelf("Na fila", "", true, PLib.queue.map { TvData.episode(a, it, "Fila") })) })
     }
-    fun later(a: TvActivity) = videos(a, "Assistir mais tarde") { (TState.savedVideos(a) + if (TubioAccount.isLoggedIn) tTry { TubioAccount.watchLater() }.getOrDefault(emptyList()) else emptyList()).distinctBy { it.url?.toID() } }
-    fun videos(a: TvActivity, title: String, load: suspend () -> List<StreamItem>) = a.push(TvGrid(a, title) { val l = load().filter { !it.isUpcoming }; words = if (l.size == 1) "1 vídeo" else "${l.size} vídeos"; if (l.isNotEmpty()) acts = listOf(TvGrid.Act("play", "Assistir tudo") { a.video(l[0], after = l.drop(1)) }, TvGrid.Act("vshuffle", "Aleatório") { val s = l.shuffled(); a.video(s[0], after = s.drop(1)) }); listOf(Shelf("", "", false, l.map { TvData.video(a, it, all = l) })) })
-    fun songs(a: TvActivity, title: String, l: List<Song>, sub: String = "", art: String? = null, more: List<Shelf> = emptyList(), acts2: List<TvGrid.Act> = emptyList()) = a.push(TvGrid(a, title, sub, art) { page(a, title, l, more, acts2) })
+    fun later(a: TvActivity): Unit = videos(a, "Assistir mais tarde") { (TState.savedVideos(a) + if (TubioAccount.isLoggedIn) tTry { TubioAccount.watchLater() }.getOrDefault(emptyList()) else emptyList()).distinctBy { it.url?.toID() } }
+    fun videos(a: TvActivity, title: String, load: suspend () -> List<StreamItem>): Unit = a.push(TvGrid(a, title) { val l = load().filter { !it.isUpcoming }; words = if (l.size == 1) "1 vídeo" else "${l.size} vídeos"; if (l.isNotEmpty()) acts = listOf(TvGrid.Act("play", "Assistir tudo") { a.video(l[0], after = l.drop(1)) }, TvGrid.Act("vshuffle", "Aleatório") { val s = l.shuffled(); a.video(s[0], after = s.drop(1)) }); listOf(Shelf("", "", false, l.map { TvData.video(a, it, all = l) })) })
+    fun songs(a: TvActivity, title: String, l: List<Song>, sub: String = "", art: String? = null, more: List<Shelf> = emptyList(), acts2: List<TvGrid.Act> = emptyList()): Unit = a.push(TvGrid(a, title, sub, art) { page(a, title, l, more, acts2) })
     private fun TvGrid.page(a: TvActivity, title: String, l: List<Song>, more: List<Shelf>, acts2: List<TvGrid.Act> = emptyList()): List<Shelf> { if (l.isNotEmpty()) acts = listOf(TvGrid.Act("play", "Tocar") { a.songs(l, 0, title) }, TvGrid.Act("vshuffle", "Aleatório") { a.songs(VMix.shuffle(l), 0, title) }) + acts2; return listOf(Shelf("", "", true, TvData.songs(a, l, title))) + more }
-    fun open(a: TvActivity, c: MCard) = a.push(TvGrid(a, c.title, c.sub, c.art, c.kind == "artist") {
+    fun open(a: TvActivity, c: MCard): Unit = a.push(TvGrid(a, c.title, c.sub, c.art, c.kind == "artist") {
         val p = MApi.open(c); if (p.facts.isNotEmpty()) words = p.facts.joinToString("  ·  ") { it.second }
         val f = if (c.kind == "artist") listOf(TvGrid.Act(if (MLib.follows(c.id)) "check" else "plus", if (MLib.follows(c.id)) "Seguindo" else "Seguir") { MLib.toggleFollow(a, c); again() }) else if (c.kind == "album") listOf(TvGrid.Act(if (MLib.hasAlbum(c.id)) "check" else "plus", if (MLib.hasAlbum(c.id)) "Salvo" else "Salvar") { MLib.toggleAlbum(a, c); again() }) else emptyList()
         page(a, c.title, p.songs, p.rows.map { (t, l) -> Shelf(t, "", true, l.map { TvData.card(a, it) }) }, f) })
-    fun channel(a: TvActivity, id: String, name: String) = a.push(TvGrid(a, name, "", TAvatars.of(id), true) {
+    fun channel(a: TvActivity, id: String, name: String): Unit = a.push(TvGrid(a, name, "", TAvatars.of(id), true) {
         val ch = withContext(Dispatchers.IO) { if (TDemo.on) TDemo.channel(who(id)) else MediaServiceRepository.instance.getChannel(who(id)) }
         if (ch.subscriberCount > 0) words = TFmt.count(ch.subscriberCount) + " inscritos"; val url = "/channel/$id"
         acts = listOf(TvGrid.Act(if (TState.isSubscribed(url)) "check" else "plus", if (TState.isSubscribed(url)) "Inscrito aqui" else "Seguir aqui") { TState.toggleSubscribed(a, url, ch.name ?: name, ch.avatarUrl, ch.verified) { again() } })
         listOf(Shelf("", "", false, TvData.videos(a, ch.relatedStreams.map { if (it.uploaderName.isNullOrEmpty()) it.copy(uploaderName = ch.name ?: name, uploaderUrl = url) else it }))) })
-    fun show(a: TvActivity, s: Show) = a.push(TvGrid(a, s.title, s.author, s.art) { val p = PApi.page(s); val on = PLib.follow(s.id) != null; words = listOf(s.author, "${p.eps.size} episódios").filter { it.isNotEmpty() }.joinToString("  ·  ")
+    fun show(a: TvActivity, s: Show): Unit = a.push(TvGrid(a, s.title, s.author, s.art) { val p = PApi.page(s); val on = PLib.follow(s.id) != null; words = listOf(s.author, "${p.eps.size} episódios").filter { it.isNotEmpty() }.joinToString("  ·  ")
         acts = listOfNotNull(p.eps.firstOrNull()?.let { e -> TvGrid.Act("play", "Ouvir o mais novo") { a.episode(e, s.title) } }, TvGrid.Act(if (on) "check" else "plus", if (on) "Seguindo" else "Seguir") { PLib.toggleFollow(a, p.show); again() }); listOf(Shelf("", "", true, p.eps.take(150).map { TvData.episode(a, it, s.title) })) })
 
     // ---------------- timer ----------------

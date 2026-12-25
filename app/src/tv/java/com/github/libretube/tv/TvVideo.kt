@@ -109,7 +109,7 @@ class TvVideo(a: TvActivity, private var item: StreamItem, at: Long, private var
     private val still = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }; private val wait = TvWait(a)
     private val shade = View(a).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x99000000.toInt(), 0x22000000, 0, 0x33000000, 0xCC000000.toInt(), 0xF0000000.toInt())) }
     private val title = a.dText("", 44f, 900, lines = 2, lineHeight = 1.12f, tracking = -.9f); private val face = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(19f); setBackgroundColor(0xFF2C2C30.toInt()) }; private val who = a.dText("", 20f, 600, 0xFFDCDCE2.toInt(), 1)
-    private val tag = a.row { background = shape(0x26FFFFFF, dp(99).toFloat()); padDp(13, 0, 13, 0); visibility = GONE }; private val tagText = a.dText("Título da comunidade", 16f, 800, lines = 1)
+    private val badge = a.row { background = shape(0x26FFFFFF, dp(99).toFloat()); padDp(13, 0, 13, 0); visibility = GONE }; private val tagText = a.dText("Título da comunidade", 16f, 800, lines = 1)
     private val bar = TvBar(a); private val time = a.dText("0:00", 20f, 800, lines = 1); private val total = a.dText("", 20f, 700, 0xFFA9A9B1.toInt(), 1)
     private val big = TvBtn(a, "pause", "Pausar", 64, 202, base = shape(0x2EFFFFFF, dp(99).toFloat())); private val speed = round(null, "1x"); private val sub = round("cc", null); private val qual = round(null, "Auto")
     private val ctl = a.col(); private val ui = FrameLayout(a); private val skip = a.row { background = shape(0xF2141416.toInt(), dp(99).toFloat(), dp(1), 0x2BFFFFFF); padDp(26, 0, 26, 0); visibility = GONE }; private val skipText = a.dText("", 20f, 800, lines = 1); private val skipMore = a.dText("", 20f, 800, 0xFFFF8279.toInt(), 1)
@@ -119,8 +119,8 @@ class TvVideo(a: TvActivity, private var item: StreamItem, at: Long, private var
 
     init {
         setBackgroundColor(T.K); addView(frame, LayoutParams(MATCH, MATCH, Gravity.CENTER)); addView(words, LayoutParams(MATCH, MATCH)); addView(still, LayoutParams(MATCH, MATCH)); put(wait, 72, 72, Gravity.CENTER); ui.addView(shade, LayoutParams(MATCH, MATCH))
-        tag.put(a.dIcon("tag", 17f, 0xFFFF6B61.toInt(), 2f), 17, 17, r = 7); tag.put(tagText)
-        ctl.put(title, MATCH, r = 120); ctl.put(a.row { put(face, 38, 38, r = 13); put(who); put(tag, WRAP, 32, l = 13) }, MATCH, 38, t = 10); ctl.put(bar, MATCH, 40, l = -10, t = 10, r = -10, b = 6)
+        badge.put(a.dIcon("tag", 17f, 0xFFFF6B61.toInt(), 2f), 17, 17, r = 7); badge.put(tagText)
+        ctl.put(title, MATCH, r = 120); ctl.put(a.row { put(face, 38, 38, r = 13); put(who); put(badge, WRAP, 32, l = 13) }, MATCH, 38, t = 10); ctl.put(bar, MATCH, 40, l = -10, t = 10, r = -10, b = 6)
         val b10 = TvBtn(a, "back10", null, base = a.ring(), iconSize = 30f).apply { mark("10") }; val f10 = TvBtn(a, "fwd10", null, base = a.ring(), iconSize = 30f).apply { mark("10") }; val nx = round("vnext", null); val up = round("upnext", "A seguir")
         val row = a.row { put(big, WRAP, 64); listOf(b10, f10, nx).forEach { put(it, WRAP, 64, l = 15) }; put(a.row { put(time); put(total, l = 7) }, weight = 1f, l = 21); listOf(speed, sub, qual, up).forEach { put(it, WRAP, 64, l = 15) } }; ctl.put(row, MATCH)
         ui.put(ctl, MATCH, WRAP, Gravity.BOTTOM, l = 56, r = 56, b = 44); addView(ui, LayoutParams(MATCH, MATCH)); put(thumb, 256, 144, l = 0, t = 0); put(thumbTime)
@@ -167,10 +167,10 @@ class TvVideo(a: TvActivity, private var item: StreamItem, at: Long, private var
             if (!st.isLive) { val from = if (at >= 0) at * 1000 else withContext(Dispatchers.IO) { runCatching { UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(me)?.metadata?.positionMillis }.getOrNull() }?.takeIf { !com.github.libretube.db.DatabaseHelper.isVideoWatched(it, st.duration) } ?: 0L; if (from > 0) x.seekTo(from) }
             x.playWhenReady = TvSet.auto || at >= 0; x.prepare(); paint()
             launch { segs = if (TDemo.on) TDemo.segments() else tTry { withContext(Dispatchers.IO) { MediaServiceRepository.instance.getSegments(me, VSkip.kinds.map { it.key }).segments } }.getOrDefault(emptyList()); marks() }
-            launch { if (V.clearTitle) VCrowd.face(me).title?.let { t -> if (id == me) { title.text = t; tag.visibility = VISIBLE } } }
+            launch { if (V.clearTitle) VCrowd.face(me).title?.let { t -> if (id == me) { title.text = t; badge.visibility = VISIBLE } } }
         }
     }
-    private fun header(t: String, c: String, pic: String?, n: Long) { val k = VCrowd.known(id)?.title?.takeIf { V.clearTitle }; title.text = k ?: t; tag.visibility = if (k != null) VISIBLE else GONE; who.text = c + if (n > 0) " · " + TFmt.count(n) + " inscritos" else ""; val f = pic ?: TAvatars.of(item.uploaderUrl, c) ?: item.uploaderAvatar; if (f != null) ImageHelper.loadImage(f, face) else face.setImageDrawable(null) }
+    private fun header(t: String, c: String, pic: String?, n: Long) { val k = VCrowd.known(id)?.title?.takeIf { V.clearTitle }; title.text = k ?: t; badge.visibility = if (k != null) VISIBLE else GONE; who.text = c + if (n > 0) " · " + TFmt.count(n) + " inscritos" else ""; val f = pic ?: TAvatars.of(item.uploaderUrl, c) ?: item.uploaderAvatar; if (f != null) ImageHelper.loadImage(f, face) else face.setImageDrawable(null) }
     private fun marks() { val d = p?.duration?.takeIf { it > 0 } ?: return; bar.marks = VSkip.marks(segs).map { Triple(it.segmentStartAndEnd.first * 1000 / d, it.segmentStartAndEnd.second * 1000 / d, VSkip.of(it.category)?.color ?: RED) }; bar.invalidate() }
     private fun fail(t: String, m: String) { wait.visibility = GONE; ui.alpha = 0f; wrong.removeAllViews(); wrong.visibility = VISIBLE; lines.remove("w"); val b1 = TvBtn(a, "loop", "Tentar de novo", 60, base = shape(0x2EFFFFFF, dp(99).toFloat()), iconSize = 23f); val b2 = TvBtn(a, "vback", "Voltar", 60, base = shape(0x2EFFFFFF, dp(99).toFloat()), iconSize = 23f)
         wrong.put(a.dText(t, 34f, 900).apply { gravity = Gravity.CENTER }); wrong.put(a.dText(m, 20f, 600, 0xFFCFCFD6.toInt(), lineHeight = 1.4f).apply { gravity = Gravity.CENTER }, t = 10); wrong.put(a.row { put(b1, WRAP, 60); put(b2, WRAP, 60, l = 14) }, t = 26); node("w", b1) { lines.remove("w"); wrong.visibility = GONE; val x = (p?.currentPosition ?: 0) / 1000; open(item, if (x > 5) x else -1, after) }; node("w", b2) { a.pop(this) }; focus("w", 0) }
