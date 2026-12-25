@@ -162,7 +162,7 @@ object Mus {
         }
     }
 
-    private fun startService() = runCatching { app.startService(Intent(app, MusicService::class.java)) }.let { }
+    private fun startService() { runCatching { app.startService(Intent(app, MusicService::class.java)) }.onFailure { android.util.Log.w("Vibe", "o celular não deixou abrir o serviço: ${it.javaClass.simpleName}") } }
 
     private fun fail(m: String?) {
         loading = false; wanted = false

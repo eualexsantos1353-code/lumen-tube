@@ -50,6 +50,7 @@ import kotlinx.serialization.json.Json
 /** VIBE: the eight widgets of the home screen. This one is the bar with previous, play and next, and receives the touches of all of them */
 class VWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = refresh()
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle?) = refresh()
     override fun onReceive(c: Context, i: Intent) {
         super.onReceive(c, i)
         val k = i.data?.lastPathSegment.orEmpty()
@@ -145,12 +146,16 @@ class VWidget : AppWidgetProvider() {
         private suspend fun tiles(c: Context): List<Tile> {
             fun left(s: Long) = "faltam " + TFmt.mins(s.coerceAtLeast(60))
             val out = mutableListOf<Tile>()
-            VGo.videos().firstOrNull()?.let { v -> val id = v.item.url?.toID() ?: return@let; val d = v.item.duration ?: 0
+            val vids = VGo.videos(); val eps = PLib.going.filter { !Now.pod || it.ep.id != Pod.ep?.id }
+            fun video(v: TContinue) { val id = v.item.url?.toID() ?: return; val d = v.item.duration ?: 0
                 out += Tile(R.drawable.vw_t_video, v.item.thumbnail, v.item.title.orEmpty(), left(d - v.positionSec), if (d > 0) (v.positionSec * 1000 / d).toInt() else 0, video(c, id)) }
-            val p = MLib.place; p.queue.getOrNull(p.index)?.let { s -> out += Tile(R.drawable.vw_t_music, MLib.cover(s), s.title, if (p.queue.size > 1) "faixa ${p.index + 1} de ${p.queue.size}" else s.artist, if (s.sec > 0) (p.ms / s.sec).toInt().coerceIn(0, 1000) else 0, act(c, MUSIC)) }
-            PLib.going.firstOrNull()?.let { h -> val d = h.ep.sec
+            vids.firstOrNull()?.let { video(it) }
+            // what is already in the bar above doesn't come twice
+            val p = MLib.place; if (Now.active && Now.pod) p.queue.getOrNull(p.index)?.let { s -> out += Tile(R.drawable.vw_t_music, MLib.cover(s), s.title, if (p.queue.size > 1) "faixa ${p.index + 1} de ${p.queue.size}" else s.artist, if (s.sec > 0) (p.ms / s.sec).toInt().coerceIn(0, 1000) else 0, act(c, MUSIC)) }
+            fun ep(h: PHeard) { val d = h.ep.sec
                 out += Tile(R.drawable.vw_t_pod, h.ep.art ?: h.ep.showArt, h.ep.title, if (d > 0) left(d - h.ms / 1000) else h.ep.showTitle, if (d > 0) (h.ms / d).toInt().coerceIn(0, 1000) else 0, act(c, EP, h.ep.id)) }
-            return out
+            eps.firstOrNull()?.let { ep(it) }; vids.drop(1).take(3 - out.size.coerceAtMost(3)).forEach { video(it) }; eps.drop(1).take(3 - out.size.coerceAtMost(3)).forEach { ep(it) }
+            return out.take(3)
         }
 
         private suspend fun draw(c: Context) {
@@ -158,7 +163,8 @@ class VWidget : AppWidgetProvider() {
             fun has(k: Class<*>) = ids(c, k).takeIf { it.isNotEmpty() }
             fun views(l: Int) = RemoteViews(c.packageName, l)
             val n = playing()
-            has(VWidget::class.java)?.let { m.updateAppWidget(it, views(R.layout.vibe_widget).apply { bar(c, n) }) }
+            // a narrow one keeps the room for the name
+            has(VWidget::class.java)?.forEach { id -> m.updateAppWidget(id, views(R.layout.vibe_widget).apply { bar(c, n); val w = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); setViewVisibility(R.id.vw_prev, if (w in 1..279) android.view.View.GONE else android.view.View.VISIBLE) }) }
             has(VWBig::class.java)?.let { w -> m.updateAppWidget(w, views(R.layout.vw_big).apply {
                 bar(c, n); setProgressBar(R.id.vw_line, 1000, n.part, false); removeAllViews(R.id.vw_tiles)
                 val t = tiles(c)

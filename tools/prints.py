@@ -830,6 +830,22 @@ def novo14():
     for k in range(1, 5): sh("input swipe 130 700 950 700 250"); time.sleep(2); shot(f"w3-tela-{k}")
     say("LOGS", logs())
 
+@step
+def play14():
+    """the widget plays with the app thrown out of the memory"""
+    import wave, math, struct
+    w = wave.open("/tmp/teste.wav", "w"); w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(i / 5))) for i in range(8000 * 90))); w.close()
+    sh("mkdir -p /sdcard/Music"); subprocess.run(["adb", "push", "/tmp/teste.wav", "/sdcard/Music/teste.wav"]); sh("content call --method scan_volume --uri content://media --arg external_primary"); time.sleep(4)
+    m = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/audio/media --projection _id:title --where \"title='teste'\"")); say("ARQUIVO", m and m[1])
+    start("cheio", 9); aba = lambda i: (sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"), time.sleep(3)); aba(4); swipe(900); tap("Extras", wait=2); swipe(600); tap("Widgets", wait=2); tap("Faixa", wait=3); tap("Add to home screen", wait=3); sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {PKG}/com.github.libretube.Default"); time.sleep(3); tap("Grande", wait=3); tap("Add to home screen", wait=3)
+    sh("input keyevent 3"); time.sleep(2); sh(f"am force-stop {PKG}")
+    j = '{"queue":[{"id":"local:%s","title":"Musica de teste","artist":"Celular","sec":90}],"index":0,"ms":3000}' % (m[1] if m else 1)
+    open("/tmp/lm.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="place">' + j.replace('"', "&quot;") + '</string></map>')
+    subprocess.run(["adb", "push", "/tmp/lm.xml", "/data/local/tmp/lm.xml"]); sh(f"chmod 644 /data/local/tmp/lm.xml; run-as {PKG} cp /data/local/tmp/lm.xml shared_prefs/lumen_music.xml")
+    sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(8); sh("input keyevent 3"); time.sleep(4); sh(f"run-as {PKG} kill -9 $(pidof {PKG})"); time.sleep(70); say("MORTO", sh(f"pidof {PKG}")); shot("y0-antes"); tap("Tocar", wait=6); shot("y1-tocou")
+    for k in range(3): say("SOM widget", sh("dumpsys media_session | grep -E 'package=app.lumen|state=PlaybackState' | head -3").replace("\n", " ")[:260], "| servico", sh(f"dumpsys activity services {PKG} | grep -E 'MusicService|isForeground' | head -3").replace("\n", " ")[:200]); time.sleep(8)
+    say(subprocess.run(["adb", "logcat", "-d", "-s", "Vibe", "LumenMusic", "ActivityManager:W"], capture_output=True, text=True).stdout[-1500:]); sh("input swipe 130 700 950 700 250"); time.sleep(2); shot("y2-outra")
+
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
