@@ -350,7 +350,7 @@ class SabrClient private constructor(
         com.github.libretube.music.VTrail.add("sessão nova ($why) tentativa $turn conta ${if (tubioTv) "sim" else "não"}")
         val s = try {
             // the same way first; when it keeps being refused, the other one (with the account, without it)
-            if (tubioTv && turn < 3 && why != "prova") com.github.libretube.api.TubioAuthStreams.streams(videoId, null) else com.github.libretube.api.MediaServiceRepository.instance.getStreams(videoId)
+            if (tubioTv && turn < 3 && why != "prova" && why != "espera") com.github.libretube.api.TubioAuthStreams.streams(videoId, null) else com.github.libretube.api.MediaServiceRepository.instance.getStreams(videoId)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { throw java.io.IOException("sessão nova: ${e.javaClass.simpleName}", e) }
         if (s.serverAbrStreamingUrl == null || s.videoPlaybackUstreamerConfig == null) throw java.io.IOException("sessão nova sem endereço")
         val m = SabrManifest(videoId, s)
