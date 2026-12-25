@@ -45,7 +45,7 @@ android {
     }
 
     if (tv) {
-        sourceSets.getByName("main") { java.srcDir("src/tv/java"); res.srcDir("src/tv/res") }
+        sourceSets.getByName("main") { kotlin.srcDir("src/tv/java"); res.srcDir("src/tv/res") }
         listOf("debug", "release").forEach { sourceSets.getByName(it).manifest.srcFile("src/tv/AndroidManifest.xml") }
     }
 
