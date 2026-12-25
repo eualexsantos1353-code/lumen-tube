@@ -977,7 +977,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             handler.removeCallbacks(pageTick); handler.post(pageTick)
         }
         override fun seekBy(sec: Int) {
-            if (!::playerController.isInitialized) return
+            if (!::playerController.isInitialized || com.github.libretube.player.VLive.move(sec * 1000L, requireContext())) return
             val max = playerController.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
             val to = (playerController.currentPosition + sec * 1000L).coerceIn(0, max)
             playerController.seekTo(to)
@@ -996,6 +996,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             val tools = mutableListOf<Triple<String, String, () -> Unit>>()
             if (!loading) {
                 tools += Triple("Qualidade deste vídeo", "Só pra este vídeo") { binding.player.onQualityClicked() }
+                if (com.github.libretube.player.VLive.reload != null) tools += Triple("Voltar no ao vivo", "Ver o que já passou") { com.github.libretube.ui.tubio.VLiveSheet.back(requireContext()) }
                 tools += Triple("Velocidade", "Mais devagar ou mais rápido") { binding.player.onPlaybackSpeedClicked() }
                 tools += Triple("Legendas", "Idioma e tamanho") { binding.player.onCaptionsClicked() }
                 tools += Triple("Só o áudio", "Continua com a tela apagada") { switchToAudioMode() }

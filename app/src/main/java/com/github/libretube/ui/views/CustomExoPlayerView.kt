@@ -545,10 +545,10 @@ class CustomExoPlayerView(
             it.text = seekIncrementText
         }
         binding.seekButtonForward.forwardBTN.setOnClickListener {
-            player?.seekBy(PlayerHelper.seekIncrement)
+            player.moveBy(PlayerHelper.seekIncrement)
         }
         binding.seekButtonRewind.rewindBTN.setOnClickListener {
-            player?.seekBy(-PlayerHelper.seekIncrement)
+            player.moveBy(-PlayerHelper.seekIncrement)
         }
 
         binding.seekButtonForward.forwardBTN.isVisible = !isPlayerLocked
@@ -737,8 +737,10 @@ class CustomExoPlayerView(
         com.github.libretube.helpers.ImageHelper.loadImage(url, v)
     }
 
+    /** in a live, going back opens another moment of it */
+    private fun Player?.moveBy(ms: Long) { if (!com.github.libretube.player.VLive.move(ms, context)) this?.seekBy(ms) }
     private fun rewind() {
-        player?.seekBy(-PlayerHelper.seekIncrement)
+        player.moveBy(-PlayerHelper.seekIncrement)
 
         // show the rewind button
         doubleTapOverlayBinding.apply {
@@ -758,7 +760,7 @@ class CustomExoPlayerView(
     }
 
     private fun forward() {
-        player?.seekBy(PlayerHelper.seekIncrement)
+        player.moveBy(PlayerHelper.seekIncrement)
 
         // show the forward button
         doubleTapOverlayBinding.apply {
@@ -991,6 +993,7 @@ class CustomExoPlayerView(
     }
 
     override fun onQualityClicked() {
+        if (com.github.libretube.player.VLive.reload != null) { com.github.libretube.ui.tubio.VLiveSheet.quality(context); return }
         // get the available resolutions
         val resolutions = getAvailableResolutions()
 

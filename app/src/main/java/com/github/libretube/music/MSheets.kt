@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import com.github.libretube.ui.tubio.*
+import kotlinx.coroutines.launch
 
 /** LUMEN: the sheets of Música (options of a song, playlists of this phone, sleep timer, settings) */
 object MSheets {
@@ -51,6 +52,11 @@ object MSheets {
         val dl = s.id in MLib.downloads
         if (!s.local) row("download", if (MLib.downloaded(s.id)) "Baixada neste celular" else if (dl) "Baixando" else "Baixar neste celular", if (dl) "Toque pra remover o download" else "Som, capa e letra, pra ouvir sem internet", dl) { MLib.toggleDownload(c, s) }
         row("playlist", "Adicionar à playlist", "Playlists deste celular", MLib.saved.lists.any { l -> l.songs.any { it.id == s.id } }) { pick(c, s) }
+        if (!s.local) {
+            if (!player) row("newForYou", "Tocar parecidas", "Uma rádio a partir desta música") { TState.scope.launch { val l = runCatching { MApi.radio(s) }.getOrDefault(emptyList()); if (l.size < 2) c.tToast("Não achei parecidas agora") else MHost.of(c)?.play((listOf(s) + l).distinctBy { it.id }, 0, "Rádio de ${s.title}") ?: Mus.play(l) } }
+            val rest = VMix.resting(s.id); row("clock", if (rest) "Voltar a sugerir" else "Descansar por 30 dias", if (rest) "Ela está descansando" else "Sai das sugestões e vai pro fim do aleatório", rest) { VMix.rest(s.id, !rest); c.tToast(if (rest) "Voltou pras sugestões" else "Descansando por 30 dias") }
+            val out = VMix.uncounted(s.id); row("eyeOff", if (out) "Voltar a contar" else "Não contar essa música", if (out) "Ela está fora das suas contas" else "Fora da retrospectiva e das sugestões", out) { VMix.uncount(s, !out); c.tToast(if (out) "Volta a contar a partir de agora" else "Essa não conta mais") }
+        }
         if (list != null) row("close", "Tirar desta playlist", list.name) { MLib.toggleIn(list.id, s) }
         if (player) row("moon", "Dormir", Mus.sleepLabel(), Mus.sleepAt != 0L) { sleep(c) }
         if (!s.local) row("share", "Compartilhar", "Mandar essa música pra alguém") { share(c, "${s.title} · ${s.artist}", "https://music.youtube.com/watch?v=${s.id}") }
@@ -71,9 +77,9 @@ object MSheets {
     }
     fun count(n: Int) = if (n == 1) "1 música" else "$n músicas"
 
-    fun name(c: Context, title: String, now: String, done: (String) -> Unit) {
+    fun name(c: Context, title: String, now: String, hint: String = "Nome da playlist", done: (String) -> Unit) {
         val sheet = TSheet(c); sheet.title(title)
-        val f = MField(c, "Nome da playlist") {}
+        val f = MField(c, hint) {}
         (f.getChildAt(0) as android.widget.ImageView).setTIcon("edit", 20f, T.MUT)
         f.input.setText(now); f.input.setSelection(now.length); f.input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         fun ok() { val n = f.input.text?.toString().orEmpty().trim(); if (n.isEmpty()) { c.tToast("Escreve um nome"); return }; f.hideKeys(); sheet.dismiss(); done(n) }

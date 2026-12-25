@@ -57,7 +57,7 @@ import java.util.Locale
 @Serializable data class Mark(val sec: Int, val title: String)
 @Serializable data class Episode(
     val id: String, val showId: String, val showTitle: String, val title: String, val url: String, val date: Long = 0, val sec: Int = 0, val art: String? = null,
-    val desc: String = "", val chapUrl: String? = null, val marks: List<Mark> = emptyList(), /** the sound is a video of YouTube */ val yt: Boolean = false, val showArt: String? = null
+    val desc: String = "", val chapUrl: String? = null, val marks: List<Mark> = emptyList(), /** the sound is a video of YouTube */ val yt: Boolean = false, val showArt: String? = null, val links: List<PLink> = emptyList()
 )
 class PPage(val show: Show, val desc: String, val eps: List<Episode>)
 
@@ -136,6 +136,14 @@ object PApi {
         return p
     }
 
+    /** every episode of a programme, oldest first; without the texts, which would be too much */
+    suspend fun whole(s: Show): List<Episode> {
+        if (TDemo.on) return PDemo.page(s).eps.reversed()
+        if (s.own) return page(s).eps.reversed()
+        val feed = s.feed ?: show(s.id)?.feed ?: error("sem feed")
+        return rss(s.copy(feed = feed), feed, 4000).eps.reversed()
+    }
+
     /** only the beginning of a feed: who it is, without reading hundreds of episodes */
     suspend fun face(url: String): Show = withContext(Dispatchers.IO) {
         if (TDemo.on) { if ("fora" in url) error("HTTP 404"); val s = PDemo.shows.getOrNull(url.hashCode().mod(4))!!; return@withContext s.copy(id = "rss:" + url.hashCode(), feed = url) }
@@ -162,7 +170,7 @@ object PApi {
     fun secs(t: String): Int { val p = t.trim().substringBefore('.').split(":"); return p.fold(0) { a, x -> a * 60 + (x.trim().toIntOrNull() ?: return 0) } }
     private fun plain(t: String) = androidx.core.text.HtmlCompat.fromHtml(t, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
 
-    private suspend fun rss(s: Show, url: String): PPage = withContext(Dispatchers.IO) {
+    private suspend fun rss(s: Show, url: String, max: Int = 400): PPage = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { r ->
             if (!r.isSuccessful) error("HTTP ${r.code}")
             val x = android.util.Xml.newPullParser().apply { setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false); setInput(r.body!!.byteStream(), null) }
@@ -173,7 +181,7 @@ object PApi {
             while (true) {
                 // a broken feed keeps what was read up to there
                 val e = try { x.next() } catch (e: Exception) { if (eps.isEmpty()) throw e else XmlPullParser.END_DOCUMENT }
-                if (e == XmlPullParser.END_DOCUMENT || eps.size >= 400) break
+                if (e == XmlPullParser.END_DOCUMENT || eps.size >= max) break
                 if (e == XmlPullParser.START_TAG) when (x.name) {
                     "item" -> { item = true; title = ""; link = ""; pub = ""; dur = ""; guid = ""; text = ""; art = null; chap = null; marks = mutableListOf() }
                     "title" -> if (item && title.isEmpty()) title = read().trim()
@@ -188,8 +196,9 @@ object PApi {
                     "psc:chapter" -> if (item) marks += Mark(secs(x.getAttributeValue(null, "start").orEmpty()), x.getAttributeValue(null, "title").orEmpty())
                 } else if (e == XmlPullParser.END_TAG && x.name == "item") {
                     item = false
-                    if (link.isNotEmpty()) { val d = plain(text.take(12_000))
-                        eps += Episode(guid.ifEmpty { link }, s.id, s.title, title.ifEmpty { "Episódio" }, link, date(pub), secs(dur), art ?: img ?: s.art, d.take(3000), chap, marks.ifEmpty { fromText(d) }, showArt = s.art ?: img) }
+                    if (link.isNotEmpty() && max > 400) eps += Episode(guid.ifEmpty { link }, s.id, s.title, title.ifEmpty { "Episódio" }, link, date(pub), secs(dur), art ?: img ?: s.art, showArt = s.art ?: img)
+                    else if (link.isNotEmpty()) { val d = plain(text.take(12_000))
+                        eps += Episode(guid.ifEmpty { link }, s.id, s.title, title.ifEmpty { "Episódio" }, link, date(pub), secs(dur), art ?: img ?: s.art, d.take(3000), chap, marks.ifEmpty { fromText(d) }, showArt = s.art ?: img, links = VLinks.read(text.take(20_000))) }
                 }
             }
             PPage(s.copy(author = author, art = s.art ?: img), plain(desc), eps.sortedByDescending { it.date })
@@ -255,7 +264,7 @@ object PLib {
         if (done || ms > 15_000) VClean.episode(e.id, done)
         // history off: only what is still in the middle is kept, to go on from the same point
         if (done && !V.histPod) { val x = heard.filter { it.ep.id != e.id }; heardCache = x; local.edit().putString("heard", json.encodeToString(x)).apply(); if (!quiet) bump(); return }
-        val l = (listOf(PHeard(e.copy(desc = e.desc.take(400)), ms, System.currentTimeMillis(), done)) + heard.filter { it.ep.id != e.id }).take(150)
+        val l = (listOf(PHeard(e.copy(desc = e.desc.take(400), links = e.links.take(8)), ms, System.currentTimeMillis(), done)) + heard.filter { it.ep.id != e.id }).take(150)
         heardCache = l; local.edit().putString("heard", json.encodeToString(l)).apply(); if (!quiet) bump()
     }
     /** half heard: what "Continuar ouvindo" shows */
@@ -352,14 +361,15 @@ object Pod {
     val duration: Long get() = p?.duration?.takeIf { it > 0 } ?: ((ep?.sec ?: 0) * 1000L)
     val playing get() = p?.isPlaying == true
 
-    fun play(e: Episode, from: String) {
-        if (e.id == ep?.id && p != null) { if (!wanted) resume(); return }
+    fun play(e: Episode, from: String, at: Long = -1) {
+        if (e.id == ep?.id && p != null) { if (at >= 0) seek(at); if (!wanted) resume(); return }
         val file = if (TDemo.on) null else PLib.file(app, e.id)
         if (file == null && !(TDemo.on && e.id in PLib.downloads) && !(e.yt && MLib.downloaded(e.id)) && com.github.libretube.helpers.VOff.none) { app.tToast("Sem internet: esse episódio não está baixado"); return }
         savePoint(); drop()
         ep = e; this.from = from; marks = e.marks; cuts = emptyList(); jumped.clear(); wanted = true; loading = true; Now.pod = true; cutMs = 0; saved = file != null || e.yt && MLib.downloaded(e.id)
         Mus.yieldTo(); PLib.queue.let { q -> if (q.any { it.id == e.id }) PLib.queue = q.filter { it.id != e.id } }
-        val old = PLib.at(e.id); startMs = if (old == null || old.done) 0 else (old.ms - 2000).coerceAtLeast(0)
+        val old = PLib.at(e.id); startMs = if (at >= 0) at else if (old == null || old.done) 0 else (old.ms - 2000).coerceAtLeast(0)
+        VMarathon.opened(e)
         Mus.wakeService(); bump()
         job = scope.launch {
             val x = ExoPlayer.Builder(app, quiet.renderers(app)).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(app, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Vibe/1.0"))))
@@ -415,8 +425,8 @@ object Pod {
         val e = ep ?: return
         PLib.point(e, 0, done = true); VStats.episode(); TState.scope.launch { runCatching { VClean.run() } }
         if (sleepAt < 0) { slept("Dormir: episódio terminou"); return }
-        val n = PLib.queue.firstOrNull()
-        if (n != null) play(n, "Fila") else { wanted = false; p?.pause(); p?.seekTo(0) }
+        val n = PLib.queue.firstOrNull() ?: VMarathon.after(e)
+        if (n != null) play(n, if (VMarathon.has(n.id)) "Maratona" else "Fila") else { wanted = false; p?.pause(); p?.seekTo(0) }
     }
 
     fun toggle() { if (wanted) pause() else resume() }
@@ -429,7 +439,7 @@ object Pod {
     fun yieldTo() { if (wanted) pause() }
     fun seek(ms: Long) { p?.seekTo(ms.coerceIn(0, duration.coerceAtLeast(0))); if (sleepAt == -2L) chapter(); savePoint(); bump() }
     fun seekBy(s: Int) = seek(position + s * 1000L)
-    fun next() { val n = PLib.queue.firstOrNull(); if (n == null) app.tToast("A fila de episódios está vazia") else play(n, "Fila") }
+    fun next() { val n = PLib.queue.firstOrNull() ?: ep?.let { VMarathon.after(it) }; if (n == null) app.tToast("A fila de episódios está vazia") else play(n, "Fila") }
     fun speed(v: Float) { speed = v; p?.playbackParameters = PlaybackParameters(v); bump() }
     fun applySilence() { val n = V.cutOf(ep?.showId); if (n == quiet.level) return; quiet.level = n; p?.skipSilenceEnabled = false; p?.skipSilenceEnabled = n > 0; bump() }
 
@@ -496,7 +506,7 @@ object PDemo {
     val shows = listOf(Show("1", "Conversa Aberta", "PapoCast", img(9), "x", "Comédia"), Show("2", "Apito Final", "Redação", img(3), "x", "Esportes"), Show("3", "Manhã em Foco", "Vibe Notícias", img(4), "x", "Notícias"), Show("4", "Circuito", "Dupla do Som", img(7), "x", "Tecnologia"))
     private val names = listOf("Histórias que ninguém acredita", "O convidado que chegou atrasado", "Perguntas da plateia", "Especial de fim de ano")
     private fun eps(s: Show) = names.mapIndexed { i, t -> Episode("${s.id}-$i", s.id, s.title, t, "x", System.currentTimeMillis() - (i * 3L + s.id.toInt()) * 86_400_000L, 2040 + i * 300, s.art, "Bate-papo leve com convidados.",
-        marks = listOf(Mark(0, "Abertura"), Mark(6, "Primeiro assunto"), Mark(300, "Conversa principal"), Mark(1800, "Encerramento")), showArt = s.art) }
+        marks = listOf(Mark(0, "Abertura"), Mark(6, "Primeiro assunto"), Mark(300, "Conversa principal"), Mark(1800, "Encerramento")), showArt = s.art, links = listOf(PLink("Livro citado no episódio", "https://example.com/livro"), PLink("instagram.com", "https://instagram.com/"))) }
     val all get() = shows.flatMap { eps(it).take(2) }
     fun page(s: Show) = PPage(s, "Bate-papo leve e engraçado com convidados diferentes toda semana.", eps(s))
 }

@@ -180,7 +180,7 @@ class TVideoScreen(private val c: Context, private val scope: CoroutineScope, pr
     private fun more() {
         val i = item ?: return; val id = i.url?.toID() ?: return; val down = id in TState.downloaded; val saved = id in TState.saved; val dis = id in TState.disliked
         com.github.libretube.music.MSheets.options(c, "Mais opções", listOfNotNull(
-            if (i.isLive) null else Triple(if (down) "check" else "dlSimple", (if (down) "Baixado" else if (id in TState.downloading) "Baixando" else "Baixar") to if (down) "Toca pra apagar deste celular" else "") { TState.toggleDownload(c, i) },
+            if (i.isLive) (if (com.github.libretube.player.VLive.reload == null) null else Triple("history", "Voltar no ao vivo" to "Ver o que já passou") { VLiveSheet.back(c) }) else Triple(if (down) "check" else "dlSimple", (if (down) "Baixado" else if (id in TState.downloading) "Baixando" else "Baixar") to if (down) "Toca pra apagar deste celular" else "") { TState.toggleDownload(c, i) },
             Triple(if (saved) "check" else "bookmark", (if (saved) "Salvo" else "Salvar") to "Em Assistir mais tarde") { TState.toggleSaved(c, i) },
             Triple("plus", "Adicionar à fila" to "") { TQueue.addLast(i); c.tToast("Entrou na fila") },
             if (com.github.libretube.music.V.dislikes) null else Triple("ban", (if (dis) "Tirar o não gostei" else "Não gostei") to "Só neste celular") { TState.toggleDisliked(c, i) },

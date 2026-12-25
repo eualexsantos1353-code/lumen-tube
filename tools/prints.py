@@ -12,7 +12,7 @@ def sh(c, **k): return subprocess.run(["adb", "shell", c], capture_output=True, 
 def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def nodes():
     for _ in range(3):
-        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
+        sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
         if "<node" in x: break
         time.sleep(1)
     out = []
@@ -846,10 +846,94 @@ def play14():
     for k in range(3): say("SOM widget", sh("dumpsys media_session | grep -A14 'app.lumen.tube.debug/vibe' | grep -E 'active=|state=PlaybackState' | head -3").replace("\n", " ")[:260], "| servico", sh(f"dumpsys activity services {PKG} | grep -E 'isForeground=' | head -3").replace("\n", " ")[:200]); time.sleep(8)
     say(subprocess.run(["adb", "logcat", "-d", "-s", "Vibe", "LumenMusic", "ActivityManager:W"], capture_output=True, text=True).stdout[-1500:]); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("y3-aviso"); sh("cmd statusbar collapse"); time.sleep(1); sh("input swipe 130 700 950 700 250"); time.sleep(2); shot("y2-outra")
 
+@step
+def pac15():
+    """everything new of 1.0.42: loop, lyrics, search by words, what song is this, headphones, podcast extras and going back in a live"""
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    def logs(*t): return subprocess.run(["adb", "logcat", "-d", "-s", *[x + (":E" if x == "AndroidRuntime" else "") for x in t]], capture_output=True, text=True).stdout[-2500:]
+    def ate(x, n=12, exact=True):
+        for k in range(n):
+            b = find(x, exact)
+            if b and b[3] < 2000: return True
+            swipe(700)
+    def go(k, w=3): sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_go {k}"); time.sleep(w)
+    # player
+    start("cheio", 12); modo(1); aba(0, 6); shot("a0-inicio"); swipe(900); shot("a1-momento"); swipe(900); shot("a1-vem-ai"); aba(0)
+    swipe(-2500, y=400); tap("Tocar Apni Bhi Zindagi", exact=False, wait=4); shot("b0-capa"); time.sleep(16); shot("b1-loop"); time.sleep(3); shot("b1-loop-2"); say("LOOP", logs("VibeLoop", "AndroidRuntime"), sh(f"run-as {PKG} ls -la files/loops"))
+    tap("Letra", wait=2); shot("c0-linha")
+    for i, n in enumerate(("Palavra por palavra", "Preenchendo", "Texto parado", "Linha inteira")):
+        tap("Jeito de mostrar a letra", wait=1.5); (i == 0) and shot("c1-jeitos"); tap(n, wait=2.2); shot(f"c2-{i}")
+    tap("Letra", wait=1); tap("Mais opções do player", wait=1.5); shot("d0-menu"); tap("Fundo", wait=1.5); shot("d1-fundo"); tap("Só a capa com movimento", wait=2); shot("d2-capa"); time.sleep(8); shot("d2-capa-2"); back(); time.sleep(1); vivo("player")
+    # search
+    aba(3); tap("Letra", wait=1); sh("input tap 400 420"); sh("input text 'atravessa%sa%sjanela'"); time.sleep(3); shot("e0-letra"); tap("Letra", wait=4); shot("e1-letra"); sh("input keyevent 111"); time.sleep(1); shot("e1-letra-2")
+    tap("Que música é essa?", wait=2); shot("f0-ouvir"); time.sleep(6); shot("f1-achou"); say("OUVIR", logs("VibeHear", "AndroidRuntime")); back()
+    aba(4); ate("Extras"); tap("Extras", wait=2); shot("g0-extras"); ate("Fones e Bluetooth"); tap("Fones e Bluetooth", wait=2); shot("g1-fones"); tap("Continuar", wait=1); shot("g2-fones"); back(); back()
+    # podcast
+    start("cheio", 10); modo(2); aba(0, 6); shot("h0-inicio"); swipe(700); shot("h0-inicio-2"); aba(2); shot("h1-biblioteca"); tap("Sua playlist", wait=4); shot("h2-playlist"); tap("1 semana", wait=3); shot("h2-playlist-2"); back()
+    aba(0, 4); ate("Circuito", 6); tap("Circuito", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); back() if find("Agora não") else None; tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=5); shot("i2-tocando")
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); swipe(-1500, y=700); tap("Fechar o player", wait=2); shot("i5-programa"); aba(0, 4); shot("i6-inicio"); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); back(); vivo("podcast")
+    # live
+    lg = open("/tmp/live.txt", "w"); sv = subprocess.Popen(["python3", "tools/live.py"], stdout=lg, stderr=lg); time.sleep(75)
+    sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://youtu.be/demo0000098' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(20); shot("j0-vivo")
+    tap("Mais opções", wait=2); shot("j1-ajustes"); tap("Voltar no ao vivo", wait=2); shot("j2-voltar"); tap("Voltar 1 min", wait=1); shot("j3-voltando"); time.sleep(8); shot("j4-antes")
+    tap("Mais opções", wait=2); tap("Qualidade", wait=2); shot("j5-qualidade"); tap("Até 360p", wait=9); shot("j6-360")
+    tap("Mais opções", wait=2); tap("Voltar no ao vivo", wait=2); shot("j7-onde"); tap("Ir pro ao vivo", wait=9); shot("j8-ao-vivo"); say(logs("VibeLive", "AndroidRuntime")); sv.kill(); vivo("ao vivo")
+
+@step
+def clipe15():
+    """a pretend 1080p clip with cuts everywhere but in one calm part: which part is chosen, how the file comes out and if the end meets the beginning"""
+    ff = lambda a: subprocess.check_call("ffmpeg -v error -y " + a, shell=True); os.makedirs("/tmp/clip", exist_ok=True)
+    x = "testsrc2=size=1920x1080:rate=30:duration=%d,hue=h='floor(t)*97':s=1+mod(floor(t)\\,3)"
+    ff(f"-f lavfi -i \"{x % 50}\" -f lavfi -i gradients=size=1920x1080:rate=30:duration=20:speed=0.02:c0=0x203a63:c1=0xd98a4a:x0=0:y0=0:x1=1920:y1=1080 -f lavfi -i \"{x % 50}\" -f lavfi -i sine=frequency=330:duration=120 -filter_complex \"[0][1][2]concat=n=3:v=1,format=yuv420p[v]\" -map [v] -map 3 -c:v libx264 -preset ultrafast -crf 24 -g 60 -c:a aac -movflags +faststart /tmp/clip/clip.mp4")
+    ff("-i /tmp/clip/clip.mp4 -vf fps=1/2:round=down,scale=160:90,tile=5x5 -start_number 0 /tmp/clip/sb%d.jpg"); say(os.listdir("/tmp/clip"))
+    open("/tmp/rng.py", "w").write("""import http.server,os,re
+class H(http.server.SimpleHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def do_GET(s):
+        p='/tmp/clip/'+os.path.basename(s.path); n=os.path.getsize(p); m=re.match(r'bytes=(\\d+)-(\\d*)',s.headers.get('Range') or ''); a=int(m[1]) if m else 0; z=int(m[2]) if m and m[2] else n-1
+        s.send_response(206 if m else 200); s.send_header('Accept-Ranges','bytes'); s.send_header('Content-Length',str(z-a+1)); m and s.send_header('Content-Range',f'bytes {a}-{z}/{n}'); s.end_headers()
+        f=open(p,'rb'); f.seek(a); left=z-a+1
+        while left>0:
+            b=f.read(min(65536,left)); left-=len(b); s.wfile.write(b)
+http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
+""")
+    sv = subprocess.Popen(["python3", "/tmp/rng.py"]); start("cheio", 10); sh(f"am start -n {PKG}/com.github.libretube.Default --es vibe_site http://10.0.2.2:8097/clip.mp4"); time.sleep(1); modo(1); sh("input tap 183 2213"); time.sleep(3)
+    sh(f"run-as {PKG} rm -rf files/loops"); tap("Tocar Apni Bhi Zindagi", exact=False, wait=5); shot("k0-capa"); time.sleep(75); say("LOOP", subprocess.run(["adb", "logcat", "-d", "-s", "VibeLoop"], capture_output=True, text=True).stdout[-1500:])
+    for i in range(6): shot(f"k1-loop-{i}"); time.sleep(.8)
+    b = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", "files/loops/demom000002.mp4"], capture_output=True).stdout; open("/tmp/loop.mp4", "wb").write(b); say("ARQUIVO", len(b), subprocess.run("ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration -of compact /tmp/loop.mp4", shell=True, capture_output=True, text=True).stdout)
+    if len(b) > 1000:
+        subprocess.run("rm -f /tmp/f*.png; ffmpeg -v error -y -i /tmp/loop.mp4 -vf scale=304:-2 /tmp/f%03d.png", shell=True); from PIL import Image, ImageChops, ImageStat; l = sorted(x for x in os.listdir("/tmp") if re.match("f[0-9]+.png", x)); im = [Image.open("/tmp/" + x).convert("RGB") for x in l]
+        d = lambda a, b: sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3; steps_ = [d(im[k], im[k + 1]) for k in range(len(im) - 1)]; say("QUADROS", len(im), "maior passo", round(max(steps_), 2), "medio", round(sum(steps_) / len(steps_), 2), "EMENDA fim-comeco", round(d(im[-1], im[0]), 2))
+        g = Image.new("RGB", (304 * 6, im[0].height)); [g.paste(im[k * (len(im) - 1) // 5], (304 * k, 0)) for k in range(6)]; g.save(f"{OUT}/k2-quadros.png")
+    sh("input swipe 540 700 540 700 1200"); time.sleep(8); shot("k3-escolher"); back()
+    # filling up
+    tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input keyevent 88"); time.sleep(4.5); shot("k4-enche-0"); time.sleep(.6); shot("k4-enche-1"); time.sleep(.6); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
+@step
+def letra15():
+    start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(3); tap("Tocar Apni Bhi Zindagi", exact=False, wait=4); tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input swipe 60 1560 62 1560 200"); time.sleep(.5)
+    for i in range(6): shot(f"k4-enche-{i}"); time.sleep(.2)
+    tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); vivo("letra")
+@step
+def meu15():
+    start("cheio", 10); modo(1); sh("input tap 535 2213"); time.sleep(4); tap("Procurar no que é seu", wait=3); shot("g2-meu"); sh("input tap 500 420"); time.sleep(1); sh("input text zind"); time.sleep(3); shot("g2-meu-2"); vivo("meu")
+@step
+def pod15():
+    def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
+    start("cheio", 10); modo(2); aba(0, 6); tap("Conversa Aberta", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); shot("i0-seguiu"); (find("Agora não") and tap("Agora não", wait=1)); tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=6); shot("i2-tocando")
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); back(); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); sh("input keyevent 127"); time.sleep(1); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
+    back(); tap("Próximo episódio da fila", wait=5); shot("i9-mini"); say("PROXIMO", sh("dumpsys media_session | grep -m2 description=")); vivo("podcast")
+    aba(0, 3); modo(1); aba(2, 4); tap("Procurar no que é seu", wait=3); sh("input tap 500 420"); sh("input text zind"); time.sleep(3); shot("g2-meu"); sh("input keyevent 111"); aba(4, 3)
+    for k in range(9):
+        if find("Extras"): break
+        swipe(600)
+    tap("Extras", wait=2); swipe(700); shot("g0-extras"); tap("Que música é essa?", wait=7); shot("f1-achou"); tap("Tocar", wait=5); shot("f2-tocando"); vivo("ouvir")
+
+subprocess.run("true")
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
     except Exception as e: say("ERRO", f.__name__, repr(e)[:300])
+    _run("pkill -f rng.py; pkill -f live.py", shell=True)
     try:
         crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
         open(f"{OUT}/crash-{f.__name__}.txt", "w").write(crash[-12000:]); subprocess.run(["adb", "logcat", "-b", "crash", "-c"])

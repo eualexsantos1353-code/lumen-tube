@@ -28,6 +28,7 @@ import com.github.libretube.api.obj.PipedStream
 import com.github.libretube.api.obj.Streams
 import com.github.libretube.helpers.TubioAccount
 import com.github.libretube.player.parser.UmpParser
+import com.github.libretube.ui.tubio.tToast
 import com.google.protobuf.ByteString
 import misc.Common.FormatId
 import okhttp3.Call
@@ -91,6 +92,36 @@ object VLive {
     /** can [s] be played from here? */
     fun can(s: Streams) = s.isLive && s.liveSeconds != null && s.serverAbrStreamingUrl != null && s.videoPlaybackUstreamerConfig != null &&
         s.videoStreams.isNotEmpty() && s.audioStreams.isNotEmpty()
+
+    // ---------------- going back and choosing the picture: the live opens again at another moment ----------------
+    /** the live the choices below are about */
+    @Volatile var of: String? = null; private set
+    /** how far behind the live moment it opens, besides the usual margin */
+    @Volatile var behind = 0L; private set
+    /** the most lines the user wants; 0 = what the connection allows */
+    @Volatile var lines = 0; private set
+    @Volatile var heights: List<Int> = emptyList(); private set
+    /** the live moment, the oldest one that can still be seen and where it was opened, in the time of the server */
+    @Volatile private var headAt = 0L; @Volatile private var headSeen = 0L; @Volatile private var oldest = 0L; @Volatile private var openedAt = 0L
+    /** opens again; set by the service that plays */
+    var reload: (() -> Unit)? = null; var where: (() -> Long)? = null
+    fun begin(id: String, s: Streams) { if (of != id) { of = id; behind = 0; lines = 0; headAt = 0; oldest = 0; openedAt = 0 }; heights = s.videoStreams.mapNotNull { v -> min(v.height ?: 0, v.width ?: Int.MAX_VALUE).takeIf { it > 0 } }.distinct().sortedDescending() }
+    fun end() { of = null; reload = null; where = null }
+    /** how far behind it is right now, also counting the pauses */
+    fun late(): Long { val at = where?.invoke() ?: return behind; if (headAt == 0L || openedAt == 0L) return behind
+        return (headAt + (android.os.SystemClock.elapsedRealtime() - headSeen) - (openedAt + (at - 1000).coerceAtLeast(0)) - BEHIND_MS).coerceAtLeast(0) }
+    /** the most it can go back; 0 = this channel doesn't let */
+    fun reach() = if (headAt == 0L) 0L else (headAt - oldest - BEHIND_MS).coerceAtLeast(0)
+    private val hand = android.os.Handler(android.os.Looper.getMainLooper()); private val again = Runnable { reload?.invoke() }
+    /** moves [ms] in the live (less than 0 = back); false = nothing live is playing here. Touches in a row count as one */
+    fun move(ms: Long, c: android.content.Context): Boolean { if (reload == null || of == null) return false; go((if (hand.hasCallbacks(again)) behind else late()) - ms, c); return true }
+    fun go(to: Long, c: android.content.Context) {
+        val r = reach(); if (to > 0 && r < 15_000) { c.tToast("Esse ao vivo não deixa voltar"); return }
+        behind = to.coerceIn(0, r); if (behind < 5_000) behind = 0
+        c.tToast(if (behind == 0L) "Ao vivo" else say(behind) + " atrás do ao vivo"); note("moveu pra ${behind / 1000}s atrás"); hand.removeCallbacks(again); hand.postDelayed(again, 550)
+    }
+    fun say(ms: Long): String { val s = ms / 1000; return if (s < 60) "$s s" else if (s < 3600) "${s / 60} min" + (if (s < 600 && s % 60 >= 10) " ${s % 60} s" else "") else "${s / 3600} h ${s % 3600 / 60} min" }
+    fun quality(h: Int) { behind = late().let { if (it < 5_000) 0 else it }; lines = h; note("qualidade pedida $h"); reload?.invoke() }
 
     class Piece(val track: Int, val data: ByteArray, val endMs: Long)
     private class Failed(m: String) : IOException("SABR ao vivo: $m")
@@ -256,8 +287,8 @@ object VLive {
                         val m = meta
                         if (m != null && m.hasHeadTimeMs()) {
                             val first = if (m.hasMinSeekableTimeTicks() && m.minSeekableTimescale > 0) m.minSeekableTimeTicks * 1000 / m.minSeekableTimescale else 0L
-                            jump = null
-                            return max(first, m.headTimeMs - max(BEHIND_MS, segMs * 4))
+                            jump = null; headAt = m.headTimeMs; headSeen = android.os.SystemClock.elapsedRealtime(); oldest = first
+                            return max(first, m.headTimeMs - max(BEHIND_MS, segMs * 4) - behind).also { openedAt = it }
                         }
                     } catch (e: Gone) { renew(e.epoch, e.message.orEmpty()) }
                     catch (e: Failed) { throw e }
@@ -309,7 +340,7 @@ object VLive {
                 while (true) {
                     val p = parts.readPart() ?: break
                     when (p.type) {
-                        UMPPartId.LIVE_METADATA -> meta = LiveMetadata.parseFrom(p.data)
+                        UMPPartId.LIVE_METADATA -> { meta = LiveMetadata.parseFrom(p.data); meta?.takeIf { it.hasHeadTimeMs() && it.headTimeMs > headAt && headAt > 0 }?.let { headAt = it.headTimeMs; headSeen = android.os.SystemClock.elapsedRealtime() } }
                         UMPPartId.MEDIA_HEADER -> { val h = MediaHeader.parseFrom(p.data)
                             if (h.hasCompressionAlgorithm() && h.compressionAlgorithm.number != 0) throw Failed("pedaço comprimido")
                             open.remove(h.headerId); val f = if (h.hasFormatId()) h.formatId else FormatId.newBuilder().setItag(h.itag).build()

@@ -31,7 +31,13 @@ object V {
     var floating get() = b("floating", false); set(v) = b("floating", v, Unit)
     var crossfade get() = PreferenceHelper.getInt("lumen_music_crossfade", 0); set(v) = PreferenceHelper.putInt("lumen_music_crossfade", v)
     var smart get() = b("smart", true); set(v) = b("smart", v, Unit)
-    var loop get() = b("loop", true); set(v) = b("loop", v, Unit)
+    /** what is behind the player: 0 the loop of the clip or the moving cover, 1 only the loop, 2 only the cover, moving, 3 still */
+    var back get() = i("back", if (b("loop", true)) 0 else 3); set(v) = set("back", v)
+    val backs = listOf("Automático", "Só o clipe", "Só a capa com movimento", "Parado")
+    /** the lyrics: 0 whole line, 1 word by word, 2 filling up, 3 still text */
+    var words get() = i("words", 0); set(v) = set("words", v)
+    val wordKinds = listOf("Linha inteira", "Palavra por palavra", "Preenchendo", "Texto parado")
+    var mixWell get() = b("mix_well", true); set(v) = b("mix_well", v, Unit)
     /** "Cortar silêncios": 0 não, 1 leve, 2 médio, 3 forte; some programs may have their own */
     var cut get() = i("cut", if (b("skip_silence", false)) 2 else 0); set(v) { set("cut", v); Pod.applySilence() }
     private var own: Map<String, Int>
@@ -74,8 +80,9 @@ object V {
     var noticeMusic get() = b("notice_music", true); set(v) = b("notice_music", v, Unit)
     var noticePod get() = b("notice_pod", true); set(v) = b("notice_pod", v, Unit)
     /** the five sliders, 0..100, 50 = as recorded. The three of before are kept as the starting point */
-    fun eq(band: Int) = i("eq5_$band", (50 + 5 * i("eq_${listOf(0, 0, 1, 2, 2)[band]}", 0)).coerceIn(0, 100))
-    fun eq(band: Int, v: Int) { set("eq5_$band", v.coerceIn(0, 100)); Sound.apply() }
+    fun eq(band: Int) = VBlue.eq(band) ?: eqBase(band)
+    fun eqBase(band: Int) = i("eq5_$band", (50 + 5 * i("eq_${listOf(0, 0, 1, 2, 2)[band]}", 0)).coerceIn(0, 100))
+    fun eq(band: Int, v: Int) { val x = v.coerceIn(0, 100); if (!VBlue.setEq(band, x, List(5) { eqBase(it) })) set("eq5_$band", x); Sound.apply() }
     val preset get() = List(5) { eq(it) }.let { now -> Sound.presets.firstOrNull { it.second == now }?.first ?: "Seu ajuste" }
 
     /** null = may download now; otherwise why it can't, in plain words. Nothing is ever deleted by itself. */
@@ -172,6 +179,9 @@ object VStats {
             artists = if (a.isEmpty()) d.artists else d.artists + (a to (d.artists[a] ?: 0) + 1)))
     }
     fun episode() = save(data.copy(plays = data.plays + 1))
+    /** "Não contar essa música": what it had counted goes out too */
+    fun forget(s: Song) { val d = data; val o = d.songs.firstOrNull { it.song.id == s.id } ?: return; val a = s.artist.substringBefore(",").trim(); val n = (d.artists[a] ?: 0) - o.n
+        save(d.copy(plays = maxOf(0, d.plays - o.n), songs = d.songs.filter { it.song.id != s.id }, artists = if (n > 0) d.artists + (a to n) else d.artists - a)) }
 
     val minutes get() = data.days.values.sum() / 60
     private fun monday(d: LocalDate) = d.with(DayOfWeek.MONDAY)

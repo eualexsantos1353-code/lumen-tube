@@ -29,7 +29,9 @@ data class Song(
 data class MCard(val id: String, val kind: String, val title: String, val sub: String = "", val art: String? = null, /** comes from the account */ val own: Boolean = false)
 
 class Clip(val id: String, val sec: Int)
-@Serializable class LyricLine(val ms: Long, val text: String)
+/** a word: when it starts and where it ends in the line */
+@Serializable class LyricWord(val ms: Long, val end: Int)
+@Serializable class LyricLine(val ms: Long, val text: String, /** only when the source times each word */ val words: List<LyricWord> = emptyList())
 @Serializable class Lyrics(val lines: List<LyricLine>, val source: String)
 
 class MPage(
@@ -369,7 +371,47 @@ object MApi {
         val a = JSONArray(fetch("https://lrclib.net/api/search?track_name=${e(s.title.substringBefore(" ("))}&artist_name=${e(s.artist.substringBefore(","))}", "Vibe/1.0", null))
         val best = (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.isNull("syncedLyrics") && abs(it.optDouble("duration") - sec) <= 3 }
             .minByOrNull { abs(it.optDouble("duration") - sec) } ?: return null
-        return Lyrics(Regex("""\[(\d+):(\d+(?:\.\d+)?)](.*)""").findAll(best.getString("syncedLyrics")).map {
-            LyricLine(((it.groupValues[1].toInt() * 60 + it.groupValues[2].toDouble()) * 1000).toLong(), it.groupValues[3].trim()) }.toList(), "Fonte: LRCLIB")
+        return Lyrics(Regex("""\[(\d+):(\d+(?:\.\d+)?)](.*)""").findAll(best.getString("syncedLyrics")).map { line(time(it.groupValues[1], it.groupValues[2]), it.groupValues[3].trim()) }.toList(), "Fonte: LRCLIB")
+    }
+    private fun time(m: String, s: String) = ((m.toInt() * 60 + s.toDouble()) * 1000).toLong()
+    /** some lyrics bring the time of each word: <00:12.30>word */
+    private fun line(ms: Long, t: String): LyricLine {
+        val r = Regex("""<(\d+):(\d+(?:\.\d+)?)>"""); val marks = r.findAll(t).toList(); if (marks.isEmpty()) return LyricLine(ms, t)
+        val out = StringBuilder(t.substring(0, marks[0].range.first)); val w = ArrayList<LyricWord>()
+        marks.forEachIndexed { i, m -> val part = t.substring(m.range.last + 1, marks.getOrNull(i + 1)?.range?.first ?: t.length); if (part.isNotBlank()) { out.append(part); w += LyricWord(time(m.groupValues[1], m.groupValues[2]), out.trimEnd().length) } }
+        return LyricLine(ms, out.toString().trimEnd(), if (w.size > 1) w else emptyList())
+    }
+
+    // ---------------- finding by a piece of the lyrics ----------------
+    /** [line] = the words found in the lyrics of LRCLIB; null = YouTube Music brought it, and nobody confirmed the words */
+    class ByWords(val song: Song, val line: String?)
+    private fun bare(t: String) = norm(t).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex(" +"), " ").trim()
+    suspend fun byWords(q: String): List<ByWords> = coroutineScope {
+        if (TDemo.on) return@coroutineScope MDemo.all.take(4).mapIndexed { i, s -> ByWords(s, if (i < 2) "E o som atravessa a janela" else null) }
+        val want = bare(q); val l = songs(q).take(12)
+        l.mapIndexed { i, s -> async { val t = if (i < 8) runCatchingIo { plain(s) } else null
+            val rows = t?.lines().orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+            // the piece may run over two lines
+            val at = rows.indices.firstOrNull { k -> want in bare(rows[k]) || k + 1 < rows.size && want in bare(rows[k] + " " + rows[k + 1]) }
+            ByWords(s, at?.let { k -> if (want in bare(rows[k])) rows[k] else rows[k] + " / " + rows[k + 1] }) } }.map { it.await() }.sortedBy { it.line == null }
+    }
+    private fun plain(s: Song): String? {
+        fun e(t: String) = java.net.URLEncoder.encode(t, "UTF-8")
+        val a = JSONArray(fetch("https://lrclib.net/api/search?track_name=${e(s.title.substringBefore(" ("))}&artist_name=${e(s.artist.substringBefore(","))}", "Vibe/1.0", null))
+        return (0 until a.length()).firstNotNullOfOrNull { k -> a.getJSONObject(k).let { if (it.isNull("plainLyrics")) null else it.optString("plainLyrics") } }
+    }
+
+    // ---------------- what is about to come out ----------------
+    @Serializable class Soon(val artist: String, val title: String, val kind: String, val day: String, val id: String)
+    /** albums and singles with a date still to come, from MusicBrainz (open and free). Only what somebody registered there shows up */
+    suspend fun soon(artists: List<String>): List<Soon> {
+        val l = artists.map { it.replace(Regex("[\"\\\\]"), "").trim() }.filter { it.length > 1 }.distinctBy { it.lowercase() }.take(25); if (l.isEmpty()) return emptyList()
+        if (TDemo.on) return listOf(Soon(l[0], "Depois da chuva", "Álbum", java.time.LocalDate.now().plusDays(12).toString(), "1"), Soon(l.last(), "Volta", "Single", java.time.LocalDate.now().plusDays(1).toString(), "2"))
+        val t = java.time.LocalDate.now(); val q = "firstreleasedate:[${t.plusDays(1)} TO ${t.plusYears(1)}] AND (" + l.joinToString(" OR ") { "artistname:\"$it\"" } + ")"
+        val r = withContext(Dispatchers.IO) { JSONObject(fetch("https://musicbrainz.org/ws/2/release-group?fmt=json&limit=50&query=" + java.net.URLEncoder.encode(q, "UTF-8"), "Vibe/1.0 ( https://github.com/eualexsantos1353-code/lumen-tube )", null)) }
+        val names = l.map { bare(it) }.toSet(); val a = r.optJSONArray("release-groups") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { k -> val o = a.getJSONObject(k); val c = o.optJSONArray("artist-credit"); val who = (0 until (c?.length() ?: 0)).map { c!!.getJSONObject(it).optString("name") }
+            val day = o.optString("first-release-date"); if (who.none { bare(it) in names } || day.length != 10 || day <= t.toString()) null
+            else Soon(who.joinToString(", "), o.optString("title"), when (o.optString("primary-type")) { "Album" -> "Álbum"; "Single" -> "Single"; "EP" -> "EP"; else -> "Lançamento" }, day, o.optString("id")) }.distinctBy { it.artist + it.title }.sortedBy { it.day }
     }
 }
