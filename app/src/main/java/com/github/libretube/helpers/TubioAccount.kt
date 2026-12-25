@@ -609,7 +609,19 @@ object TubioAccount {
      * Player answer for [videoId], trying in order: the TV app with the account (SABR), then the VR app (no
      * account). If all fail, the error lists why each one failed.
      */
-    fun tvPlayer(videoId: String): JSONObject {
+    /** YouTube is asking the account's TV way for a proof that only its own app makes: until then the other ways come first */
+    @Volatile var tvRefusedUntil = 0L
+    val tvRefused get() = System.currentTimeMillis() < tvRefusedUntil
+
+    /** the sound of an answer really opens up to its end. A link that stops after the first minute doesn't serve */
+    private fun opens(videoId: String, res: JSONObject, ua: String): Boolean = runCatching {
+        val f = res.optJSONObject("streamingData")!!.optJSONArray("adaptiveFormats")!!; val a = (0 until f.length()).map { f.getJSONObject(it) }.filter { it.optString("mimeType").startsWith("audio") }.maxByOrNull { it.optInt("bitrate") }!!
+        val u = deobfuscate(videoId, a)!!; val n = a.optString("contentLength").toLong()
+        http.newCall(Request.Builder().url(u).header("User-Agent", ua).header("Range", "bytes=${(n - 1024).coerceAtLeast(0)}-${n - 1}").build()).execute().use { it.code == 206 }
+    }.getOrDefault(false)
+
+    /** [links]: only answers with plain links that open to the end, without the TV app */
+    fun tvPlayer(videoId: String, links: Boolean = false): JSONObject {
         val token = runCatching { accessToken() }.getOrNull()
         val errors = mutableListOf<String>(); var liveNow = false
         // must come from the TV's own player script (the website's number makes the server refuse the links)
@@ -658,13 +670,14 @@ object TubioAccount {
                 errors += "$name: sem links (SABR)"
                 return null
             }
+            if (links && !(usable && opens(videoId, res, ua))) { errors += "$name: link recusado"; return null }
             return res.put("_tubioClient", name)
         }
 
         val tv = JSONObject().put("clientName", "TVHTML5").put("clientVersion", TV_CLIENT_VERSION)
             .put("hl", "pt").put("gl", "BR").put("userAgent", TV_UA).put("clientScreen", "WATCH")
             .put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
-        attempt("TV", tv, TV_UA, auth = true)?.let { return it }
+        if (!links) attempt("TV", tv, TV_UA, auth = true)?.let { return it }
         // the same TV app in its older version (still gets plain links and lists), with the account and as a Samsung TV without it;
         // then the Apple headset app, which needs neither script nor extra proof
         fun others(): JSONObject? {

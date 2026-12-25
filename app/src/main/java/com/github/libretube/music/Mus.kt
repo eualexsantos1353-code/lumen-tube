@@ -260,12 +260,14 @@ object Mus {
 
     // ---------------- decks ----------------
     private val streams = LinkedHashMap<String, Pair<Long, Streams>>()
-    /** [other] = the way of the account kept failing: ask the other one */
-    private suspend fun load(id: String, other: Boolean = false): Streams {
+    /** three ways to the same sound: 0 the account's TV app, 1 plain links that open to the end, 2 the site without the account */
+    private fun way(n: Int) = (if (TubioAccount.tvRefused) listOf(1, 2, 0) else listOf(0, 1, 2))[n % 3]
+    private suspend fun load(id: String, turn: Int = 0): Streams {
         streams[id]?.let { (t, s) -> if (SystemClock.elapsedRealtime() - t < 40 * 60_000L) return s }
         val s = withContext(Dispatchers.IO) {
             // the account first: it opens faster than the anonymous way, which YouTube blocks on many networks
-            val own = if (TubioAccount.isLoggedIn && !other) try { TubioAuthStreams.streams(id, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            val w = way(turn)
+            val own = if (TubioAccount.isLoggedIn && w < 2) try { TubioAuthStreams.streams(id, null, links = w == 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
             own ?: MediaServiceRepository.instance.getStreams(id)
         }
         if (s.audioStreams.any { it.itag == 774 || it.itag == 141 }) MLib.sawPremium()
@@ -310,9 +312,9 @@ object Mus {
 
     private fun meta(s: Song) = MediaMetadata.Builder().setTitle(s.title).setArtist(s.artist).setAlbumTitle(s.album).setArtworkUri(MLib.cover(s)?.toUri()).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
 
-    private suspend fun deck(s: Song, source: String, ms: Long, other: Boolean = false): Deck {
+    private suspend fun deck(s: Song, source: String, ms: Long, turn: Int = 0): Deck {
         val file = if (TDemo.on) null else if (s.local) VLocal.uri(s.id).toString() else MLib.soundFile(source)
-        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source, other)
+        val st = if (file != null || TDemo.on && TDemo.site?.startsWith("sabr:") != true) null else load(source, turn)
         val p = build(false)
         try { p.source(source, st, file, meta(s)) } catch (e: Exception) { p.release(); throw e }
         if (ms > 0) p.seekTo(ms)
@@ -351,7 +353,7 @@ object Mus {
         }
         override fun onPlayWhenReadyChanged(on: Boolean, reason: Int) {
             // a call or another app took the sound, the headphones came out, or the notification was used
-            if (wanted != on && !loading) { wanted = on; if (on) { starting(); image.follow() } else image.pause(); bump() }
+            if (wanted != on && !loading) { if (!on) VTrail.add("pausou em ${position / 1000}s: " + when (reason) { 2 -> "outro app pegou o som"; 3 -> "o fone saiu"; 4 -> "outro aparelho mandou"; 5 -> "fim da faixa"; 6 -> "outro app ficou com o som por muito tempo"; else -> "notificação, fone ou relógio ($reason)" }); wanted = on; if (on) { starting(); image.follow() } else image.pause(); bump() }
         }
         override fun onPlayerError(e: PlaybackException) {
             recover("${e.errorCodeName} ${e.cause?.message.orEmpty()}")
@@ -362,6 +364,27 @@ object Mus {
     private var fix: Job? = null; private var fixes = 0; private var fixAt = 0L; private var fixOf: String? = null
     /** it is trying to put the sound back */
     val fixing get() = fix?.isActive == true
+    /** the server won't give the rest of this sound. There is still some of it here: another way is opened meanwhile and takes its place without a pause */
+    fun refused(id: String): Boolean { if (cur?.source != id && ready?.source != id) return false; handler.post { detour(id) }; return true }
+    private var early: Job? = null; private var earlyOf: String? = null
+    private fun detour(id: String) {
+        streams.remove(id); if (ready?.source == id) { drop(ready); ready = null; readyFor = null }
+        val s = song ?: return; val old = cur ?: return; if (old.source != id || fixing || early?.isActive == true && earlyOf == id) return
+        early?.cancel(); earlyOf = id
+        VTrail.add("som recusado, trocando de caminho em ${position / 1000}s")
+        early = scope.launch { var d: Deck? = null; var used = false
+            try {
+                for (n in 0..1) {
+                    d = try { deck(s, id, position, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("caminho ${n + 1}: ${e.message.orEmpty()}"); streams.remove(id); continue }
+                    suspend fun ok(ms: Long) = withTimeoutOrNull(ms) { while (d!!.p.playbackState != Player.STATE_READY) { if (d!!.p.playerError != null) return@withTimeoutOrNull false; delay(30) }; true } == true
+                    if (!ok(15_000)) { VTrail.add("caminho ${n + 1} não abriu"); drop(d); d = null; streams.remove(id); continue }
+                    if (cur !== old || fixing) return@launch
+                    d!!.p.seekTo(position + if (old.p.isPlaying) 80 else 0); if (!ok(6_000) || cur !== old || fixing) return@launch
+                    used = true; swap(d!!, wanted, 0L); VTrail.add("trocou sem parar em ${position / 1000}s"); bump(); return@launch
+                }
+            } finally { if (!used) drop(d) }
+        }
+    }
     private fun recover(why: String) {
         val s = song ?: return; if (fixing) return
         val old = cur; val at = position; startMs = at
@@ -382,8 +405,8 @@ object Mus {
                     if (offline || fixes >= TRIES.size) { VTrail.add("desistiu depois de $fixes tentativas"); drop(old); if (cur === old) cur = null; startMs = at; lost(); return@launch }
                     delay(TRIES[fixes++]); if (!wanted || song?.id != s.id || cur !== old) return@launch
                     streams.remove(from)
-                    val d = try { deck(s, from, at, other = fixes in 3..5) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
-                    val ok = try { withTimeoutOrNull(25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
+                    val d = try { deck(s, from, at, turn = fixes - 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { VTrail.add("tentativa $fixes: ${e.javaClass.simpleName} ${e.message.orEmpty()}"); continue }
+                    val ok = try { withTimeoutOrNull(if (fixes <= 3) 14_000 else 25_000) { while (d.p.playbackState != Player.STATE_READY) { if (d.p.playerError != null) return@withTimeoutOrNull false; delay(60) }; true } == true } catch (e: CancellationException) { drop(d); throw e }
                     if (!ok) { VTrail.add("tentativa $fixes: ${d.p.playerError?.errorCodeName ?: "demorou"} ${d.p.playerError?.cause?.message.orEmpty()}"); drop(d); continue }
                     if (song?.id != s.id || cur !== old) { drop(d); return@launch }
                     VTrail.add("voltou em ${at / 1000}s na tentativa $fixes"); loading = false; stuckAt = SystemClock.elapsedRealtime()

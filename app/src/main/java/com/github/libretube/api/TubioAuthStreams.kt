@@ -94,8 +94,8 @@ object TubioAuthStreams {
      * Streams from the account answer. [base] (NewPipe metadata, when it loaded) keeps the title, description,
      * related videos, chapters, subtitles…; without it the TV "videoDetails" fill the basics.
      */
-    fun streams(videoId: String, base: Streams?): Streams {
-        val res = TubioAccount.tvPlayer(videoId)
+    fun streams(videoId: String, base: Streams?, links: Boolean = false): Streams {
+        val res = TubioAccount.tvPlayer(videoId, links)
         val data = res.optJSONObject("streamingData") ?: error("no streamingData")
         val formats = data.optJSONArray("adaptiveFormats") ?: JSONArray()
         if (res.optBoolean("_tubioPieces")) return pieces(videoId, res, formats)

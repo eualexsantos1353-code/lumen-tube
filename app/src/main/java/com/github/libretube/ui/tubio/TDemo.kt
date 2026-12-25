@@ -89,7 +89,7 @@ object TDemo {
     fun streams(videoId: String): Streams {
         site?.takeIf { it.startsWith("sabr:") && videoId.startsWith("demom") }?.let { u -> return Streams(title = "Música de teste", description = "", uploader = "Teste", uploaderUrl = "", uploaderAvatar = "", thumbnailUrl = "", category = "", uploaderVerified = false, duration = 120,
             serverAbrStreamingUrl = u.substring(5) + "/sabr?x=${++turn}&v=$videoId", videoPlaybackUstreamerConfig = "QUJD", videoStreams = emptyList(),
-            audioStreams = listOf(com.github.libretube.api.obj.PipedStream(itag = 140, mimeType = "audio/mp4", codec = "mp4a.40.2", bitrate = 128_000, lastModified = 1L, quality = "128", format = "M4A"))) }
+            audioStreams = listOf(com.github.libretube.api.obj.PipedStream(itag = 140, mimeType = "audio/mp4", codec = "mp4a.40.2", bitrate = 128_000, lastModified = 1L, quality = "128", format = "M4A"))).also { com.github.libretube.helpers.TubioAccount.sabrTvVideos.run { if (turn == 1) add(videoId) else remove(videoId) } } }
         if (videoId.takeLast(3) in listOf("094", "095", "096", "097")) { strict = videoId.endsWith("097"); return streams("demo0000099").apply { title = HOUSE } }
         val i = videoId.removePrefix("demo").toIntOrNull()?.coerceIn(v.indices) ?: 1
         val x = item(i)

@@ -309,7 +309,7 @@ class SabrClient private constructor(
         return runBlocking {
             // ensure that the data is only ever accessed by a single thread
             withContext(dispatcher) {
-                var turn = 0
+                var turn = 0; var empty = 0
                 while (initializedFormats[itag]?.hasSegment(playbackRequest.segment) != true) {
                     // VIBE: an answer without the piece isn't the end of the song. The server may only have asked to wait, or
                     // closed this session (it does that to phones without an account): then the same piece is asked again
@@ -318,8 +318,11 @@ class SabrClient private constructor(
                         val last = initializedFormats[itag]?.endSegmentNumber?.takeIf { it > 0 }
                         if (turn > 2 && spent == null && last != null && playbackRequest.segment >= last) throw LastPiece()
                         if (turn > 7) throw java.io.IOException(spent ?: "sem resposta")
-                        if (spent == null && backoffTime == null) delay(500L * turn)
+                        if (spent == null && backoffTime == null) { delay(500L * turn); if (++empty % 2 == 0) spent = "resposta vazia" }
                     }
+                    // the account's way was refused: whoever is playing already looks for another one, before the sound ends
+                    if (spent == "prova" && tubioTv) { com.github.libretube.helpers.TubioAccount.tvRefusedUntil = System.currentTimeMillis() + 60 * 60_000L
+                        if (videoFormat == null && com.github.libretube.music.Mus.refused(videoId)) throw java.io.IOException("prova") }
                     if (spent != null) renew(turn)
                     // remove segments that where downloaded, but never requested by the player
                     // (e.g. due to seeking), to avoid keeping them around forever and thus leaking memory
@@ -344,19 +347,21 @@ class SabrClient private constructor(
     /** a new session for the same video: another address, another proof, and it goes on from the same piece */
     private suspend fun renew(turn: Int) {
         val why = spent
-        if (turn > 1) delay(1_200L * (turn - 1))
+        if (turn > 1) delay(700L * (turn - 1))
         com.github.libretube.music.VTrail.add("sessão nova ($why) tentativa $turn conta ${if (tubioTv) "sim" else "não"}")
         val s = try {
             // the same way first; when it keeps being refused, the other one (with the account, without it)
-            if (tubioTv && turn < 3) com.github.libretube.api.TubioAuthStreams.streams(videoId, null) else com.github.libretube.api.MediaServiceRepository.instance.getStreams(videoId)
+            if (tubioTv && turn < 3 && why != "prova") com.github.libretube.api.TubioAuthStreams.streams(videoId, null) else com.github.libretube.api.MediaServiceRepository.instance.getStreams(videoId)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { throw java.io.IOException("sessão nova: ${e.javaClass.simpleName}", e) }
         if (s.serverAbrStreamingUrl == null || s.videoPlaybackUstreamerConfig == null) throw java.io.IOException("sessão nova sem endereço")
         val m = SabrManifest(videoId, s)
+        // another way can give another copy of the sound; its pieces don't fit the ones already here
+        if (videoFormat == null) audioFormat?.stream?.let { a -> if (s.audioStreams.none { it.itag == a.itag && it.lastModified == a.lastModified }) throw java.io.IOException("sessão nova com outro arquivo") }
         url = m.serverAbrStreamingUri.toString(); ustreamerConfig = ByteString.copyFrom(m.videoPlaybackUstreamerConfig)
         tubioTv = videoId in com.github.libretube.helpers.TubioAccount.sabrTvVideos
         spent = null; fatalError = null; playbackCookie = null; backoffTime = null; requestNumber = 1; proofs = 0
         sabrContexts.clear(); activeSabrContexts.clear(); partialSegments.clear()
-        poToken = if (tubioTv) null else proven[videoId]
+        poToken = if (tubioTv) null else proven[videoId] ?: runCatching { generatePoToken() }.onFailure { com.github.libretube.music.VTrail.add("sem prova: ${it.javaClass.simpleName}") }.getOrNull()
     }
 
     /**

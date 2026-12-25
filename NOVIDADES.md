@@ -7,3 +7,4 @@ Player deitado na Música
 Retrospectiva nova: semana, mês, ano e tudo, em cenas, com imagem pra compartilhar
 Pedir uma playlist falando ou escrevendo
 Trazer playlist do Spotify pelo link, sem entrar na conta
+A música que parava no meio em algumas contas: o Vibe troca de caminho antes do som acabar

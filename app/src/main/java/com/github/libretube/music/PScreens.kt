@@ -529,7 +529,7 @@ class VibePageFragment : MScreen() {
             vLink("Fones e Bluetooth", "Continuar ao conectar e o som de cada um") { host?.page("blue") }
             if (VLoop.bytes() > 0) vLink("Apagar os trechos guardados", V.size(VLoop.bytes())) { VLoop.wipe(); Mus.image.release(); ctx.tToast("Trechos apagados"); draw() }
             vLink("Equalizador", V.preset) { host?.page("extras") }
-            if (VTrail.any) vLink("A música parou sozinha?", "Copia o motivo pra colar na conversa. Não leva link nem nada da sua conta") {
+            vLink("A música parou sozinha?", "Copia o motivo pra colar na conversa. Não leva link nem nada da sua conta") {
                 (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Vibe", VTrail.text())); ctx.tToast("Copiado. É só colar na conversa") }
         }, MATCH) })
 
