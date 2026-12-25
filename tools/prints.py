@@ -804,10 +804,8 @@ def novo14():
             if b and b[3] < 2000: return True
             swipe(700)
     start("cheio", 12); modo(0); aba(0); shot("n0-cartao"); tap("Atualização do Vibe", wait=2); shot("n1-novidades"); tap("Baixar e instalar", wait=2); shot("n2-baixando"); time.sleep(6)
-    aba(4); ate("Despertador"); shot("n3-eu"); tap("Despertador", wait=2); shot("a0-vazio"); tap("Novo despertador", wait=2); shot("a1-novo"); tap("Mais uma hora", wait=1); tap("domingo", wait=1)
-    b = find("Músicas curtidas") or find("Último episódio", exact=False)
-    if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(1)
-    shot("a2-escolhido"); tap("Escolher outro", wait=4); shot("a3-escolher"); swipe(900); shot("a3-escolher-2"); back(); ate("Salvar"); shot("a4-como-toca"); tap("Salvar", wait=2); shot("a5-lista"); say("ALARME", sh("dumpsys alarm | grep -A3 'app.lumen.tube.debug' | grep -iE 'RING|alarmClock|when=' | head -5"))
+    aba(4); ate("Despertador"); shot("n3-eu"); tap("Despertador", wait=2); shot("a0-vazio"); tap("Novo despertador", wait=2); shot("a1-novo"); tap("Mais uma hora", wait=1); tap("domingo", wait=1); shot("a1-hora")
+    shot("a2-escolhido"); tap("Escolher outro", wait=4); shot("a3-escolher"); tap("Pagodin", wait=4); shot("a3-escolher-2"); ate("Salvar"); shot("a4-como-toca"); tap("Salvar", wait=2); shot("a5-lista"); say("ALARME", sh("dumpsys alarm | grep -A3 'app.lumen.tube.debug' | grep -iE 'RING|alarmClock|when=' | head -5"))
     if tap("Liberar", wait=2): shot("a5-liberar"); back()
     ate("Testar"); tap("Testar", wait=1); sh("input keyevent 26"); time.sleep(15); shot("a6-tocando-bloqueado"); say("RING", logs()); time.sleep(6); shot("a7-tocando"); tap("Mais 10 minutos", wait=3); say("SONECA", sh("dumpsys alarm | grep -m3 -A2 'app.vibe.RING'")); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2); shot("a8-depois")
     sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); ate("Testar"); tap("Testar", wait=1); sh("input keyevent 3"); time.sleep(1); sh(f"run-as {PKG} kill -9 $(pidof {PKG})"); say("MORTO", sh(f"pidof {PKG}")); time.sleep(16); shot("a9-app-morto"); say("RING MORTO", logs()); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("a9-notificacao"); tap("Parar", wait=2) or tap("PARAR", wait=2); sh("cmd statusbar collapse"); time.sleep(1); say("PAROU", sh(f"dumpsys activity services {PKG} | grep -c VRing"))
@@ -815,14 +813,13 @@ def novo14():
     start("cheio", 9); modo(0); aba(0); sh(f"am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://youtu.be/demo0000004' -n {PKG}/com.github.libretube.ui.activities.RouterActivity"); time.sleep(8); say("SOM antes", som()); sh("input keyevent 3"); time.sleep(4); shot("p0-janelinha")
     r = re.search(r"mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities | grep -A12 'mode=pinned' | grep mBounds | head -1")) or re.search(r"bounds=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", sh("dumpsys activity activities | grep -m1 -i pinned")); say("PIP", r and r.groups())
     if r:
-        x0, y0, x1, y1 = map(int, r.groups()); sh(f"input tap {(x0+x1)//2} {y0+(y1-y0)//4}"); time.sleep(1); shot("p1-botoes"); b = find("Só o som") or find("Background mode"); say("FONE", b)
-        if b: sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}")
-        else: sh(f"input tap {x0+(x1-x0)//4} {y1-(y1-y0)//5}")
+        x0, y0, x1, y1 = map(int, r.groups()); sh(f"input tap {(x0+x1)//2} {y0+(y1-y0)//4}"); time.sleep(.6); b = None
+        sh(f"input tap {x0+(x1-x0)//4} {y1-(y1-y0)//5}")
         for k in range(4): time.sleep(3); say("SOM fone", som(), "| janelinha:", sh("dumpsys activity activities | grep -c 'mode=pinned'").strip())
         shot("p2-so-o-som"); sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {PKG}/com.github.libretube.Default"); time.sleep(5); shot("p3-voltou"); say("SOM voltou", som())
     # names
     open("/tmp/nomes.txt", "w").write("Conversa Aberta (PapoCast)\nApito\nPapo de Garagem\n"); subprocess.run(["adb", "push", "/tmp/nomes.txt", "/sdcard/Download/nomes.txt"]); sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/nomes.txt")
-    start("cheio", 9); modo(0); aba(4); tap("Configurações", n=-1, wait=3); ate("Importar e exportar"); tap("Importar e exportar", wait=2); shot("l0-importar"); tap("Trazer de outro app", wait=5); tap("nomes.txt", wait=5) or (tap("Show roots", wait=2), tap("Downloads", n=-1, wait=3), tap("nomes.txt", wait=5)); shot("l1-nomes"); tap("Apito", wait=2); shot("l2-escolher"); tap("Apito Final", exact=False, wait=2); shot("l3-pronto"); back(); back()
+    start("cheio", 9); modo(0); aba(4); tap("Configurações", n=-1, wait=3); ate("Importar e exportar"); tap("Importar e exportar", wait=2); shot("l0-importar"); tap("Trazer de outro app", wait=5); tap("nomes.txt", wait=5) or (tap("Show roots", wait=2), tap("Downloads", n=-1, wait=3), tap("nomes.txt", wait=5)); shot("l1-nomes"); tap("Apito", wait=2); shot("l2-escolher"); tap("Apito Final", exact=False, wait=2); shot("l3-pronto"); tap("Seguir ", exact=False, wait=2); back(); back()
     # widgets, by the button of the app
     aba(4); ate("Extras"); tap("Extras", wait=2); shot("w0-extras"); ate("Widgets"); tap("Widgets", wait=2); shot("w1-lista")
     for i, t in enumerate(("Grande", "Atalhos", "Faixa", "Só a capa", "Minha playlist", "Vídeos novos", "Episódios novos", "Despertador")):
@@ -830,7 +827,7 @@ def novo14():
         f = sh("dumpsys window | grep -m1 mCurrentFocus"); PKG in f or (sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {PKG}/com.github.libretube.Default"), time.sleep(3))
     say("WIDGETS", sh("dumpsys appwidget | grep -c 'provider=.*app.lumen.tube.debug'")); modo(1); aba(0, 4); swipe(900); tap("Guzarish", wait=6); time.sleep(20)
     sh("input keyevent 3"); time.sleep(3); shot("w3-tela-0")
-    for k in range(1, 5): sh("input swipe 950 700 130 700 250"); time.sleep(2); shot(f"w3-tela-{k}")
+    for k in range(1, 5): sh("input swipe 130 700 950 700 250"); time.sleep(2); shot(f"w3-tela-{k}")
     say("LOGS", logs())
 
 ONLY = os.environ.get("PASSOS", "").split()

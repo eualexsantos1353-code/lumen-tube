@@ -228,6 +228,7 @@ class VibePageFragment : MScreen() {
         if (kind == "notices") { TNotices.changed.observe(viewLifecycleOwner) { draw() }; val vm = androidx.lifecycle.ViewModelProvider(requireActivity())[com.github.libretube.ui.models.SubscriptionsViewModel::class.java]
             if (vm.videoFeed.value == null) vm.fetchFeed(ctx, com.github.libretube.repo.FeedRefresh.Automatically); host?.askNotices() }
         if (kind == "hist") viewLifecycleOwner.lifecycleScope.launch { seen = withContext(Dispatchers.IO) { runCatching { com.github.libretube.repo.UserDataRepositoryHelper.userDataRepository.getWatchHistory(100, null, com.github.libretube.enums.WatchHistoryStatus.ALL).first.map { it.video } }.getOrDefault(emptyList()) }; draw() }
+        if (kind == "alarm") viewLifecycleOwner.lifecycleScope.launch { tTry { MApi.loadAccount() }; if (edit != null) draw() }
         if (kind == "alarm") VAlarm.changed.observe(viewLifecycleOwner) { if (edit == null) draw() }
         if (kind == "update") VUp.changed.observe(viewLifecycleOwner) { draw() }
         if (kind == "party") VParty.changed.observe(viewLifecycleOwner) { draw() }
@@ -560,7 +561,7 @@ class VibePageFragment : MScreen() {
                 put(ctx.col { put(ctx.tText(w.clock, 38f, 900, if (w.on) T.TXT else T.MUT2, 1, tracking = -1f), MATCH); put(ctx.tText(w.when_() + (if (w.on) " · em " + VAlarm.left(w.next()) else ""), 12.5f, 600, T.MUT, 1), MATCH, t = 2); put(ctx.tText(w.title, 12.5f, 600, T.MUT, 1), MATCH, t = 1)
                     contentDescription = "Mudar o despertador das ${w.clock}"; tap { edit = w; draw(); list?.scrollToPosition(0) } }, weight = 1f, r = 12)
                 put(TToggle(ctx).apply { set(w.on, false); contentDescription = "Despertador das ${w.clock}, " + if (w.on) "ligado" else "desligado"; tap { VAlarm.set(ctx, w.copy(on = !w.on)); if (!w.on) ctx.tToast("Toca em " + VAlarm.left(w.next())) } }) }, MATCH, b = 10) } },
-            pad(ctx.vLine("plus", "Novo despertador") { edit = VAlarm.fresh(); draw(); list?.scrollToPosition(0) }.apply { minimumHeight = dp(54) }, 6),
+            pad(ctx.vLine("plus", "Novo despertador") { val f = VAlarm.fresh(); edit = suggestions(f).firstOrNull()?.let { x -> f.copy(title = x.title, sub = x.sub, art = x.art, songs = x.songs, show = x.show, mix = x.mix) } ?: f; draw(); list?.scrollToPosition(0) }.apply { minimumHeight = dp(54) }, 6),
             if (l.isEmpty()) null else FrameLayout(ctx).apply { put(ctx.vList {
                 vIt("play", "Testar", "Toca daqui a 10 segundos. Pode apagar a tela") { VAlarm.soon()?.let { VAlarm.nap(ctx, it.id, 10_000, test = true); ctx.tToast("Toca em 10 segundos") } }
                 if (VNotice.saving(ctx) || VNotice.xiaomi) vIt("gear", "Deixar tocar com o Vibe fechado", if (VNotice.xiaomi) "Início automático e bateria, nos ajustes do Xiaomi" else "Ajuste de bateria do celular") { VNotice.background(a) } }, MATCH, WRAP, t = 14) },
@@ -599,7 +600,7 @@ class VibePageFragment : MScreen() {
         val p = MLib.place; val likes = (MLib.saved.likes + MApi.account.likes).distinctBy { it.id }; val b = VWake(0)
         return listOfNotNull(w.takeIf { it.title.isNotEmpty() }, fav, p.queue.takeIf { it.size > 1 && !Now.pod }?.let { q -> val n = p.origin.ifEmpty { "O que você ouviu por último" }; b.copy(title = n, sub = "Música · " + MSheets.count(q.size), art = MLib.cover(q[0]), songs = q.take(80), mix = true) },
             likes.takeIf { it.isNotEmpty() }?.let { b.copy(title = "Músicas curtidas", sub = "Playlist · " + MSheets.count(it.size), art = MLib.cover(it[0]), songs = it.take(80), mix = true) },
-            PLib.follows.firstOrNull()?.let { s -> b.copy(title = "Último episódio de ${s.title}", sub = "Podcast", art = s.art, show = s) }).distinctBy { it.title + it.sub }.take(4)
+            PLib.follows.firstOrNull()?.let { s -> b.copy(title = "Último episódio de ${s.title}", sub = "Podcast", art = s.art, show = s) }).distinctBy { it.title + it.sub }.take(4).let { l -> if (l.any { it.songs.isEmpty() && it.show == null }) l else l + b.copy(title = "Som de alarme do celular", sub = "O de sempre, sem música") }
     }
 
     // ---- Atualização

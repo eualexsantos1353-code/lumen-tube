@@ -165,7 +165,7 @@ class VWidget : AppWidgetProvider() {
                 t.forEach { x -> addView(R.id.vw_tiles, views(R.layout.vw_tile).apply {
                     pic(c, x.art, 300, 210, if (Build.VERSION.SDK_INT < 31) 40f else 0f)?.let { setImageViewBitmap(R.id.vw_tile_art, it) }
                     setImageViewResource(R.id.vw_tile_kind, x.kind); setProgressBar(R.id.vw_tile_bar, 1000, x.part, false); setTextViewText(R.id.vw_tile_t, x.title); setTextViewText(R.id.vw_tile_s, x.sub); setOnClickPendingIntent(R.id.vw_tile, x.go) }) }
-                if (t.isEmpty()) addView(R.id.vw_tiles, views(R.layout.vw_row).apply { setTextViewText(R.id.vw_row_t, "O que você deixar pela metade aparece aqui"); setOnClickPendingIntent(R.id.vw_row, open(c, "home")) })
+                if (t.isEmpty()) addView(R.id.vw_tiles, views(R.layout.vw_row).apply { setTextViewText(R.id.vw_row_t, "O que você deixar pela metade aparece aqui"); setViewVisibility(R.id.vw_row_art, android.view.View.GONE); setOnClickPendingIntent(R.id.vw_row, open(c, "home")) })
             }) }
             has(VWCover::class.java)?.let { m.updateAppWidget(it, views(R.layout.vw_cover).apply {
                 setTextViewText(R.id.vw_title, n.title); setTextViewText(R.id.vw_sub, n.sub); play(c, n.on)
@@ -195,7 +195,7 @@ class VWidget : AppWidgetProvider() {
                         pic(c, x.art, if (v) 276 else 156, 156, 34f)?.let { b -> setImageViewBitmap(R.id.vw_row_art, b) }
                         setTextViewText(R.id.vw_row_t, x.title); setTextViewText(R.id.vw_row_s, x.sub + if (x.at > 0) " · " + (if (v) TFmt.ago(x.at) else x.at.vAgo()) else "")
                         setOnClickPendingIntent(R.id.vw_row, if (v) video(c, x.id) else act(c, EP, x.id)) }) }
-                    if (d.l.isEmpty()) addView(R.id.vw_rows, views(if (v) R.layout.vw_row else R.layout.vw_row_sq).apply { setTextViewText(R.id.vw_row_t, if (d.at == 0L) "Procurando…" else if (v) "Nada novo dos seus canais" else "Segue um programa e os episódios novos aparecem aqui"); setOnClickPendingIntent(R.id.vw_row, open(c, "home")) })
+                    if (d.l.isEmpty()) addView(R.id.vw_rows, views(if (v) R.layout.vw_row else R.layout.vw_row_sq).apply { setTextViewText(R.id.vw_row_t, if (d.at == 0L) "Procurando…" else if (v) "Nada novo dos seus canais" else "Segue um programa e os episódios novos aparecem aqui"); setViewVisibility(R.id.vw_row_art, android.view.View.GONE); setOnClickPendingIntent(R.id.vw_row, open(c, "home")) })
                 })
                 if (System.currentTimeMillis() - d.at > 50 * 60_000L) VWork.ask(c, z)
             }
