@@ -72,7 +72,8 @@ class MHost(private val a: MainActivity, private val nav: NavController, private
         PodDl.wake(a); VAlarm.arm(a); VWidget.refresh()
         content.postDelayed({ if (!a.isDestroyed) { MLib.resume(a); hint() } }, 2500)
         content.postDelayed({ if (!a.isDestroyed && a.hasWindowFocus()) VNotice.opened(a) }, 6000)
-        content.postDelayed({ if (!a.isDestroyed) TState.scope.launch { VUp.look(false) } }, 3500)
+        // each time the app comes to the front (at most once an hour), not only when it is born: it can stay open for days
+        a.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) content.postDelayed({ if (!a.isDestroyed) TState.scope.launch { VUp.look(false) } }, 3500) })
     }
 
     /** the screen was built again (theme, language): the place where the user was comes back by itself */

@@ -763,7 +763,7 @@ class VibePageFragment : MScreen() {
             vSw("bell", "Avisar quando sair versão nova", "Só um cartão no Início, sem notificação", VUp.tell) { VUp.tell = it }
             vSw("navDown", "Baixar só no Wi-Fi", on = VUp.wifi) { VUp.wifi = it }
             vIt("list", "O que mudou em cada versão", "Abre a página do Vibe no GitHub") { com.github.libretube.helpers.IntentHelper.openLinkFromHref(ctx, childFragmentManager, "https://github.com/eualexsantos1353-code/lumen-tube/releases") } }, MATCH, WRAP, t = 12) },
-            note("Procura uma vez por dia, na página do Vibe no GitHub. Não manda nenhum dado seu. Antes de instalar, o Android sempre pergunta."))
+            note("Procura quando você abre o Vibe, no máximo uma vez por hora, na página do Vibe no GitHub. Não manda nenhum dado seu. Antes de instalar, o Android sempre pergunta."))
     }
 
     private fun car() = show(title("Android Auto", "Controlar pelo carro, com botões grandes."),

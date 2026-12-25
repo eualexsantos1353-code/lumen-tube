@@ -57,7 +57,7 @@ object VUp {
     /** null = it couldn't be read; false = already the newest */
     suspend fun look(force: Boolean): Boolean? {
         if (TDemo.on) { new = New("1.0.41", listOf("Botão de fone na janelinha", "Widgets novos", "Despertador com música"), "", 24_000_000, null); bump(); return true }
-        if (!force && (!tell || System.currentTimeMillis() - at < 20 * 3_600_000L && new == null && PreferenceHelper.getString("vibe_up_seen", "").let { it.isEmpty() || !newer(it, BuildConfig.VERSION_NAME) })) return false
+        if (!force && (!tell || System.currentTimeMillis() - at < 3_600_000L && new == null && PreferenceHelper.getString("vibe_up_seen", "").let { it.isEmpty() || !newer(it, BuildConfig.VERSION_NAME) })) return false
         val r = tTry { withContext(Dispatchers.IO) { http.newCall(Request.Builder().url(PAGE).header("Accept", "application/vnd.github+json").header("User-Agent", "Vibe").build()).execute().use { if (!it.isSuccessful) error("HTTP ${it.code}"); JSONObject(it.body!!.string()) } } }.getOrNull() ?: return null
         val name = r.optString("tag_name").substringAfter("lumen-tube-", ""); if (name.isEmpty()) return null
         PreferenceHelper.putLong(AT, System.currentTimeMillis()); PreferenceHelper.putString("vibe_up_seen", name)
