@@ -16,7 +16,9 @@ private fun bare(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.For
 /** VIBE: a playlist made from what was asked in the user's own words. No robot behind it: it reads the length, what to leave out and searches the rest */
 object VAsk {
     class Made(val title: String, val said: String, val songs: List<Song>)
-    private val fill = Regex("""\b(eu|quero|queria|me|faz|faca|fazer|monta|monte|cria|crie|toca|toque|bota|coloca|uma|um|umas|uns|a|o|as|os|playlist|playlists|lista|seleção|selecao|musica|musicas|música|músicas|com|de|do|da|dos|das|pra|para|por favor|ai|aí|vibe|so|só|bem|ouvir|escutar)\b""", RegexOption.IGNORE_CASE)
+    /** the words of the request itself; what is between the others stays, because it helps the search ("funk pra treinar") */
+    private val fill = Regex("""(?<![\p{L}\p{N}])(eu|quero|queria|gostaria|me|fa[zç]a?|fazer|monta|monte|montar|cria|crie|toca|toque|bota|coloca|playlists?|lista|sele[cç][aã]o|m[uú]sicas?|por favor|a[ií]|vibe|ouvir|escutar)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    private val edge = setOf("uma", "um", "umas", "uns", "a", "o", "as", "os", "com", "de", "do", "da", "dos", "das", "e", "pra", "para", "só", "so", "bem", "por", "que", "tipo")
     /** what was understood, to be shown */
     class Read(val look: String, val count: Int, val minutes: Int, val out: List<String>)
     fun read(t: String): Read {
@@ -27,7 +29,7 @@ object VAsk {
         Regex("""(\d{1,3})\s*(m[uú]sicas?|faixas?|sons)""", RegexOption.IGNORE_CASE).find(x)?.let { count = it.groupValues[1].toInt(); x = x.removeRange(it.range) }
         val out = Regex("""\bsem\s+(.+?)(?=\s+(?:com|e sem|pra|para)\b|[,.;]|\s*$)""", RegexOption.IGNORE_CASE).findAll(x).toList(); val no = out.flatMap { it.groupValues[1].split(Regex("""\s+(?:e|nem|ou)\s+|,""")) }.map { bare(it) }.filter { it.length > 1 }
         out.reversed().forEach { x = x.removeRange(it.range) }
-        val look = x.replace(Regex("[,.;!?]"), " ").replace(fill, " ").replace(Regex("\\s+"), " ").trim().trim('e').trim()
+        val look = x.replace(Regex("[,.;!?]"), " ").replace(fill, " ").trim().split(Regex("\\s+")).dropWhile { it.lowercase() in edge }.dropLastWhile { it.lowercase() in edge }.joinToString(" ")
         return Read(look.ifEmpty { x.trim() }, count.coerceIn(0, 100), min.coerceIn(0, 600), no)
     }
     suspend fun make(t: String, turn: Int = 0): Made? = coroutineScope {

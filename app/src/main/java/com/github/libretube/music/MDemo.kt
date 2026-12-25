@@ -9,7 +9,7 @@ object MDemo {
         s(2, "Apni Bhi Zindagi", "Tips Official", "Apni Bhi Zindagi", 222, 5), s(3, "Canção de Natal em família", "Maria Alves", "Natal em Casa", 243, 6),
         s(4, "Guzarish", "Satinder Sartaaj", "Guzarish (single)", 291, 7), s(5, "Casa Tupka Anthem", "Tips Official", "Casa Tupka", 186, 4),
         s(6, "Noite de Festa (Ao Vivo)", "Tips Official", "Ao Vivo em Festa", 252, 10), s(7, "Dai Dai", "Play DMF", "Grandes Sucessos", 167, 2))
-    fun songs(q: String) = all.filter { q.lowercase() in (it.title + it.artist + it.album).lowercase() }
+    fun songs(q: String) = all.filter { q.lowercase() in (it.title + " " + it.artist + " " + it.album).lowercase() }
     private val albums get() = listOf(0, 3, 7, 1).map { all[it] }.map { MCard(it.albumId!!, "album", it.album!!, "Álbum · ${it.artist}", it.art) }
     private val artists get() = all.distinctBy { it.artist }.map { MCard(it.artistId!!, "artist", it.artist, "Artista", it.art) }
     private val lists get() = listOf("Pagodin" to 6, "TikTok Songs" to 5, "My Reggaeton" to 1, "Pra dirigir" to 10).map { (n, i) -> MCard("VLdemo$i", "playlist", n, "Particular", img(i), own = true) }
