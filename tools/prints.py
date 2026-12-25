@@ -12,7 +12,7 @@ def sh(c, **k): return subprocess.run(["adb", "shell", c], capture_output=True, 
 def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def nodes():
     for _ in range(3):
-        sh("uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
+        sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml"); x = sh("cat /sdcard/u.xml") or ''
         if "<node" in x: break
         time.sleep(1)
     out = []
@@ -902,7 +902,7 @@ http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
     for i in range(6): shot(f"k1-loop-{i}"); time.sleep(.8)
     b = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", "files/loops/demom000002.mp4"], capture_output=True).stdout; open("/tmp/loop.mp4", "wb").write(b); say("ARQUIVO", len(b), subprocess.run("ffprobe -v error -show_entries stream=width,height,nb_frames,r_frame_rate:format=duration -of compact /tmp/loop.mp4", shell=True, capture_output=True, text=True).stdout)
     if len(b) > 1000:
-        subprocess.run("rm -f /tmp/f*.png; ffmpeg -v error -y -i /tmp/loop.mp4 -vf scale=304:-2 /tmp/f%03d.png", shell=True); from PIL import Image, ImageChops, ImageStat; l = sorted(x for x in os.listdir("/tmp") if re.match(r"f\\d+.png", x)); im = [Image.open("/tmp/" + x).convert("RGB") for x in l]
+        subprocess.run("rm -f /tmp/f*.png; ffmpeg -v error -y -i /tmp/loop.mp4 -vf scale=304:-2 /tmp/f%03d.png", shell=True); from PIL import Image, ImageChops, ImageStat; l = sorted(x for x in os.listdir("/tmp") if re.match("f[0-9]+.png", x)); im = [Image.open("/tmp/" + x).convert("RGB") for x in l]
         d = lambda a, b: sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3; steps_ = [d(im[k], im[k + 1]) for k in range(len(im) - 1)]; say("QUADROS", len(im), "maior passo", round(max(steps_), 2), "medio", round(sum(steps_) / len(steps_), 2), "EMENDA fim-comeco", round(d(im[-1], im[0]), 2))
         g = Image.new("RGB", (304 * 6, im[0].height)); [g.paste(im[k * (len(im) - 1) // 5], (304 * k, 0)) for k in range(6)]; g.save(f"{OUT}/k2-quadros.png")
     sh("input swipe 540 700 540 700 1200"); time.sleep(8); shot("k3-escolher"); back()
@@ -912,7 +912,7 @@ http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
 def pod15():
     def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
     start("cheio", 10); modo(2); aba(0, 6); tap("Conversa Aberta", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); shot("i0-seguiu"); (find("Agora não") and tap("Agora não", wait=1)); tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=6); shot("i2-tocando")
-    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); back(); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); swipe(600); shot("i6-inicio-2"); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
+    tap("Marcar momento", wait=2); shot("i3-marcado"); tap("Neste episódio", wait=2); shot("i4-links"); back(); shot("i5-programa"); aba(0, 6); shot("i6-inicio"); sh("input keyevent 127"); time.sleep(1); aba(2); tap("Seus momentos", wait=3); shot("i7-momentos"); tap("Opções do momento", wait=2); shot("i8-menu"); back(); back(); tap("Sua playlist", wait=4); shot("i9-playlist"); swipe(900); shot("i9-playlist-2")
     back(); tap("Próximo episódio da fila", wait=5); shot("i9-mini"); say("PROXIMO", sh("dumpsys media_session | grep -m2 description=")); vivo("podcast")
     aba(0, 3); modo(1); aba(2, 4); tap("Procurar no que é seu", wait=3); sh("input tap 500 420"); sh("input text zind"); time.sleep(3); shot("g2-meu"); sh("input keyevent 111"); aba(4, 3)
     for k in range(9):
@@ -920,10 +920,12 @@ def pod15():
         swipe(600)
     tap("Extras", wait=2); swipe(700); shot("g0-extras"); tap("Que música é essa?", wait=7); shot("f1-achou"); tap("Tocar", wait=5); shot("f2-tocando"); vivo("ouvir")
 
+subprocess.run("true")
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):
     try: say("==", f.__name__); f()
     except Exception as e: say("ERRO", f.__name__, repr(e)[:300])
+    _run("pkill -f rng.py; pkill -f live.py", shell=True)
     try:
         crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
         open(f"{OUT}/crash-{f.__name__}.txt", "w").write(crash[-12000:]); subprocess.run(["adb", "logcat", "-b", "crash", "-c"])
