@@ -909,6 +909,11 @@ http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
     # filling up
     tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input keyevent 88"); time.sleep(4.5); shot("k4-enche-0"); time.sleep(.6); shot("k4-enche-1"); time.sleep(.6); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
 @step
+def letra15():
+    start("cheio", 10); modo(1); sh("input tap 183 2213"); time.sleep(3); tap("Tocar Apni Bhi Zindagi", exact=False, wait=4); tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input swipe 60 1560 62 1560 200"); time.sleep(.5)
+    for i in range(6): shot(f"k4-enche-{i}"); time.sleep(.2)
+    tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); vivo("letra")
+@step
 def meu15():
     start("cheio", 10); modo(1); sh("input tap 535 2213"); time.sleep(4); tap("Procurar no que é seu", wait=3); shot("g2-meu"); sh("input tap 500 420"); time.sleep(1); sh("input text zind"); time.sleep(3); shot("g2-meu-2"); vivo("meu")
 @step
