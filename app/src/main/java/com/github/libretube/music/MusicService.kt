@@ -60,6 +60,19 @@ class MusicService : MediaLibraryService() {
 
     override fun onCreate() { super.onCreate(); Mus.service = this; registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF)); attach() }
 
+    /** opened with the app closed: the notification has to be there in seconds, before the song is ready; the player's own one takes its place */
+    override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        if (i?.getBooleanExtra(FAST, false) == true) {
+            val m = androidx.core.app.NotificationManagerCompat.from(this)
+            m.createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName("Tocando agora").build())
+            val n = androidx.core.app.NotificationCompat.Builder(this, androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID).setSmallIcon(com.github.libretube.R.drawable.vibe_status).setContentTitle(Now.title ?: "Vibe").setContentText("Abrindo…").build()
+            runCatching { androidx.core.app.ServiceCompat.startForeground(this, androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, n, if (android.os.Build.VERSION.SDK_INT >= 29) android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0) }
+            // it couldn't play: the notification doesn't stay there alone
+            TState.scope.launch { kotlinx.coroutines.delay(45_000); if (Mus.service === this@MusicService && !Now.wanted) runCatching { stopForeground(STOP_FOREGROUND_REMOVE) } }
+        }
+        return super.onStartCommand(i, flags, id)
+    }
+
     fun attach() {
         val real = Mus.player
         val p = real ?: idle ?: ExoPlayer.Builder(this).build().also { idle = it }
@@ -77,7 +90,7 @@ class MusicService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) { if (VLink.door(rootIntent)) return; if (!Now.wanted) { if (Now.pod) Pod.stop(); Mus.stop(); stopSelf() } }
     override fun onDestroy() { runCatching { unregisterReceiver(screen) }; detach(); if (Mus.service === this) Mus.service = null; super.onDestroy() }
 
-    companion object { const val OPEN = "lumen_open_music" }
+    companion object { const val OPEN = "lumen_open_music"; const val FAST = "vibe_fast" }
 }
 
 /** what the car shows: the lists of the app, with big buttons; the voice search plays the first song found */

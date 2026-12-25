@@ -843,8 +843,8 @@ def play14():
     open("/tmp/lm.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="place">' + j.replace('"', "&quot;") + '</string></map>')
     subprocess.run(["adb", "push", "/tmp/lm.xml", "/data/local/tmp/lm.xml"]); sh(f"chmod 644 /data/local/tmp/lm.xml; run-as {PKG} cp /data/local/tmp/lm.xml shared_prefs/lumen_music.xml")
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(8); sh("input keyevent 3"); time.sleep(4); sh(f"run-as {PKG} kill -9 $(pidof {PKG})"); time.sleep(70); say("MORTO", sh(f"pidof {PKG}")); shot("y0-antes"); tap("Tocar", wait=6); shot("y1-tocou")
-    for k in range(3): say("SOM widget", sh("dumpsys media_session | grep -E 'package=app.lumen|state=PlaybackState' | head -3").replace("\n", " ")[:260], "| servico", sh(f"dumpsys activity services {PKG} | grep -E 'MusicService|isForeground' | head -3").replace("\n", " ")[:200]); time.sleep(8)
-    say(subprocess.run(["adb", "logcat", "-d", "-s", "Vibe", "LumenMusic", "ActivityManager:W"], capture_output=True, text=True).stdout[-1500:]); sh("input swipe 130 700 950 700 250"); time.sleep(2); shot("y2-outra")
+    for k in range(3): say("SOM widget", sh("dumpsys media_session | grep -A14 'app.lumen.tube.debug/vibe' | grep -E 'active=|state=PlaybackState' | head -3").replace("\n", " ")[:260], "| servico", sh(f"dumpsys activity services {PKG} | grep -E 'isForeground=' | head -3").replace("\n", " ")[:200]); time.sleep(8)
+    say(subprocess.run(["adb", "logcat", "-d", "-s", "Vibe", "LumenMusic", "ActivityManager:W"], capture_output=True, text=True).stdout[-1500:]); sh("cmd statusbar expand-notifications"); time.sleep(2); shot("y3-aviso"); sh("cmd statusbar collapse"); time.sleep(1); sh("input swipe 130 700 950 700 250"); time.sleep(2); shot("y2-outra")
 
 ONLY = os.environ.get("PASSOS", "").split()
 for f in (sorted([x for x in steps if x.__name__ in ONLY], key=lambda x: ONLY.index(x.__name__)) if ONLY else steps):

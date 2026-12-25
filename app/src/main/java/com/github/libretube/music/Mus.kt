@@ -162,7 +162,9 @@ object Mus {
         }
     }
 
-    private fun startService() { runCatching { app.startService(Intent(app, MusicService::class.java)) }.onFailure { android.util.Log.w("Vibe", "o celular não deixou abrir o serviço: ${it.javaClass.simpleName}") } }
+    private fun startService() { runCatching { app.startService(Intent(app, MusicService::class.java)) }.onFailure {
+        // with the app closed (play of a widget) Android only accepts a service that shows its notification right away
+        runCatching { androidx.core.content.ContextCompat.startForegroundService(app, Intent(app, MusicService::class.java).putExtra(MusicService.FAST, true)) }.onSuccess { android.util.Log.i("Vibe", "som aberto pelo widget") }.onFailure { e -> android.util.Log.w("Vibe", "o celular não deixou abrir o som: ${e.javaClass.simpleName}") } } }
 
     private fun fail(m: String?) {
         loading = false; wanted = false
