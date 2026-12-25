@@ -909,6 +909,9 @@ http.server.ThreadingHTTPServer(('0.0.0.0',8097),H).serve_forever()
     # filling up
     tap("Letra", wait=1); tap("Jeito de mostrar a letra", wait=1); tap("Preenchendo", wait=1); sh("input keyevent 88"); time.sleep(4.5); shot("k4-enche-0"); time.sleep(.6); shot("k4-enche-1"); time.sleep(.6); shot("k4-enche-2"); tap("Jeito de mostrar a letra", wait=1); tap("Texto parado", wait=1.5); shot("k5-parado"); sv.kill(); vivo("clipe")
 @step
+def meu15():
+    start("cheio", 10); modo(1); sh("input tap 535 2213"); time.sleep(4); tap("Procurar no que é seu", wait=3); shot("g2-meu"); sh("input tap 500 420"); time.sleep(1); sh("input text zind"); time.sleep(3); shot("g2-meu-2"); vivo("meu")
+@step
 def pod15():
     def aba(i, w=3): sh(f"input tap {(183, 359, 535, 711, 922)[i]} 2213"); time.sleep(w)
     start("cheio", 10); modo(2); aba(0, 6); tap("Conversa Aberta", exact=False, wait=4); shot("i0-programa"); tap("Seguir", wait=3); shot("i0-seguiu"); (find("Agora não") and tap("Agora não", wait=1)); tap("Maratona", wait=2); shot("i1-maratona"); tap("Do primeiro episódio", wait=6); shot("i2-tocando")
