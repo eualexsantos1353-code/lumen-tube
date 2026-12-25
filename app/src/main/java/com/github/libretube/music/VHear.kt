@@ -96,7 +96,8 @@ object VHear {
     /** the same sound always gives the same print (value known from SongRec's own test) */
     private fun check() { var z = 12345; val s = ShortArray(RATE * 12) { z = z * 1664525 + 1013904223; (z ushr 16).toShort() }; val p = VPrint.of(s); Log.i("VibeHear", "impressão ${if (p.length == 13241 && p.hashCode() == -771824122) "certa" else "ERRADA ${p.length} ${p.hashCode()}"}") }
 
-    private fun near(a: String, b: String): Boolean { fun f(t: String) = java.text.Normalizer.normalize(t.lowercase().substringBefore("(").substringBefore(" - "), java.text.Normalizer.Form.NFD).replace(Regex("[^a-z0-9]"), ""); val x = f(a); val y = f(b); return x.isNotEmpty() && y.isNotEmpty() && (x in y || y in x) }
+    private fun bare(t: String) = java.text.Normalizer.normalize(t.lowercase().substringBefore("(").substringBefore(" - "), java.text.Normalizer.Form.NFD).replace(Regex("[^a-z0-9]"), "")
+    private fun near(a: String, b: String): Boolean { val x = bare(a); val y = bare(b); return x.isNotEmpty() && y.isNotEmpty() && (x in y || y in x) }
 
     fun sheet(a: BaseActivity) {
         val s = TSheet(a); s.title("Que música é essa?"); var job: Job? = null; var beat: ValueAnimator? = null
