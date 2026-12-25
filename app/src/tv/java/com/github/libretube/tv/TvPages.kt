@@ -94,12 +94,12 @@ class TvGrid(a: TvActivity, private val title: String, private val sub: String =
     var acts: List<Act> = emptyList(); var words = sub; private var shelves = emptyList<Shelf>(); private var job: Job? = null
     private val body = a.col { clipChildren = false; clipToPadding = false }; private val rows = ArrayList<List<TvCard>>(); private val tops = ArrayList<Int>()
     init { clipChildren = false; setBackgroundColor(T.K); put(body, MATCH, WRAP); again() }
-    fun again() { job?.cancel(); wait(); job = a.lifecycleScope.launch { val r = tTry { load() }; if (r.isFailure) fail() else { shelves = r.getOrThrow().filter { it.tiles.isNotEmpty() }; draw() } } }
+    fun again() { job?.cancel(); waiting(); job = a.lifecycleScope.launch { val r = tTry { load() }; if (r.isFailure) fail() else { shelves = r.getOrThrow().filter { it.tiles.isNotEmpty() }; draw() } } }
     private fun head() { body.put(a.row { padDp(56, 44, 56, 22); if (art != null) put(ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; round(if (round) 48f else 22f); ImageHelper.loadImage(art, this) }, 96, 96, r = 24)
         put(a.col { put(a.dText(title, 40f, 900, lines = 1, tracking = -.8f), MATCH); if (words.isNotEmpty()) put(a.dText(words, 18f, 600, GREY, 2, 1.35f), MATCH, t = 5) }, weight = 1f, r = 20)
         acts.forEach { x -> val b = TvBtn(a, x.icon, x.text, 60, size = 19f, base = shape(0x2EFFFFFF, dp(99).toFloat()), iconSize = 24f); put(b, WRAP, 60, l = 12); node("acts", b) { x.run() } } }, MATCH) }
     private fun clean() { body.removeAllViews(); lines.clear(); rows.clear(); tops.clear(); body.translationY = 0f }
-    private fun wait() { clean(); acts = emptyList(); head(); body.put(TvWait(a), 64, 64, l = 608, t = 180) }
+    private fun waiting() { clean(); acts = emptyList(); head(); body.put(TvWait(a), 64, 64, l = 608, t = 180) }
     private fun fail() { clean(); acts = listOf(Act("loop", "Tentar de novo") { again() }); words = "Não carregou agora. Confere a internet da TV."; head(); focus("acts", 0) }
     fun draw() { val l = line; val c = col; clean(); head(); if (shelves.isEmpty()) body.put(a.dText(empty, 22f, 700, GREY).apply { gravity = Gravity.CENTER }, MATCH, t = 150)
         var n = 0; shelves.forEach { s -> if (s.title.isNotEmpty()) body.put(a.dText(s.title, 24f, 900, lines = 1), MATCH, l = 56, t = if (n == 0) 0 else 6, b = 14)
