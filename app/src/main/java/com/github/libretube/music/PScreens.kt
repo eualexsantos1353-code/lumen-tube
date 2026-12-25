@@ -757,7 +757,7 @@ class VibePageFragment : MScreen() {
     private fun update() {
         val a = requireActivity(); val n = VUp.new
         page(keep("uh") { ctx.vHead("Atualização") { onBack() } }, VUp.card(a), FrameLayout(ctx).apply { put(ctx.vList {
-            vIt("dlSimple", "Você está no Vibe ${com.github.libretube.BuildConfig.VERSION_NAME}", if (VUp.at == 0L) "Ainda não procurei" else "Procurei " + TFmt.ago(VUp.at), View(context)) {}
+            vIt("dlSimple", "Você está no Vibe ${com.github.libretube.BuildConfig.VERSION_NAME}", if (VUp.at == 0L) "Ainda não procurei" else "Procurei " + TFmt.ago(VUp.at), android.widget.Space(context)) {}
             if (n != null && !VUp.card) vIt("newForYou", "Vibe ${n.name} chegou", if (VUp.ready) "Já baixou. Toca pra instalar" else "Toca pra ver o que mudou") { VUp.sheet(a) }
             vIt("search", "Procurar agora") { val c = ctx; if (com.github.libretube.helpers.VOff.none) c.tToast("Sem internet agora") else { c.tToast("Procurando"); viewLifecycleOwner.lifecycleScope.launch { val r = VUp.look(true); if (r == null) c.tToast("Não deu pra procurar agora") else if (!r) c.tToast("Você já está na versão mais nova") else if (list != null) VUp.sheet(a); draw() } } }
             vSw("bell", "Avisar quando sair versão nova", "Só um cartão no Início, sem notificação", VUp.tell) { VUp.tell = it }
